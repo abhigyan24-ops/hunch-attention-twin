@@ -11,12 +11,23 @@ Hunch is a public beta. These are the gaps that matter most.
 
 ## Security
 
-- The local engine accepts requests from any program on the same computer while it uses its default token.
+- Programs that run as the same Windows user can read the local token in `~/.dhyan/endpoint.json` and talk to the engine. If you start the engine by hand without `DHYAN_ENGINE_TOKEN`, it uses a default token.
 - The pairing protocol and sync encryption have not had an independent security audit.
+
+## Alerts on Android
+
+- Hunch hides an alert with Android's snooze. Android cannot cancel a snooze, so "Show now" snoozes it again for a moment and the alert returns a second or two later.
+- If you uninstall Hunch during a session, held alerts come back when their snooze ends.
+- The feed timer counts time in an app. It does not read the screen or count swipes.
+- An alert whose kind Hunch does not know gets no estimate and is shown, except in a focus session you started.
+
+## Written and tested, but not connected to the app
+
+These modules have unit tests and no user-visible effect yet: walk-away detection, flip to focus, pausing on calls, quick-unlock detection and earbud detection in the phone app.
 
 ## Platforms
 
-- Windows 10 and 11, and Android 10 or later. macOS and Linux builds are not published. iOS does not allow an app to read other apps' notifications.
+- Windows 10 and 11, and Android 8 or later. The phone app has been checked on an Android 14 emulator and with unit tests. Other versions and phone brands need testing. macOS and Linux builds are not published. iOS does not allow an app to read other apps' notifications.
 - The Windows installer is not code-signed, so SmartScreen shows a warning. Check downloads against `SHA256SUMS.txt`.
-- The Android app is installed as an APK. Google Play restricts the Accessibility access that the scroll detection needs.
-- "Wipe & Reset My Data" on the phone clears the phone only. The laptop keeps its own data.
+- The Android app is installed as an APK. Google Play restricts the Accessibility access that the app blocker and the feed timer use.
+- "Delete everything on this phone" clears the phone only. The laptop keeps its own data.

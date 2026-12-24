@@ -14,7 +14,7 @@ Hunch is a student project in public beta. It was designed and directed by one p
 | `laptop/` | Windows app (Electron, React, TypeScript). Tracks focus sessions and shows insights. |
 | `engine/` | Local Python service (FastAPI, SQLite). Learns how long your focus usually lasts. |
 | `vscode-ext/` | VS Code extension. Reports coding activity counts and helps you resume after a break. |
-| `browser-ext/` | Chrome extension. Hides Shorts, supports study mode, parks tabs. |
+| `browser-ext/` | Chrome and Edge extension. Shows a notice on Shorts and feeds, supports study mode, parks tabs. |
 | `relay/`, `contracts/` | WebSocket relay and the message schemas shared by the phone and laptop. |
 
 ## How a decision is made
@@ -80,5 +80,9 @@ These suites run on every push through [GitHub Actions](.github/workflows/tests.
 
 - Some package names and settings still say `dhyan`, the project's first name. They are kept so existing installs can update.
 - Hunch is meant for your own devices. Do not use it to monitor anyone else.
+
+## Contributing
+
+Bug reports, tests on other phones and small fixes are all useful. Start with [CONTRIBUTING.md](CONTRIBUTING.md), which lists setup steps and first tasks. For questions, open a [discussion](https://github.com/abhigyan24-ops/hunch-attention-twin/discussions).
 
 Licensed under [Apache-2.0](LICENSE).

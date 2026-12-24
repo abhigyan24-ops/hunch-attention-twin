@@ -33,6 +33,8 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run checks
+      - run: npm run check:decision
+      - run: npm run check:actuator
 
   laptop:
     runs-on: windows-latest

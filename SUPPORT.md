@@ -1,4 +1,4 @@
-﻿# Getting Support for Hunch
+# Getting Support for Hunch
 
 Hunch is an open-source project maintained by volunteers and contributors.
 

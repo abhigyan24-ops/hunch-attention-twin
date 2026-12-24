@@ -29,4 +29,4 @@ Hunch records counts, categories and durations. It does not store what you type,
 
 ## 2. Retention and Data Deletion
 - **Local Storage:** Phone records are persisted in on-device Room SQLite databases (`dhyan.db`).
-- **One-Tap Reset:** Settings features a "Wipe & Reset My Data" action that deletes decisions, held notifications, events and learned parameters from the phone. The laptop keeps its own data.
+- **One-Tap Reset:** Settings features a "Delete everything on this phone" action that deletes decisions, held notifications, events and learned parameters from the phone. The laptop keeps its own data.

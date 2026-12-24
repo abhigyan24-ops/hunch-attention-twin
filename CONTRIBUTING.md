@@ -1,6 +1,6 @@
 # Contributing to Hunch
 
-Thank you for contributing to Hunch! Because Hunch models attention and operates alongside personal user activity, our codebase adheres to non-negotiable architectural boundaries.
+Thank you for helping. Hunch sits next to very personal activity, so a few privacy rules apply to every change.
 
 ---
 
@@ -20,8 +20,9 @@ Thank you for contributing to Hunch! Because Hunch models attention and operates
 |---|---|---|
 | `phone/` | Android Smartphone App | Kotlin, Jetpack Compose, Room DB, WorkManager |
 | `laptop/` | Desktop Workstation App | Electron, TypeScript, React |
-| `engine/` | Causal Inference & Learning Engine | Python, FastAPI, NumPy, SciPy, Scikit-learn |
+| `engine/` | Local learning engine | Python, FastAPI, NumPy, SciPy |
 | `vscode-ext/` | VS Code Attention Companion | TypeScript, VS Code API |
+| `browser-ext/` | Chrome and Edge extension | JavaScript, Manifest V3 |
 | `relay/` | Encrypted In-Memory Pairing Relay | Node.js, TypeScript, WebSocket |
 | `contracts/` | Protocol Schemas & Test Vectors | JSON Schema, Markdown |
 | `tools/` | Conformance, Purity & Drift Checkers | Node.js, Python |
@@ -48,17 +49,43 @@ npm ci
 npm run lint
 npm run test:unit
 
-# Causal Engine (Python)
-cd ../engine
+# Engine, from the repository root
+cd ..
 python -m venv .venv
-# On Windows: .venv\Scripts\activate | On POSIX: source .venv/bin/activate
-pip install -r requirements.lock.txt
-python -m pytest -q
+# Windows: .venv\Scripts\activate   macOS or Linux: source .venv/bin/activate
+pip install -r engine/requirements.lock.txt
+python -m pytest engine/tests -q
 
-# Android App
-cd ../phone
+# Phone app
+cd phone
 ./gradlew testDebugUnitTest
 ```
+
+---
+
+You need Node.js 22, Python 3.10 or 3.11, and JDK 17 or newer with the Android SDK for the phone app. You only need the tools for the part you change.
+
+To see the phone app hold an alert without a second app, start a session and post one from a terminal:
+
+```bash
+adb shell cmd notification post -t Shop test1 "Big sale today"
+```
+
+---
+
+## Good First Tasks
+
+| Task | Part | Difficulty |
+|---|---|---|
+| Add apps to the bundled category list in `AppCategorizer.kt` | phone | Easy |
+| Try the app on a real phone and report the brand, Android version and what broke | phone | Easy |
+| Add sites to the study and feed lists, with a test | browser-ext | Easy |
+| Add a translation of the phone strings | phone | Easy |
+| Check the desktop panel with a screen reader and list what is unclear | laptop | Medium |
+| Build and run the desktop app on macOS or Linux and write down what fails | laptop | Medium |
+| Connect one of the tested but unused modules in [KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md), or remove it | phone | Hard |
+
+Comment on the matching issue before you start, so two people do not do the same work.
 
 ---
 

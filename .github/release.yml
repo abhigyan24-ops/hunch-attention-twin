@@ -1,18 +1,18 @@
 changelog:
   categories:
-    - title: "🚀 What's New"
+    - title: "What's new"
       labels:
         - "enhancement"
         - "feature"
-    - title: "🐛 Bug Fixes"
+    - title: "Bug fixes"
       labels:
         - "bug"
         - "fix"
-    - title: "🔒 Privacy & Security"
+    - title: "Privacy and security"
       labels:
         - "privacy"
         - "security"
-    - title: "🧰 Maintenance & Dependencies"
+    - title: "Maintenance and dependencies"
       labels:
         - "dependencies"
         - "chore"

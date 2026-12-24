@@ -1,12 +1,12 @@
-﻿# Security Policy
+# Security Policy
 
 ## Supported Versions
-Hunch is in **public beta**. Only the latest beta release receives security fixes.
+Hunch is in **public beta**. Only the latest version receives security fixes.
 
 | Version | Supported |
 |---|---|
-| Latest `1.0.0-beta.x` | Yes |
-| Older betas | No |
+| Latest release or pre-release | Yes |
+| Anything older | No |
 
 ## Reporting a Vulnerability
 **Please do not open a public issue for security problems.**
@@ -41,7 +41,13 @@ Please include:
 - Denial-of-service attacks against `localhost`
 - Vulnerabilities solely in upstream third-party dependencies not packaged or bundled with Hunch
 
-## Honest Security Posture
+## How the local parts trust each other
+- On first start the desktop app creates a random token for that installation. Every request to its two local servers must carry it.
+- The token and the ports are written to `~/.dhyan/endpoint.json` while the app runs, so the editor and browser extensions can connect. The file is deleted on exit.
+- Any program running as the same Windows user can read that file. Hunch does not defend against software that already runs as you.
+- The desktop window has no token. It reaches the engine only through a fixed list of requests in the main process.
+
+## Audit status
 The custom synchronization protocol and cryptographic implementation have **not yet received an independent third-party audit**. Treat all pre-releases as beta software.
 
 ## Safe Harbor

@@ -4,17 +4,17 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Hunch — Your Attention Digital Twin</title>
-  <meta name="description" content="Hunch is an on-device attention digital twin that predicts what a notification will cost your focus before it interrupts you. 100% private, zero cloud.">
+  <meta name="description" content="Hunch is an on-device attention digital twin that estimates what a notification would cost your focus and can hold it until your session ends. It runs on your own devices.">
   <meta name="theme-color" content="#07090E">
 
   <!-- Open Graph / Social Sharing -->
   <meta property="og:type" content="website">
   <meta property="og:title" content="Hunch — Your Attention Digital Twin">
-  <meta property="og:description" content="Predicts what that notification will cost your focus before it interrupts you. Sub-10ms causal engine, 100% local privacy, zero cloud.">
+  <meta property="og:description" content="Estimates what a notification would cost your focus and can hold it until your session ends. Runs on your own devices. Open source.">
   <meta property="og:url" content="https://abhigyan24-ops.github.io/hunch-attention-twin/">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Hunch — Your Attention Digital Twin">
-  <meta name="twitter:description" content="Predicts what that notification will cost your focus before it interrupts you. 100% on-device AI.">
+  <meta name="twitter:description" content="Estimates what a notification would cost your focus. Runs on your own devices. Open source.">
 
   <!-- Favicon with inline SVG Pip -->
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%2310B981'/><circle cx='11' cy='14' r='2' fill='%23FFFFFF'/><circle cx='21' cy='14' r='2' fill='%23FFFFFF'/><path d='M12 20 Q16 23 20 20' stroke='%23FFFFFF' stroke-width='2' fill='none' stroke-linecap='round'/></svg>">
@@ -27,7 +27,7 @@
   <!-- Tailwind CSS via CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Lucide Icons via CDN -->
-  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://unpkg.com/lucide@1.96.0/dist/umd/lucide.min.js"></script>
 
   <script>
     tailwind.config = {
@@ -713,7 +713,7 @@
       line-height: 1; margin-bottom: 6px;
       font-variant-numeric: tabular-nums;
     }
-    .stat-label { font-size: 11px; color: #475569; font-family: 'JetBrains Mono', monospace; text-transform: uppercase; letter-spacing: 0.08em; }
+    .stat-label { font-size: 11px; color: #94a3b8; font-family: 'JetBrains Mono', monospace; text-transform: uppercase; letter-spacing: 0.08em; }
 
     /* ── Keyword badge pill (Raycast-style) ── */
     .kw-pill {
@@ -925,22 +925,6 @@
       #pipStickyPet canvas { width: 70px; height: 70px; }
     }
 
-    /* ── Scroll hint ─────────────────────────────────────────── */
-    #pipScrollHint {
-      position: absolute; bottom: -44px; left: 50%; transform: translateX(-50%);
-      display: flex; flex-direction: column; align-items: center; gap: 4px;
-      opacity: 1; transition: opacity 0.4s ease; pointer-events: none;
-    }
-    #pipScrollHint.hidden { opacity: 0; }
-    #pipScrollHint span {
-      font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase;
-      color: rgba(255,255,255,0.35); font-family: var(--font-mono, monospace);
-    }
-    #pipScrollHint svg { animation: bounce-hint 2s ease-in-out infinite; }
-    @keyframes bounce-hint {
-      0%,100% { transform: translateY(0); }
-      50% { transform: translateY(5px); }
-    }
 
     /* ── Release Hero Card ────────────────────────────────────── */
     .release-hero-card {
@@ -1124,25 +1108,25 @@
   <div class="py-6 border-b relative z-10" style="border-color:var(--border);background:var(--s1)">
     <div class="marquee-wrap">
       <div class="marquee-track" id="marqueeTrack">
-        <div class="marquee-item"><span class="dot" style="width:5px;height:5px;border-radius:50%;background:#34d399;display:inline-block"></span> Sub-10ms inference</div>
-        <div class="marquee-item"><span class="dot" style="width:5px;height:5px;border-radius:50%;background:#06b6d4;display:inline-block"></span> Zero bytes to cloud</div>
+        <div class="marquee-item"><span class="dot" style="width:5px;height:5px;border-radius:50%;background:#34d399;display:inline-block"></span> Runs on your devices</div>
+        <div class="marquee-item"><span class="dot" style="width:5px;height:5px;border-radius:50%;background:#06b6d4;display:inline-block"></span> No account, no telemetry</div>
         <div class="marquee-item"><span class="dot" style="width:5px;height:5px;border-radius:50%;background:#8b5cf6;display:inline-block"></span> Apache 2.0 open source</div>
         <div class="marquee-item"><span class="dot" style="width:5px;height:5px;border-radius:50%;background:#f59e0b;display:inline-block"></span> Fail-open safety</div>
-        <div class="marquee-item"><span class="dot" style="width:5px;height:5px;border-radius:50%;background:#34d399;display:inline-block"></span> Android 14 · 15 · 16</div>
-        <div class="marquee-item"><span class="dot" style="width:5px;height:5px;border-radius:50%;background:#06b6d4;display:inline-block"></span> Electron 31.4 desktop</div>
+        <div class="marquee-item"><span class="dot" style="width:5px;height:5px;border-radius:50%;background:#34d399;display:inline-block"></span> Android 8 and newer</div>
+        <div class="marquee-item"><span class="dot" style="width:5px;height:5px;border-radius:50%;background:#06b6d4;display:inline-block"></span> Windows desktop app</div>
         <div class="marquee-item"><span class="dot" style="width:5px;height:5px;border-radius:50%;background:#8b5cf6;display:inline-block"></span> VS Code extension</div>
-        <div class="marquee-item"><span class="dot" style="width:5px;height:5px;border-radius:50%;background:#f59e0b;display:inline-block"></span> LightGBM causal engine</div>
+        <div class="marquee-item"><span class="dot" style="width:5px;height:5px;border-radius:50%;background:#f59e0b;display:inline-block"></span> Bayesian model</div>
         <div class="marquee-item"><span class="dot" style="width:5px;height:5px;border-radius:50%;background:#34d399;display:inline-block"></span> SQLite local storage</div>
         <div class="marquee-item"><span class="dot" style="width:5px;height:5px;border-radius:50%;background:#06b6d4;display:inline-block"></span> Python 3.10 engine</div>
         <!-- duplicate for seamless loop -->
-        <div class="marquee-item"><span class="dot" style="width:5px;height:5px;border-radius:50%;background:#34d399;display:inline-block"></span> Sub-10ms inference</div>
-        <div class="marquee-item"><span class="dot" style="width:5px;height:5px;border-radius:50%;background:#06b6d4;display:inline-block"></span> Zero bytes to cloud</div>
+        <div class="marquee-item"><span class="dot" style="width:5px;height:5px;border-radius:50%;background:#34d399;display:inline-block"></span> Runs on your devices</div>
+        <div class="marquee-item"><span class="dot" style="width:5px;height:5px;border-radius:50%;background:#06b6d4;display:inline-block"></span> No account, no telemetry</div>
         <div class="marquee-item"><span class="dot" style="width:5px;height:5px;border-radius:50%;background:#8b5cf6;display:inline-block"></span> Apache 2.0 open source</div>
         <div class="marquee-item"><span class="dot" style="width:5px;height:5px;border-radius:50%;background:#f59e0b;display:inline-block"></span> Fail-open safety</div>
-        <div class="marquee-item"><span class="dot" style="width:5px;height:5px;border-radius:50%;background:#34d399;display:inline-block"></span> Android 14 · 15 · 16</div>
-        <div class="marquee-item"><span class="dot" style="width:5px;height:5px;border-radius:50%;background:#06b6d4;display:inline-block"></span> Electron 31.4 desktop</div>
+        <div class="marquee-item"><span class="dot" style="width:5px;height:5px;border-radius:50%;background:#34d399;display:inline-block"></span> Android 8 and newer</div>
+        <div class="marquee-item"><span class="dot" style="width:5px;height:5px;border-radius:50%;background:#06b6d4;display:inline-block"></span> Windows desktop app</div>
         <div class="marquee-item"><span class="dot" style="width:5px;height:5px;border-radius:50%;background:#8b5cf6;display:inline-block"></span> VS Code extension</div>
-        <div class="marquee-item"><span class="dot" style="width:5px;height:5px;border-radius:50%;background:#f59e0b;display:inline-block"></span> LightGBM causal engine</div>
+        <div class="marquee-item"><span class="dot" style="width:5px;height:5px;border-radius:50%;background:#f59e0b;display:inline-block"></span> Bayesian model</div>
         <div class="marquee-item"><span class="dot" style="width:5px;height:5px;border-radius:50%;background:#34d399;display:inline-block"></span> SQLite local storage</div>
         <div class="marquee-item"><span class="dot" style="width:5px;height:5px;border-radius:50%;background:#06b6d4;display:inline-block"></span> Python 3.10 engine</div>
       </div>
@@ -1241,7 +1225,7 @@
     </h1>
 
     <!-- Subheading -->
-    <p class="max-w-lg text-base text-slate-400 leading-relaxed mb-10" style="font-size:15px;line-height:1.7">Hunch predicts the cost of an interruption <em style="color:#e2e8f0;font-style:normal;font-weight:500">before</em> it reaches you — then holds it silently until your flow window closes. <span class="kw-pill" style="margin-left:4px"><span class="dot"></span>sub-10ms · on-device · Apache 2.0</span></p>
+    <p class="max-w-lg text-base text-slate-400 leading-relaxed mb-10" style="font-size:15px;line-height:1.7">Hunch estimates the cost of an interruption <em style="color:#e2e8f0;font-style:normal;font-weight:500">before</em> it reaches you. In a focus session it holds the rest until you finish. <span class="kw-pill" style="margin-left:4px"><span class="dot"></span>on your devices · Apache 2.0</span></p>
 
     <!-- Call to Actions -->
     <div class="flex flex-wrap items-center justify-center gap-3 sm:gap-4 mb-14">
@@ -1284,7 +1268,7 @@
           <!-- Live Telemetry Tag -->
           <div class="hero-telemetry hidden sm:flex flex-col text-right font-mono text-[11px]">
             <span class="text-emerald-400 flex items-center justify-end gap-1.5">
-              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> 100% LOCAL PRIVACY
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> RUNS LOCALLY
             </span>
             <span class="text-slate-300">INTERACTIVE PREVIEW • ON DEVICE</span>
           </div>
@@ -1299,15 +1283,10 @@
 
           <!-- Pip Main Stage Canvas -->
           <canvas id="pipHeroCanvas" width="400" height="300" class="relative z-10 max-w-full drop-shadow-2xl"></canvas>
-          <!-- Scroll hint -->
-          <div id="pipScrollHint" aria-hidden="true">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.4)" stroke-width="2" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg>
-            <span>scroll</span>
-          </div>
 
           <!-- Speech / Thought Bubble -->
           <div id="pipHeroBubble" class="absolute -top-3 z-20 px-4 py-2 rounded-2xl glass-card border border-emerald-500/40 text-xs sm:text-sm font-medium text-white shadow-xl opacity-0 translate-y-3 transition-all duration-300 pointer-events-none">
-            <span id="pipHeroText">"Sub-10ms causal twin armed! Guarding your flow ✨"</span>
+            <span id="pipHeroText">"Hi, I'm Pip. I keep quiet while you work."</span>
             <div class="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-3 h-3 bg-brand-dark rotate-45 border-r border-b border-emerald-500/40"></div>
           </div>
         </div>
@@ -1355,20 +1334,20 @@
     <h2 id="stats-heading" class="sr-only">Hunch at a glance</h2>
     <div class="max-w-5xl mx-auto grid grid-cols-2 sm:grid-cols-4 gap-4">
       <div class="stat-card">
-        <div class="stat-num text-emerald-400">&lt; 10ms</div>
-        <div class="stat-label">on-device inference</div>
+        <div class="stat-num text-emerald-400">0</div>
+        <div class="stat-label">accounts needed</div>
       </div>
       <div class="stat-card">
-        <div class="stat-num text-cyan-400">0 bytes</div>
-        <div class="stat-label">sent to cloud</div>
+        <div class="stat-num text-cyan-400">4</div>
+        <div class="stat-label">apps: phone, desktop, VS Code, browser</div>
       </div>
       <div class="stat-card">
-        <div class="stat-num text-purple-400">~2.4 hrs</div>
-        <div class="stat-label">deep work saved / day</div>
+        <div class="stat-num text-purple-400">25 min</div>
+        <div class="stat-label">default focus session</div>
       </div>
       <div class="stat-card">
-        <div class="stat-num text-amber-400" style="font-size:clamp(22px,2.8vw,34px);opacity:0;transition:opacity 400ms">Fail-Open</div>
-        <div class="stat-label">zero missed calls</div>
+        <div class="stat-num text-amber-400" style="font-size:clamp(22px,2.8vw,34px)">Shown</div>
+        <div class="stat-label">any alert Hunch cannot judge</div>
       </div>
     </div>
   </section>
@@ -1393,7 +1372,7 @@
         <span class="inline-flex w-5 h-5 rounded bg-emerald-500/15 border border-emerald-500/30 items-center justify-center">
           <i data-lucide="code-2" class="w-3 h-3 text-emerald-400"></i>
         </span>
-        Source-auditable &middot; Zero proprietary SDK
+        All source on GitHub
       </a>
       </div>
       <div><h3>Community</h3>
@@ -1424,12 +1403,12 @@
   <!-- ==================================================================== -->
   <section role="region" aria-labelledby="simulator-heading" id="simulator" class="py-24 sm:py-32 px-4 max-w-7xl mx-auto relative z-10">
     <div class="text-center max-w-3xl mx-auto mb-16">
-      <div class="section-pill mb-4 inline-flex" style="border-color:rgba(139,92,246,0.3);background:rgba(139,92,246,0.06);color:#a78bfa">Interactive Heuristic Sandbox</div>
+      <div class="section-pill mb-4 inline-flex" style="border-color:rgba(139,92,246,0.3);background:rgba(139,92,246,0.06);color:#a78bfa">Example</div>
       <h2 id="simulator-heading" class="font-display font-extrabold text-3xl sm:text-5xl text-white tracking-tight mb-4">
-        Simulate your attention cost in real time.
+        See how a decision is made.
       </h2>
       <p class="max-w-xl sm:max-w-2xl mx-auto text-base sm:text-lg text-slate-300">
-        Choose your focus context and incoming alert to see how Hunch's sub-10ms causal engine decides whether to hold or allow.
+        Choose your focus context and incoming alert to see what Hunch would do. This is a simplified example with fixed numbers. The app uses its own model.
       </p>
     </div>
 
@@ -1450,7 +1429,7 @@
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3" id="context-selector">
             <button onclick="setContext('deep', this)" class="px-4 py-3 rounded-xl border border-emerald-500/40 bg-emerald-500/15 text-white font-medium text-xs sm:text-sm flex flex-col items-start gap-1 transition-all">
               <span class="font-bold flex items-center gap-1.5"><i data-lucide="code-2" class="w-4 h-4 text-emerald-400"></i> Deep Code Flow</span>
-              <span class="text-[11px] text-slate-300">Active IDE edits, high AST velocity</span>
+              <span class="text-[11px] text-slate-300">Editing in your IDE</span>
             </button>
             <button onclick="setContext('writing', this)" class="px-4 py-3 rounded-xl border border-white/10 bg-white/5 text-slate-300 hover:text-white font-medium text-xs sm:text-sm flex flex-col items-start gap-1 transition-all">
               <span class="font-bold flex items-center gap-1.5"><i data-lucide="file-text" class="w-4 h-4 text-cyan-400"></i> Architecture Doc</span>
@@ -1487,7 +1466,7 @@
             <button onclick="setNotif('family', this)" class="p-3 rounded-xl border border-white/10 bg-white/5 text-slate-300 hover:text-white text-xs font-medium flex flex-col items-center text-center gap-2 transition-all">
               <i data-lucide="phone-call" class="w-5 h-5 text-emerald-400"></i>
               <span class="font-semibold">Mom (Phone Call)</span>
-              <span class="text-[10px] text-slate-300 font-mono">VIP Whitelist</span>
+              <span class="text-[10px] text-slate-300 font-mono">Trusted sender</span>
             </button>
           </div>
         </div>
@@ -1516,7 +1495,7 @@
           <div data-reveal class="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
             <div class="flex items-center gap-2">
               <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
-              <span class="font-mono text-xs text-slate-300 font-bold uppercase">Decision Engine Verdict</span>
+              <span class="font-mono text-xs text-slate-300 font-bold uppercase">What Hunch would do</span>
             </div>
             <span class="text-[11px] font-mono text-slate-300">Demo</span>
           </div>
@@ -1535,7 +1514,7 @@
             <span class="text-xs text-slate-300 font-mono block mb-2">DECISION:</span>
             <div id="decision-badge" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 font-display font-extrabold text-sm sm:text-base">
               <i data-lucide="shield" class="w-4 h-4"></i>
-              <span>HOLD FOR BATCH DIGEST</span>
+              <span>HOLD UNTIL YOU FINISH</span>
             </div>
           </div>
 
@@ -1547,27 +1526,27 @@
               <div class="route-track track-hold"></div><div class="route-track track-allow"></div>
               <div class="route-node route-origin"><i data-lucide="bell"></i><span>Incoming</span></div>
               <div class="route-node route-decision"><i data-lucide="shield-check"></i><span>Evaluate</span></div>
-              <div class="route-node route-hold"><i data-lucide="archive"></i><span>Digest later</span></div>
+              <div class="route-node route-hold"><i data-lucide="archive"></i><span>Return later</span></div>
               <div class="route-node route-allow"><i data-lucide="phone"></i><span>Deliver now</span></div>
               <span class="notification-token"></span>
             </div>
-            <p id="route-caption">Held quietly for your next break.</p>
+            <p id="route-caption">Held until the session ends.</p>
           </div>
 
           <!-- Cost Metric -->
           <div data-reveal class="mb-6 p-4 rounded-xl bg-brand-dark/80 border border-white/5">
             <div class="flex items-center justify-between text-xs text-slate-300 mb-1">
-              <span>Predicted Attention Recovery Penalty:</span>
+              <span>Estimated cost of showing it:</span>
               <span id="cost-value" class="text-lg font-display font-bold text-amber-400">~16.8 mins</span>
             </div>
-            <p class="text-[11px] text-slate-300">Bayesian cost based on active keystroke frequency and context switch penalty.</p>
+            <p class="text-[11px] text-slate-300">Example value. The app estimates this from your task, the alert and what it has seen you do.</p>
           </div>
 
           <!-- Causal Rationale -->
           <div>
-            <span class="text-xs text-slate-300 font-mono block mb-2">CAUSAL REASONING:</span>
+            <span class="text-xs text-slate-300 font-mono block mb-2">WHY:</span>
             <p id="decision-reason" aria-live="polite" aria-atomic="true" class="text-xs sm:text-sm text-slate-300 italic font-mono bg-white/5 p-3.5 rounded-xl border border-white/5 leading-relaxed">
-              "High distraction probability during active focus burst. Buffered for scheduled batch digest."
+              "Likely to pull you into a feed. It waits until the session ends."
             </p>
           </div>
         </div>
@@ -1581,12 +1560,12 @@
   <!-- ==================================================================== -->
   <section role="region" aria-labelledby="pipeline-heading" id="pipeline" class="py-24 sm:py-32 px-4 max-w-7xl mx-auto border-t border-white/10 relative z-10">
     <div class="text-center max-w-3xl mx-auto mb-20">
-      <div class="section-pill mb-4 inline-flex" style="border-color:rgba(6,182,212,0.3);background:rgba(6,182,212,0.06);color:#22d3ee">Zero Cloud · Local Pipeline</div>
+      <div class="section-pill mb-4 inline-flex" style="border-color:rgba(6,182,212,0.3);background:rgba(6,182,212,0.06);color:#22d3ee">Local pipeline</div>
       <h2 id="pipeline-heading" class="font-display font-extrabold text-3xl sm:text-5xl text-white tracking-tight mb-4">
-        How the causal engine protects your flow.
+        From alert to decision.
       </h2>
       <p class="max-w-xl sm:max-w-2xl mx-auto text-base sm:text-lg text-slate-300">
-        Engineered for sub-10ms evaluation across Android, desktop, and IDE without exposing a single byte to an external server.
+        The phone decides on the phone. The desktop app, the editor and the browser share one local model on your computer.
       </p>
     </div>
 
@@ -1597,13 +1576,13 @@
       <div class="pipeline-card glass-card glass-card-hover rounded-2xl p-6 border border-white/10 flex flex-col justify-between">
         <div>
           <div class="stage-number w-12 h-12 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 mb-5 font-mono font-bold text-lg" style="--badge-glow:rgba(16,185,129,.35)">01</div>
-          <h3 class="font-display font-bold text-lg text-white mb-2">Daemon Collectors</h3>
+          <h3 class="font-display font-bold text-lg text-white mb-2">Signals</h3>
           <p class="text-xs sm:text-sm text-slate-300 leading-relaxed mb-4">
-            Passively measures typing tempo, active window state, and IDE file diffs. Raw data is stored locally in SQLite with rolling TTL expiration.
+            Reads which app is in front, how often you switch, and edit counts from VS Code. It never records what you type. History is stored in SQLite and old rows are deleted.
           </p>
         </div>
         <div class="pt-4 border-t border-white/5 text-[11px] font-mono text-emerald-400 flex items-center gap-1.5">
-          <i data-lucide="check-circle" class="w-3.5 h-3.5"></i> VS Code & Desktop Daemon
+          <i data-lucide="check-circle" class="w-3.5 h-3.5"></i> VS Code, browser, desktop, phone
         </div>
       </div>
 
@@ -1611,13 +1590,13 @@
       <div class="pipeline-card glass-card glass-card-hover rounded-2xl p-6 border border-white/10 flex flex-col justify-between">
         <div>
           <div class="stage-number w-12 h-12 rounded-xl bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-cyan-400 mb-5 font-mono font-bold text-lg" style="--badge-glow:rgba(6,182,212,.35)">02</div>
-          <h3 class="font-display font-bold text-lg text-white mb-2">Causal Estimator</h3>
+          <h3 class="font-display font-bold text-lg text-white mb-2">Estimate</h3>
           <p class="text-xs sm:text-sm text-slate-300 leading-relaxed mb-4">
-            Runs sub-10ms Bayesian evaluation with LightGBM and rule priors to predict interruption cost before the operating system posts the notification.
+            Simulates showing and holding the alert with a Bayesian model that starts from stated assumptions and updates from what happens. The result is a range, not one number.
           </p>
         </div>
         <div class="pt-4 border-t border-white/5 text-[11px] font-mono text-cyan-400 flex items-center gap-1.5">
-          <i data-lucide="zap" class="w-3.5 h-3.5"></i> Sub-10ms Decision Speed
+          <i data-lucide="zap" class="w-3.5 h-3.5"></i> Every estimate shows its range
         </div>
       </div>
 
@@ -1625,9 +1604,9 @@
       <div class="pipeline-card glass-card glass-card-hover rounded-2xl p-6 border border-white/10 flex flex-col justify-between">
         <div>
           <div class="stage-number w-12 h-12 rounded-xl bg-purple-500/15 border border-purple-500/30 flex items-center justify-center text-purple-400 mb-5 font-mono font-bold text-lg" style="--badge-glow:rgba(139,92,246,.35)">03</div>
-          <h3 class="font-display font-bold text-lg text-white mb-2">Quiet Lease Actuator</h3>
+          <h3 class="font-display font-bold text-lg text-white mb-2">Hold</h3>
           <p class="text-xs sm:text-sm text-slate-300 leading-relaxed mb-4">
-            Silently intercepts notifications via Android <code class="text-purple-300">NotificationListenerService</code>. Holds distractions in a local encrypted buffer.
+            Snoozes the alert with Android's <code class="text-purple-300">NotificationListenerService</code>. Hunch never deletes an alert, so Android brings it back even if Hunch stops.
           </p>
         </div>
         <div class="pt-4 border-t border-white/5 text-[11px] font-mono text-purple-400 flex items-center gap-1.5">
@@ -1639,13 +1618,13 @@
       <div class="pipeline-card glass-card glass-card-hover rounded-2xl p-6 border border-white/10 flex flex-col justify-between">
         <div>
           <div class="stage-number w-12 h-12 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 mb-5 font-mono font-bold text-lg" style="--badge-glow:rgba(245,158,11,.35)">04</div>
-          <h3 class="font-display font-bold text-lg text-white mb-2">Contextual Digest</h3>
+          <h3 class="font-display font-bold text-lg text-white mb-2">Return</h3>
           <p class="text-xs sm:text-sm text-slate-300 leading-relaxed mb-4">
-            Releases queued notifications in a structured summary only when you naturally finish a task or take a planned break.
+            When the session ends, every held alert returns. You can also bring one back at any time and tell Hunch it was important.
           </p>
         </div>
         <div class="pt-4 border-t border-white/5 text-[11px] font-mono text-amber-400 flex items-center gap-1.5">
-          <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Zero Attention Hijacking
+          <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> You can undo everything
         </div>
       </div>
 
@@ -1660,8 +1639,8 @@
     <div id="pipelineDemoTrack" class="pipeline-demo-track" aria-hidden="true">
       <div class="pdt-label" style="left:12.5%">Collectors</div>
       <div class="pdt-label" style="left:37.5%">Estimator</div>
-      <div class="pdt-label" style="left:62.5%">Quiet Lease</div>
-      <div class="pdt-label" style="left:87.5%">Digest</div>
+      <div class="pdt-label" style="left:62.5%">Hold</div>
+      <div class="pdt-label" style="left:87.5%">Return</div>
       <div class="pdt-line"></div>
       <div id="pipelineToken" class="pdt-token" aria-hidden="true"></div>
     </div>
@@ -1672,12 +1651,12 @@
   <!-- ==================================================================== -->
   <section role="region" aria-labelledby="privacy-heading" id="privacy" class="py-24 sm:py-32 px-4 max-w-7xl mx-auto border-t border-white/10 relative z-10">
     <div class="text-center max-w-3xl mx-auto mb-16">
-      <div class="section-pill mb-4 inline-flex">Uncompromising Ethics</div>
+      <div class="section-pill mb-4 inline-flex">Privacy</div>
       <h2 id="privacy-heading" class="font-display font-extrabold text-3xl sm:text-5xl text-white tracking-tight mb-4">
-        Self-directed agency, not workplace surveillance.
+        It works for you, not for your boss.
       </h2>
       <p class="max-w-xl sm:max-w-2xl mx-auto text-base sm:text-lg text-slate-300">
-        Unlike corporate monitoring tools that report your keystrokes to your boss, Hunch answers only to you.
+        Your history stays with you. You can see it, pause it and delete it.
       </p>
     </div>
 
@@ -1693,9 +1672,9 @@
         <div class="w-12 h-12 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 mb-6">
           <i data-lucide="lock" class="w-6 h-6"></i>
         </div>
-        <h3 class="font-display font-bold text-xl text-white mb-3">100% On-Device Privacy</h3>
+        <h3 class="font-display font-bold text-xl text-white mb-3">No server of ours</h3>
         <p class="text-sm text-slate-300 leading-relaxed">
-          No cloud backend. No telemetry servers. No user tracking. All model inference and data storage happen purely inside your device's memory.
+          No account, no telemetry and no tracking. Models and history stay on your devices. If you pair the phone and laptop over a relay, messages are encrypted before they leave the device.
         </p>
       </div>
 
@@ -1703,9 +1682,9 @@
         <div class="w-12 h-12 rounded-xl bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-cyan-400 mb-6">
           <i data-lucide="life-buoy" class="w-6 h-6"></i>
         </div>
-        <h3 class="font-display font-bold text-xl text-white mb-3">Fail-Open Architecture</h3>
+        <h3 class="font-display font-bold text-xl text-white mb-3">If it fails, you see the alert</h3>
         <p class="text-sm text-slate-300 leading-relaxed">
-          If the engine crashes, sleeps, or runs out of battery, all notifications fail open. You will never miss an urgent call from family, doctors, or alarms.
+          Calls, alarms, one-time codes and trusted senders are never held. If Hunch is unsure or crashes, Android shows the alert as usual.
         </p>
       </div>
 
@@ -1715,7 +1694,7 @@
         </div>
         <h3 class="font-display font-bold text-xl text-white mb-3">Apache 2.0 Open Source</h3>
         <p class="text-sm text-slate-300 leading-relaxed">
-          Inspect every single line of code. Verify every byte sent across your local network. Hunch is transparent software built by and for developers.
+          Read the code, report a problem or send a fix. The known limits are listed in the repository.
         </p>
       </div>
 
@@ -1734,7 +1713,7 @@
           Ready to take back your attention?
         </h2>
         <p class="max-w-xl mx-auto text-base text-slate-300">
-          Free and open source. Verified beta builds, downloaded directly from GitHub Releases.
+          Free and open source. Beta builds from GitHub Releases, not yet signed by a store or certificate.
         </p>
       </div>
 
@@ -1752,7 +1731,7 @@
         </a>
         <div class="sha-chip">
           <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-          SHA-256 · verified in GitHub release
+          SHA-256 checksums are in the GitHub release
         </div>
       </div>
 
@@ -1766,7 +1745,7 @@
           </div>
           <div class="pc-name">Windows Desktop</div>
           <div class="pc-spec">Windows 10 / 11 &nbsp;·&nbsp; .exe setup</div>
-          <div class="pc-desc">Tray companion, floating Pip widget, local heuristics engine, real-time pairing sync.</div>
+          <div class="pc-desc">Tray app, focus sessions, a floating Pip and the local model.</div>
           <a href="https://github.com/abhigyan24-ops/hunch-attention-twin/releases/download/v1.0.0-beta.1/Hunch-Setup-1.0.0-beta.1.exe"
              class="pc-dl-btn win" onclick="AudioEngine.playChime(); showDownloadFeedback(this,'windows')">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
@@ -1781,8 +1760,8 @@
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#6ee7b7" stroke-width="1.8" stroke-linecap="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12" y2="18.01"/></svg>
           </div>
           <div class="pc-name">Android Companion</div>
-          <div class="pc-spec">Android 14–16 &nbsp;·&nbsp; .apk sideload</div>
-          <div class="pc-desc">Notification listener, quiet lease actuator, batch digest poster, local SQLite store.</div>
+          <div class="pc-spec">Android 8 or newer &nbsp;·&nbsp; .apk sideload</div>
+          <div class="pc-desc">Holds alerts in a focus session and brings them back at the end.</div>
           <a href="https://github.com/abhigyan24-ops/hunch-attention-twin/releases/download/v1.0.0-beta.1/Hunch-1.0.0-beta.1-debug-signed.apk"
              class="pc-dl-btn and" onclick="AudioEngine.playChime(); showDownloadFeedback(this,'android')">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
@@ -1798,7 +1777,7 @@
           </div>
           <div class="pc-name">VS Code Extension</div>
           <div class="pc-spec">VS Code 1.85+ &nbsp;·&nbsp; .vsix package</div>
-          <div class="pc-desc">Status bar focus meter, IDE keystroke velocity collector, one-click manual quiet lease.</div>
+          <div class="pc-desc">Status bar focus state and session controls. Sends edit counts, never code.</div>
           <a href="https://github.com/abhigyan24-ops/hunch-attention-twin/releases/download/v1.0.0-beta.1/dhyan.vsix"
              class="pc-dl-btn vsc" onclick="AudioEngine.playChime(); showDownloadFeedback(this,'vscode')">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
@@ -1819,20 +1798,20 @@
           <div class="changelog-inner">
             <h4>Core</h4>
             <ul>
-              <li>Local attention-twin heuristic engine — zero cloud dependency <span class="cl-tag new">new</span></li>
-              <li>Quiet Lease: suppress all non-VIP notifications during deep work <span class="cl-tag new">new</span></li>
-              <li>Batch Digest: group held notifications into one end-of-session summary <span class="cl-tag new">new</span></li>
-              <li>Fail-Open guarantee — if the engine errors, notifications pass through <span class="cl-tag imp">imp</span></li>
+              <li>Local attention model with no cloud service <span class="cl-tag new">new</span></li>
+              <li>Focus sessions that hold non-urgent alerts <span class="cl-tag new">new</span></li>
+              <li>Held alerts return at the end of the session <span class="cl-tag new">new</span></li>
+              <li>If the engine fails, alerts pass through <span class="cl-tag imp">imp</span></li>
             </ul>
             <h4>Android</h4>
             <ul>
               <li>Notification listener with on-device SQLite store (dhyan.db) <span class="cl-tag new">new</span></li>
-              <li>Bluetooth pairing sync to Windows companion <span class="cl-tag new">new</span></li>
+              <li>Pairing with the Windows app over your network or a relay <span class="cl-tag new">new</span></li>
             </ul>
             <h4>VS Code</h4>
             <ul>
-              <li>Keystroke velocity collector feeds the attention twin <span class="cl-tag new">new</span></li>
-              <li>Status bar focus meter + manual quiet lease toggle <span class="cl-tag new">new</span></li>
+              <li>Edit counts feed the local model <span class="cl-tag new">new</span></li>
+              <li>Focus state and session toggle in the status bar <span class="cl-tag new">new</span></li>
             </ul>
             <h4>Known</h4>
             <ul>
@@ -1871,13 +1850,13 @@
         </div>
         <div>
           <span class="font-display font-bold text-white text-sm">Hunch: Your Attention Digital Twin</span>
-          <p class="text-[11px] text-slate-300">Apache 2.0 Open Source • 100% On-Device Privacy</p>
+          <p class="text-[11px] text-slate-300">Apache 2.0 open source. Runs on your devices.</p>
         </div>
       </div>
 
 <div class="footer-links"><div><span>Project</span><a href="https://github.com/abhigyan24-ops/hunch-attention-twin" target="_blank" class="hover:text-emerald-400 transition-colors">GitHub Repository</a><a href="https://github.com/abhigyan24-ops/hunch-attention-twin/releases" target="_blank" class="hover:text-emerald-400 transition-colors">Releases</a></div><div><span>Support</span><a href="https://github.com/abhigyan24-ops/hunch-attention-twin/discussions" target="_blank" class="hover:text-emerald-400 transition-colors">Discussions</a><a href="mailto:hunch_support@googlegroups.com" class="hover:text-emerald-400 transition-colors">Email Support</a></div><a href="#hero" class="quiet-link">Back to top ↑</a></div>
       <div class="text-[11px] text-slate-300">
-        Hunch guards your flow so your best ideas see daylight.
+        Built by Abhigyan and contributors.
       </div>
     </div>
     <div class="footer-meta-band max-w-6xl mx-auto">
@@ -1885,7 +1864,7 @@
       <a href="https://github.com/abhigyan24-ops/hunch-attention-twin/blob/main/LICENSE" target="_blank" rel="noopener">Apache-2.0</a>
       <a href="https://github.com/abhigyan24-ops/hunch-attention-twin" target="_blank" rel="noopener">github/hunch-attention-twin</a>
       <a href="mailto:hunch_support@googlegroups.com">hunch_support@googlegroups.com</a>
-      <span style="margin-left:auto">v1.0.0-beta.1 · © 2024–2026</span>
+      <span style="margin-left:auto">v1.0.0-beta.1 · © 2026</span>
     </div>
   </footer>
 
@@ -2242,11 +2221,11 @@
       const bubble = document.getElementById('pipHeroBubble');
       const text = document.getElementById('pipHeroText');
       const quotes = [
-        "Your flow state is armed and protected! ✨",
-        "Sub-10ms causal twin online! Zero data leaves device. 🛡️",
+        "Start a session and I'll hold the rest.",
+        "Calls, codes and people you trust always get through.",
         "Try the Twin Lab to see which notifications get through. ✨",
-        "100% on-device AI. No telemetry, no cloud, no leaks! 🔒",
-        "Happy hacking! Pip is keeping guard! 💚"
+        "No account and no telemetry.",
+        "Good luck with that bug."
       ];
       text.textContent = quotes[Math.floor(Math.random() * quotes.length)];
       bubble.classList.remove('opacity-0', 'translate-y-3');
@@ -2343,10 +2322,10 @@
     };
 
     const notifData = {
-      social: { name: 'Instagram Reel', severity: 1.6, action: 'HOLD', reason: 'High distraction probability during active focus burst. Buffered for scheduled batch digest.' },
-      slack: { name: 'Slack @channel', severity: 1.2, action: 'HOLD', reason: 'Broad broadcast mention in non-critical channel. Held silently until focus session finishes.' },
-      promo: { name: '50% Off Food', severity: 2.0, action: 'HOLD', reason: 'Commercial marketing push. Strictly held to preserve editor momentum.' },
-      family: { name: 'Mom (Phone Call)', severity: 0.05, action: 'ALLOW', reason: 'Trusted VIP contact priority. Bypasses quiet lease immediately with fail-open emergency pass.' }
+      social: { name: 'Instagram Reel', severity: 1.6, action: 'HOLD', reason: 'Likely to pull you into a feed. It waits until the session ends.' },
+      slack: { name: 'Slack @channel', severity: 1.2, action: 'HOLD', reason: 'A message to the whole channel. It waits until the session ends.' },
+      promo: { name: '50% Off Food', severity: 2.0, action: 'HOLD', reason: 'An advert. It waits until the session ends.' },
+      family: { name: 'Mom (Phone Call)', severity: 0.05, action: 'ALLOW', reason: 'Calls are never held.' }
     };
 
     function setContext(type, btn) {
@@ -2388,15 +2367,15 @@
 
       if (n.action === 'ALLOW') {
         badge.className = "inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-500/20 text-amber-300 border border-amber-500/40 font-display font-extrabold text-sm sm:text-base";
-        badge.innerHTML = `<i data-lucide="check-circle" class="w-4 h-4"></i><span>ALLOW VIP OVERRIDE</span>`;
-        pipState.textContent = "VIP Whitelist Pass";
+        badge.innerHTML = `<i data-lucide="check-circle" class="w-4 h-4"></i><span>SHOW NOW</span>`;
+        pipState.textContent = "Trusted sender";
         pipState.className = "text-xs text-amber-400 font-mono";
         costEl.textContent = "0.0 mins (Exempt)";
         costEl.className = "text-lg font-display font-bold text-slate-300";
         labEmotion = 'HAPPY';
       } else {
         badge.className = "inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 font-display font-extrabold text-sm sm:text-base";
-        badge.innerHTML = `<i data-lucide="shield" class="w-4 h-4"></i><span>HOLD FOR BATCH DIGEST</span>`;
+        badge.innerHTML = `<i data-lucide="shield" class="w-4 h-4"></i><span>HOLD UNTIL YOU FINISH</span>`;
         pipState.textContent = "Guarding Deep Flow";
         pipState.className = "text-xs text-emerald-400 font-mono";
         costEl.textContent = `~${costMinutes} mins`;
@@ -2509,12 +2488,6 @@
     }
     addEventListener('scroll', updateScrollEmotion, { passive: true });
     updateScrollEmotion();
-
-    // ── Scroll hint hide ─────────────────────────────────────────
-    const scrollHint = document.getElementById('pipScrollHint');
-    addEventListener('scroll', () => {
-      if (scrollY > 60 && scrollHint) scrollHint.classList.add('hidden');
-    }, { passive: true, once: false });
 
     // ── Sticky Pip Pet — always-visible scroll companion ────────
     const pipPet       = document.getElementById('pipStickyPet');
@@ -2649,7 +2622,7 @@
         },
         android: {
           name: 'Android Companion',
-          spec: 'Android 14–16  ·  .apk sideload',
+          spec: 'Android 8 or newer  ·  .apk sideload',
           label: 'Download .apk for Android',
           href: 'https://github.com/abhigyan24-ops/hunch-attention-twin/releases/download/v1.0.0-beta.1/Hunch-1.0.0-beta.1-debug-signed.apk'
         },
@@ -2703,29 +2676,6 @@
     addEventListener('scroll', updateNavActive, { passive: true });
     updateNavActive();
 
-    const easeOutQuart = t => 1-Math.pow(1-t,4);
-    // IntersectionObserver has no native once option: unobserve after the first entry.
-    const statsObserver = new IntersectionObserver(entries => {
-      if (!entries.some(e => e.isIntersecting)) return;
-      statsObserver.disconnect();
-      const values = document.querySelectorAll('#stats .grid > div > span:first-child');
-      const start = performance.now();
-      // Set final Fail-Open immediately but hidden; fade in after count (#37)
-      values[3].style.opacity = '0';
-      values[3].style.transition = 'opacity 400ms ease';
-      values[3].textContent = 'Fail-Open';
-      function count(now) {
-        const elapsed = reducedMotion.matches ? 1500 : now - start;
-        const t0 = Math.min(1, elapsed / 1200);
-        const t1 = Math.min(1, elapsed / 1500);
-        values[0].textContent = '< ' + Math.round(10 * easeOutQuart(t0)) + 'ms';
-        values[2].textContent = '~' + (2.4 * easeOutQuart(t1)).toFixed(1) + ' hrs';
-        if (elapsed >= 1200) values[3].style.opacity = '1';
-        if (elapsed < 1500) requestAnimationFrame(count);
-      }
-      requestAnimationFrame(count);
-    }, { threshold:.25 });
-    statsObserver.observe(document.getElementById('stats'));
 
     (async () => {
       try {
