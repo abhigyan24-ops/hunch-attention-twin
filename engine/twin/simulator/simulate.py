@@ -32,6 +32,12 @@ class SimulationResult:
         }
 
 
+def _lost_minutes(action: str, next_state: SemiMarkovState, duration: float) -> float:
+    """Minutes of attention an event cost. Staying focused through a held notification costs nothing."""
+    held = action in ("HOLD", "SILENT", "DELAY")
+    return 0.0 if held and next_state == SemiMarkovState.FOCUSED else duration
+
+
 class AttentionSimulator:
     """
     Monte Carlo Attention Simulator using Common Random Numbers (CRN).
@@ -71,13 +77,14 @@ class AttentionSimulator:
 
             # 1. Baseline: observed or default action (usually ALLOW)
             base_action = notif.get("action_taken", "ALLOW")
-            _, base_dur = self.stages.compute_transition(
+            base_state, base_dur = self.stages.compute_transition(
                 current_state=SemiMarkovState.FOCUSED,
                 action=base_action,
                 category=cat,
                 attend_prob=attend_prob,
                 noise=single_noise,
             )
+            base_dur = _lost_minutes(base_action, base_state, base_dur)
             lost_min_baseline += base_dur
             if base_dur > 1.0:
                 interruptions_base += 1
@@ -87,13 +94,14 @@ class AttentionSimulator:
             if cf_action in ("HOLD", "SILENT", "DELAY"):
                 held_count += 1
 
-            _, cf_dur = self.stages.compute_transition(
+            cf_state, cf_dur = self.stages.compute_transition(
                 current_state=SemiMarkovState.FOCUSED,
                 action=cf_action,
                 category=cat,
                 attend_prob=attend_prob,
                 noise=single_noise,
             )
+            cf_dur = _lost_minutes(cf_action, cf_state, cf_dur)
             lost_min_cf += cf_dur
             if cf_dur > 1.0:
                 interruptions_cf += 1

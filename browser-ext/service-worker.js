@@ -1,12 +1,16 @@
-import { classifyUrl } from './domain-classifier.js';
+import { classifyBrowserTab, classifyUrl } from './domain-classifier.js';
 
+const DEFAULT_PORT = 47821;
+const ENGINE = 'http://127.0.0.1:8765';
+
+/** Sends the category of the current tab to the Hunch desktop app. Never the address or title. */
 export class DhyanBrowserSensor {
   constructor(options = {}) {
-    this.port = options.port || 47821;
+    this.port = options.port || DEFAULT_PORT;
     this.token = options.token || '';
-    this.extensionId = options.extensionId || 'dhyan-mock-extension-id';
     this.clientVersion = options.clientVersion || '1.0.0';
-    this.WebSocketClass = options.WebSocketClass || (typeof WebSocket !== 'undefined' ? WebSocket : null);
+    // Browsers set the Origin header themselves. Tests pass their own socket to imitate that.
+    this.createSocket = options.createSocket || ((url) => new WebSocket(url));
 
     this.stopped = false;
     this.ws = null;
@@ -15,7 +19,6 @@ export class DhyanBrowserSensor {
     this.reconnectTimer = null;
     this.reconnectAttempts = 0;
 
-    // Current state (privacy: categories and counts only)
     this.currentDomainCat = 'unknown';
     this.currentSurface = 'other';
     this.currentVideoState = 'none';
@@ -29,103 +32,73 @@ export class DhyanBrowserSensor {
 
   stop() {
     this.stopped = true;
+    this.authenticated = false;
     clearInterval(this.heartbeatTimer);
     clearTimeout(this.reconnectTimer);
-    if (this.ws) {
-      try {
-        if (typeof this.ws.removeAllListeners === 'function') {
-          this.ws.removeAllListeners();
-        }
-        this.ws.close();
-      } catch (_) {}
-    }
+    this.ws?.close();
   }
 
   connect() {
     if (this.stopped) return;
     clearTimeout(this.reconnectTimer);
-    const url = `ws://127.0.0.1:${this.port}/ingest`;
-
+    let ws;
     try {
-      const originHeader = `chrome-extension://${this.extensionId}`;
-      this.ws = new this.WebSocketClass(url, {
-        headers: {
-          'Origin': originHeader
-        }
-      });
-    } catch (err) {
-      if (!this.stopped) this.scheduleReconnect();
+      ws = this.createSocket(`ws://127.0.0.1:${this.port}/ingest`);
+    } catch (_) {
+      this.scheduleReconnect();
       return;
     }
+    this.ws = ws;
 
-    this.ws.onopen = () => {
-      this.reconnectAttempts = 0;
-      // Step 1: Send auth within 3 seconds
-      this.send({
-        kind: 'auth',
-        token: this.token,
-        client: 'browser',
-        clientVersion: this.clientVersion
-      });
+    ws.onopen = () => {
+      this.send({ kind: 'auth', token: this.token, client: 'browser', clientVersion: this.clientVersion });
     };
-
-    this.ws.onmessage = (event) => {
+    ws.onmessage = (event) => {
       let msg;
       try {
         msg = JSON.parse(event.data);
       } catch (_) {
         return;
       }
-
       if (msg.kind === 'auth_ok') {
+        this.reconnectAttempts = 0;
         this.authenticated = true;
-        this.startHeartbeat(msg.config && msg.config.heartbeatSec ? msg.config.heartbeatSec : 5);
+        this.startHeartbeat(msg.config?.heartbeatSec || 5);
         this.emitTabCategory();
       }
     };
-
-    this.ws.onclose = () => {
+    ws.onclose = () => {
       this.authenticated = false;
       clearInterval(this.heartbeatTimer);
-      if (!this.stopped) {
-        this.scheduleReconnect();
-      }
+      this.scheduleReconnect();
     };
-
-    this.ws.onerror = () => {
-      // ws close event will trigger reconnect
+    ws.onerror = () => {
+      // The close event that follows schedules the retry.
     };
   }
 
   scheduleReconnect() {
+    if (this.stopped) return;
     const delay = Math.min(1000 * Math.pow(1.5, this.reconnectAttempts++), 30000);
-    this.reconnectTimer = setTimeout(() => {
-      this.connect();
-    }, delay);
+    this.reconnectTimer = setTimeout(() => this.connect(), delay);
   }
 
   send(msg) {
-    if (this.ws && (this.ws.readyState === 1 || this.ws.readyState === (this.WebSocketClass && this.WebSocketClass.OPEN))) {
-      this.ws.send(JSON.stringify(msg));
-    }
+    if (this.ws?.readyState === 1) this.ws.send(JSON.stringify(msg));
   }
 
   startHeartbeat(heartbeatSec) {
     clearInterval(this.heartbeatTimer);
-    this.heartbeatTimer = setInterval(() => {
-      if (this.authenticated) {
-        this.send({
-          kind: 'ext_heartbeat',
-          ts: Date.now()
-        });
-      }
-    }, heartbeatSec * 1000);
+    const beat = () => this.send({ kind: 'ext_heartbeat', ts: Date.now() });
+    beat();
+    this.heartbeatTimer = setInterval(beat, heartbeatSec * 1000);
   }
 
   onTabUrlChange(urlStr, active = true) {
     this.tabActive = active;
-    // Categorize domain locally; NEVER keep or emit the raw url!
     this.currentDomainCat = classifyUrl(urlStr);
+    this.currentSurface = 'other';
+    this.currentVideoState = 'none';
     this.emitTabCategory();
   }
 
@@ -138,8 +111,7 @@ export class DhyanBrowserSensor {
 
   emitTabCategory() {
     if (!this.authenticated) return;
-
-    const frame = {
+    this.send({
       kind: 'tab_category',
       ts: Date.now(),
       domainCat: this.currentDomainCat,
@@ -147,55 +119,118 @@ export class DhyanBrowserSensor {
       videoState: this.currentVideoState,
       scrollCount: this.accumulatedScrolls,
       tabActive: this.tabActive
-    };
-
-    this.send(frame);
-    this.accumulatedScrolls = 0; // reset scroll counter after flush
+    });
+    this.accumulatedScrolls = 0;
   }
 }
 
-// Browser MV3 Lifecycle
-if (typeof chrome !== 'undefined' && chrome.runtime) {
+/** Answers page requests. Pages cannot reach the engine themselves, and never see the token. */
+export function createEngineBridge({ getToken, fetchImpl = (...args) => fetch(...args) }) {
+  let context = {};
+  let contextAt = 0;
+
+  const call = async (path, body) => {
+    try {
+      const res = await fetchImpl(`${ENGINE}${path}`, {
+        method: body ? 'POST' : 'GET',
+        headers: { 'X-Hunch-Token': await getToken(), ...(body ? { 'Content-Type': 'application/json' } : {}) },
+        body: body ? JSON.stringify(body) : undefined,
+        signal: AbortSignal.timeout(4000)
+      });
+      return res.ok ? await res.json() : null;
+    } catch (_) {
+      return null;
+    }
+  };
+
+  return {
+    async classify({ url, title, allowed }) {
+      if (Date.now() - contextAt > 10000) {
+        contextAt = Date.now();
+        context = (await call('/v1/flow/active-context')) || {};
+      }
+      const coding = Boolean(context.isCodingActiveRecently);
+      return {
+        verdict: classifyBrowserTab(url, title, coding, Boolean(context.studyModeActive), allowed ? [url] : []),
+        coding,
+        workspace: context.activeWorkspace || ''
+      };
+    },
+    async park({ url, title, seconds, workspace }) {
+      const saved = await call('/v1/flow/park-tab', {
+        url, title, from_workspace: workspace || '', resumeTimestampSeconds: seconds || null
+      });
+      return { ok: saved !== null };
+    },
+    async study() {
+      const on = await call('/v1/flow/study-mode', { active: true, durationMinutes: 60, source: 'browser' });
+      contextAt = 0;
+      return { ok: on !== null };
+    }
+  };
+}
+
+if (typeof chrome !== 'undefined' && chrome.runtime?.id) {
   let sensor = null;
+  const bridge = createEngineBridge({
+    getToken: async () => (await chrome.storage.local.get('ingestToken')).ingestToken || ''
+  });
 
-  async function init() {
-    const data = await chrome.storage.local.get(['ingestPort', 'ingestToken']);
-    const port = data.ingestPort || 47821;
-    const token = data.ingestToken || '';
+  const reportTab = (tab) => {
+    if (tab?.active && tab.url) sensor?.onTabUrlChange(tab.url);
+  };
 
+  async function start() {
+    sensor?.stop();
+    sensor = null;
+    const { ingestPort, ingestToken } = await chrome.storage.local.get(['ingestPort', 'ingestToken']);
+    if (!ingestToken) return;
     sensor = new DhyanBrowserSensor({
-      port,
-      token,
-      extensionId: chrome.runtime.id,
-      WebSocketClass: WebSocket
+      port: ingestPort,
+      token: ingestToken,
+      clientVersion: chrome.runtime.getManifest().version
     });
     sensor.start();
+    const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+    reportTab(tab);
   }
+  // Chrome restarts this worker whenever it likes, so events wait for the settings to load.
+  let ready = start();
 
-  init();
+  chrome.storage.onChanged.addListener((changes) => {
+    if (changes.ingestPort || changes.ingestToken) ready = start();
+  });
+  chrome.runtime.onInstalled.addListener(({ reason }) => {
+    if (reason === 'install') chrome.runtime.openOptionsPage();
+  });
+  chrome.tabs.onActivated.addListener(async ({ tabId }) => {
+    await ready;
+    reportTab(await chrome.tabs.get(tabId).catch(() => null));
+  });
+  chrome.tabs.onUpdated.addListener(async (_tabId, change, tab) => {
+    if (!change.url) return;
+    await ready;
+    reportTab(tab);
+  });
 
-  // Listen to tab changes
-  if (chrome.tabs) {
-    chrome.tabs.onActivated.addListener(async (activeInfo) => {
-      if (!sensor) return;
-      try {
-        const tab = await chrome.tabs.get(activeInfo.tabId);
-        if (tab && tab.url) {
-          sensor.onTabUrlChange(tab.url, true);
-        }
-      } catch (_) {}
-    });
-
-    chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
-      if (!sensor || !tab.active || !changeInfo.url) return;
-      sensor.onTabUrlChange(changeInfo.url, true);
-    });
-  }
-
-  // Listen to content script updates
-  chrome.runtime.onMessage.addListener((message) => {
-    if (message.type === 'content_update' && sensor) {
-      sensor.onContentUpdate(message);
-    }
+  const handlers = {
+    content_update: async (message, sender) => {
+      await ready;
+      if (sender.tab?.active) sensor?.onContentUpdate(message);
+      return { ok: true };
+    },
+    status: async () => {
+      await ready;
+      return { connected: Boolean(sensor?.authenticated) };
+    },
+    classify: (message) => bridge.classify(message),
+    park: (message) => bridge.park(message),
+    study: () => bridge.study()
+  };
+  chrome.runtime.onMessage.addListener((message, sender, reply) => {
+    const handler = Object.hasOwn(handlers, message?.type) ? handlers[message.type] : null;
+    if (!handler || sender.id !== chrome.runtime.id) return false;
+    handler(message, sender).then(reply, () => reply({ ok: false }));
+    return true;
   });
 }

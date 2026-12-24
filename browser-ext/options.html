@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Hunch settings</title>
+    <style>
+      :root { color-scheme: light dark; --bg: #f4f6f4; --card: #fff; --line: #dde3dd; --text: #15201a; --muted: #55625a; --strong: #1e5631; --on: #fff; }
+      @media (prefers-color-scheme: dark) { :root { --bg: #101612; --card: #19211c; --line: #2f3b34; --text: #eef3ef; --muted: #a7b5ac; --strong: #a5e08d; --on: #10240f; } }
+      body { margin: 0; padding: 32px 16px; background: var(--bg); color: var(--text); font: 15px/1.5 "Segoe UI", system-ui, sans-serif; }
+      main { max-width: 520px; margin: auto; padding: 24px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; }
+      h1 { margin: 0; font-size: 22px; letter-spacing: -0.015em; }
+      #status { margin: 4px 0 20px; color: var(--muted); }
+      #status.on { color: var(--strong); font-weight: 600; }
+      ol { padding-left: 20px; }
+      li { margin-bottom: 20px; }
+      .row { display: flex; gap: 8px; margin-top: 6px; }
+      input { flex: 1; min-width: 0; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; }
+      #port { flex: none; width: 110px; }
+      button { font: inherit; font-weight: 600; border: 1px solid var(--strong); border-radius: 10px; padding: 9px 16px; background: var(--strong); color: var(--on); cursor: pointer; }
+      :focus-visible { outline: 2px solid var(--strong); outline-offset: 2px; }
+      summary { cursor: pointer; color: var(--muted); }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Connect to Hunch</h1>
+      <p id="status" role="status">Checking the connection.</p>
+      <ol>
+        <li>
+          <label for="extension-id">In the Hunch desktop app, open Connect and paste this extension ID.</label>
+          <div class="row"><input id="extension-id" readonly /><button id="copy" type="button">Copy</button></div>
+        </li>
+        <li>
+          <form id="form">
+            <label for="token">Copy the token shown there and paste it here.</label>
+            <div class="row"><input id="token" type="password" autocomplete="off" spellcheck="false" /><button type="submit">Save</button></div>
+            <details>
+              <summary>Port</summary>
+              <div class="row"><input id="port" type="number" min="1024" max="65535" aria-label="Port" /></div>
+            </details>
+          </form>
+        </li>
+      </ol>
+    </main>
+    <script type="module" src="options.js"></script>
+  </body>
+</html>

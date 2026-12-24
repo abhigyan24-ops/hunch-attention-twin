@@ -49,7 +49,7 @@ export function PipCompanion({
       )}
       <button
         className={`pip-avatar pip-${behavior ?? 'neutral'}`}
-        aria-label="Open Dhyan panel"
+        aria-label="Open Hunch"
         onClick={onClick}
         style={{ background: 'transparent', border: 'none', padding: 0, cursor: 'pointer' }}
       >

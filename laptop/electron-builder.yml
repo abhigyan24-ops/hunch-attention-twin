@@ -1,5 +1,5 @@
 appId: com.dhyan.app
-productName: Dhyan
+productName: Hunch
 directories:
   output: dist-installer
   buildResources: build
@@ -27,5 +27,5 @@ nsis:
 publish:
   provider: github
   owner: abhigyan24-ops
-  repo: cascade-3.3
+  repo: hunch-attention-twin
   releaseType: release

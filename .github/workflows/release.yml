@@ -195,7 +195,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p out-browser
-          (cd browser-ext && zip -r "../out-browser/hunch-browser-ext-${{ needs.meta.outputs.version }}.zip" manifest.json content.js domain-classifier.js service-worker.js)
+          (cd browser-ext && zip -r "../out-browser/hunch-browser-ext-${{ needs.meta.outputs.version }}.zip" manifest.json options.html options.js content.js domain-classifier.js service-worker.js)
 
       - uses: actions/upload-artifact@v4
         with:

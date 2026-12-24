@@ -1,3 +1,4 @@
+import { engineFetch, configureEngine } from './link/engineFetch.ts';
 import type * as vscodeTypes from 'vscode';
 import { HUNCH_BRAND } from './brand.js';
 import { randomBytes } from 'node:crypto';
@@ -55,7 +56,6 @@ export { Outbox } from './link/outbox.ts';
 export { EndpointDiscovery } from './link/endpoint.ts';
 export { EngineClient } from './link/client.ts';
 export { DhyanStatusBar } from './ui/statusBar.ts';
-export { DhyanVsCodeSensor } from './sensorLegacy.ts';
 
 let privacyFilter: PrivacyFilter | null = null;
 let diagOutputChannel: vscodeTypes.OutputChannel | null = null;
@@ -198,11 +198,20 @@ export function activate(
     }
   });
 
+  const textSetting = (key: string): string | undefined => {
+    const value = vscodeApi?.workspace?.getConfiguration?.('dhyan')?.get?.(key);
+    return typeof value === 'string' && value ? value : undefined;
+  };
+  endpointDiscovery = new EndpointDiscovery(textSetting('endpointFile'));
+  configureEngine({
+    baseUrl: textSetting('engineUrl'),
+    token: () => (isRemote ? undefined : endpointDiscovery?.readEndpoint()?.token)
+  });
+
   if (isRemote) {
     statusBar?.setRemoteUnsupported();
     diagOutputChannel?.appendLine(`[Host] Remote window detected (${currentCapabilities.remoteName}). Local engine connection disabled per policy.`);
   } else {
-    endpointDiscovery = new EndpointDiscovery();
     endpointDiscovery.startWatching((endpoint) => {
       engineClient?.setEndpoint(endpoint);
     });
@@ -365,24 +374,20 @@ export function activate(
 
           let isFatigued = false;
           try {
-            const cRes = await fetch('http://127.0.0.1:8765/v1/wellbeing/circadian');
+            const cRes = await engineFetch('/v1/wellbeing/circadian');
             if (cRes.ok) {
               const cData = (await cRes.json()) as any;
               isFatigued = Boolean(cData.windDownActive || cData.mode === 'low_sleep_recovery');
             }
           } catch {}
 
-          fetch('http://127.0.0.1:8765/v1/insights/file-attention-log', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
+          engineFetch('/v1/insights/file-attention-log', {
               file_path: relPath,
               workspace_name: workspaceFolder?.name ?? '',
               is_fatigued_edit: isFatigued,
               interruption_count: 0,
               thrash_events_count: 0,
-            }),
-          }).catch(() => {});
+            }).catch(() => {});
         } catch {}
       }
     });
@@ -593,59 +598,59 @@ export function activate(
     todayTreeProvider?.refresh();
   });
 
+  const say = (message: string) => vscodeApi?.window?.showInformationMessage?.(message);
+  const warn = (message: string) => vscodeApi?.window?.showWarningMessage?.(message);
+
   registerCmd('dhyan.forgetToday', async () => {
     inMemoryEvents.length = 0;
     sessionManager?.clearHistory();
     resumeManager?.clearSnapshot();
     digestManager?.clearItems();
-    if (vscodeApi?.window?.setStatusBarMessage) {
-      vscodeApi.window.setStatusBarMessage("Hunch: Today's history forgotten.", 3000);
-    }
+    const cleared = await engineFetch('/v1/privacy/forget-today', {}).then((res) => res.ok, () => false);
+    const message = cleared
+      ? "Hunch: Today's history is deleted."
+      : 'Hunch: Cleared in VS Code. Open the Hunch desktop app and run this again to delete its copy too.';
+    vscodeApi?.window?.setStatusBarMessage?.(message, 5000);
   });
 
   const handlePreCommitCheck = async () => {
     try {
-      const workspaceName = vscodeApi?.workspace?.workspaceFolders?.[0]?.name ?? '';
-      const res = await fetch(`http://127.0.0.1:8765/v1/insights/pre-commit-audit?workspace_name=${workspaceName}`);
-      if (res.ok) {
-        const audit = (await res.json()) as any;
-        if (audit?.hasHighRisk && audit.flaggedFiles?.length > 0) {
-          const first = audit.flaggedFiles[0];
-          if (vscodeApi?.window?.showWarningMessage) {
-            vscodeApi.window.showWarningMessage(
-              `Hunch Pre-Commit Sanity: ${first.warningMessage}`,
-              'Review Files',
-              'Proceed'
-            );
-          }
-        } else {
-          if (vscodeApi?.window?.showInformationMessage) {
-            vscodeApi.window.showInformationMessage(
-              'Hunch: Pre-commit sanity check passed — All recent edits made under calm, focused conditions.'
-            );
-          }
-        }
-      }
+      const workspaceName = encodeURIComponent(vscodeApi?.workspace?.workspaceFolders?.[0]?.name ?? '');
+      const res = await engineFetch(`/v1/insights/pre-commit-audit?workspace_name=${workspaceName}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const audit = (await res.json()) as any;
+      if (audit?.hasHighRisk && audit.flaggedFiles?.length > 0) warn(`Hunch: ${audit.flaggedFiles[0].warningMessage}`);
+      else say('Hunch: No recent edits were made while you were tired or interrupted.');
     } catch {
-      if (vscodeApi?.window?.showInformationMessage) {
-        vscodeApi.window.showInformationMessage('Hunch: Pre-commit sanity check passed.');
-      }
+      warn('Hunch: Could not check your files. Open the Hunch desktop app and try again.');
     }
   };
 
   registerCmd('dhyan.preCommitSanityCheck', handlePreCommitCheck);
   registerCmd('hunch.preCommitSanityCheck', handlePreCommitCheck);
 
-  const standardCommands = [
-    'dhyan.connect',
-    'dhyan.openInsights',
-    'dhyan.reconnect',
-    'dhyan.showStatus'
-  ];
-
-  for (const cmd of standardCommands) {
-    registerCmd(cmd, () => {});
-  }
+  const connect = () => {
+    if (isRemote) {
+      warn('Hunch does not connect from remote windows.');
+      return;
+    }
+    const endpoint = endpointDiscovery?.readEndpoint();
+    if (!endpoint) {
+      warn('Hunch: The desktop app is not running. Open it and try again.');
+      return;
+    }
+    engineClient?.setEndpoint(endpoint);
+    engineClient?.start();
+    say('Hunch: Connecting to the desktop app.');
+  };
+  registerCmd('dhyan.connect', connect);
+  registerCmd('dhyan.reconnect', connect);
+  registerCmd('dhyan.openInsights', () => vscodeApi?.commands?.executeCommand?.('dhyan.today.focus'));
+  registerCmd('dhyan.showStatus', () => {
+    const connected = engineClient?.getState() === 'authenticated';
+    const paused = privacyFilter?.isPaused() ? ' Tracking is paused.' : '';
+    say(`Hunch: ${connected ? 'Connected to the desktop app.' : 'Not connected to the desktop app.'}${paused}`);
+  });
 
   // Wind-down poller (Pre-bedtime circadian wellbeing)
   const alignment = vscodeApi?.StatusBarAlignment?.Right ?? 2;
@@ -659,14 +664,12 @@ export function activate(
 
   const pollWindDown = async () => {
     try {
-      const config = vscodeApi?.workspace?.getConfiguration ? vscodeApi.workspace.getConfiguration('dhyan') : null;
-      const engineUrl = (config?.get ? config.get('engineUrl', 'http://127.0.0.1:8765') : null) || 'http://127.0.0.1:8765';
-      const resp = await fetch(`${engineUrl}/v1/wellbeing/circadian`);
+      const resp = await engineFetch('/v1/wellbeing/circadian');
       if (resp.ok) {
         const data = await resp.json() as any;
         if (data && data.windDownActive) {
           if (windDownBar) {
-            windDownBar.text = '$(moon) Bedtime in 30m — Park context?';
+            windDownBar.text = '$(moon) Bedtime is close. Park your work?';
             windDownBar.tooltip = `Focus mode: ${data.mode}. Recommended session: ${data.recommendedFocusMinutes}m.`;
             windDownBar.show();
           }

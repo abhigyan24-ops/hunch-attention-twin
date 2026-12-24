@@ -54,13 +54,15 @@ export const powerMonitor = { getSystemIdleTime: () => 0 };
 export const safeStorage = { isEncryptionAvailable: () => false };
 export const dialog = { showErrorBox: noop };
 export const globalShortcut = { register: () => true, unregisterAll: noop };
+export const shell = { openExternal: async () => {} };
+export const nativeTheme = { shouldUseDarkColors: false };
 export function BrowserWindow() {}
 export function Tray() {}
 export const nativeImage = { createFromBitmap: () => ({}) };
 export const Menu = { buildFromTemplate: () => ({}) };
 export const clipboard = { writeText: noop };
 export default {
-  app, Notification, screen, ipcMain, powerMonitor, safeStorage, dialog, globalShortcut, BrowserWindow, Tray, nativeImage, Menu, clipboard,
+  app, Notification, screen, ipcMain, powerMonitor, safeStorage, dialog, globalShortcut, shell, nativeTheme, BrowserWindow, Tray, nativeImage, Menu, clipboard,
   autoUpdater: { logger: null, autoDownload: true, autoInstallOnAppQuit: true, allowDowngrade: false, on: noop, checkForUpdates: async () => {} },
   info: noop, warn: noop, error: noop
 };

@@ -2,13 +2,15 @@ import {SyncCoordinator} from '../sync/coordinator';
 import {isTrustedUiUrl} from './trustedUi';
 import {loadIngestToken} from '../ingest/tokenStore';
 import {IngestServer} from '../ingest/IngestServer';
+import {removeEndpoint,writeEndpoint} from '../ingest/endpointFile';
+import {isWebLink,parseEngineCall} from './engineApi';
 import {FeedRouter} from '../ingest/FeedRouter';
 import {saveAllowedExtensionIds} from './settings';
 import {SidecarManager} from './sidecar';
 import {loadKeys, registerKeyIpcHandlers} from './privacy/keys';
 import {initAutoUpdater, installNow, type UpdaterDeps} from './updater';
 import {complete as brokerComplete, loadPrefs as loadBrokerPrefs, savePrefs as saveBrokerPrefs, getAuditSummary} from './llm/broker';
-import {app,BrowserWindow,ipcMain,powerMonitor,dialog,Tray,Menu,nativeImage,safeStorage,clipboard,screen,globalShortcut} from 'electron';
+import {app,BrowserWindow,ipcMain,powerMonitor,dialog,Tray,Menu,nativeImage,safeStorage,clipboard,screen,globalShortcut,shell,nativeTheme} from 'electron';
 import {readFileSync,mkdirSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -21,6 +23,7 @@ import {declareLocally,type Declaration} from './declaredSession';
 import {readObservedToday} from './panelHistory';
 import type {UiSnapshot} from '../shared/ui';
 import type {PipBehavior} from '../pet/petStateMachine';
+import type {PetInputs} from '../pet/petInputBus';
 function readSchemaVersion():string{try{return readFileSync(new URL('../../../core-spec/SCHEMA_VERSION',import.meta.url),'utf8').trim();}catch{return eventSchema.properties.schemaVersion.const;}}
 export const SCHEMA_VERSION=readSchemaVersion();
 let petWindow:BrowserWindow|null=null,panelWindow:BrowserWindow|null=null,tray:Tray|null=null;
@@ -35,6 +38,8 @@ let sidecar:SidecarManager|undefined;
 let updaterState: { phase: 'idle' | 'downloading' | 'ready' | 'error'; version?: string } = { phase: 'idle' };
 let quittingForUpdate = false;
 let paused=false,history:UiSnapshot['focus']={minutes:null,provenance:'observed',label:'No data: persisted focus snapshots are not available'},historyAt=0,historyRead:Promise<void>|null=null;
+// The folder keeps its first name, so renaming the product never loses anyone's history.
+if(app.isPackaged)app.setPath('userData',join(app.getPath('appData'),'dhyan-laptop'));
 if(!app.isPackaged){const devProfile=join(app.getPath('appData'),'Dhyan-PipV2-Isolated');mkdirSync(devProfile,{recursive:true});app.setPath('userData',devProfile);}
 const ownsLock=app.requestSingleInstanceLock();if(!ownsLock)app.quit();
 // Chromium owns this disposable cache. A per-process directory avoids a stale dev instance locking it.
@@ -82,9 +87,9 @@ function trustedUrl(url:string){return isTrustedUiUrl(url,rendererFileUrl,proces
 function trusted(event:Electron.IpcMainEvent|Electron.IpcMainInvokeEvent){return [petWindow,panelWindow].some(window=>window&&event.sender===window.webContents&&event.senderFrame===window.webContents.mainFrame&&trustedUrl(event.senderFrame.url));}
 function preferences(){return {preload:fileURLToPath(new URL('../preload/index.cjs',import.meta.url)),contextIsolation:true,nodeIntegration:false,sandbox:true,additionalArguments:[`--schema-version=${SCHEMA_VERSION}`]};}
 function load(window:BrowserWindow,panel:boolean){const guard=(event:Electron.Event,url:string)=>{if(!trustedUrl(url))event.preventDefault();};window.webContents.on('will-navigate',guard);window.webContents.on('will-redirect',guard);window.webContents.setWindowOpenHandler(()=>({action:'deny'}));if(process.env.ELECTRON_RENDERER_URL){const url=new URL(process.env.ELECTRON_RENDERER_URL);if(panel)url.searchParams.set('view','panel');void window.loadURL(url.href);}else void window.loadFile(fileURLToPath(new URL('../renderer/index.html',import.meta.url)),panel?{query:{view:'panel'}}:{});}
-function openPanel(){if(panelWindow){panelWindow.show();panelWindow.focus();return;}panelWindow=new BrowserWindow({width:680,height:860,show:true,autoHideMenuBar:true,title:'Dhyan Attention Companion',webPreferences:preferences()});panelWindow.center();panelWindow.show();panelWindow.focus();panelWindow.on('closed',()=>{panelWindow=null;});load(panelWindow,true);}
+function openPanel(){if(panelWindow){panelWindow.show();panelWindow.focus();return;}panelWindow=new BrowserWindow({width:1180,height:860,minWidth:420,minHeight:560,show:true,autoHideMenuBar:true,title:'Hunch',backgroundColor:nativeTheme.shouldUseDarkColors?'#0F141C':'#F7F8FA',webPreferences:preferences()});panelWindow.center();panelWindow.show();panelWindow.focus();panelWindow.on('closed',()=>{panelWindow=null;});load(panelWindow,true);}
 function createPet(){petWindow=new BrowserWindow({width:200,height:230,transparent:true,frame:false,alwaysOnTop:true,skipTaskbar:true,resizable:false,show:true,webPreferences:preferences()});petWindow.setAlwaysOnTop(true,'floating');petWindow.show();petWindow.on('closed',()=>{petWindow=null;});load(petWindow,false);}
-async function declare(input:Declaration){if(!core||!bridge)return {ok:false,message:'Collection is unavailable; session was not declared.'};try{const result=await declareLocally(input,core.store,{deviceId:core.settings.deviceId,schemaVersion:SCHEMA_VERSION,nowMs:Date.now()});if(!result)return {ok:false,message:'Choose a valid categorized task and duration.'};bridge.bus.setDeclaredSession(result.session);return {ok:true,message:result.persisted?'Declared locally. Phone sync is pending.':'Declared locally in memory; storage is paused.'};}catch{return {ok:false,message:'Storage is unavailable; session was not declared.'};}}
+async function declare(input:Declaration){if(!core||!bridge)return {ok:false,message:'Hunch could not start its activity log, so the session did not start.'};try{const result=await declareLocally(input,core.store,{deviceId:core.settings.deviceId,schemaVersion:SCHEMA_VERSION,nowMs:Date.now()});if(!result)return {ok:false,message:'Choose a valid categorized task and duration.'};bridge.bus.setDeclaredSession(result.session);return {ok:true,message:result.persisted?'Focus session started.':'Focus session started. Storage is paused, so it will not be saved.'};}catch{return {ok:false,message:'Storage is unavailable, so the session did not start.'};}}
 const updaterDeps: UpdaterDeps = {
  isDeepFocus: () => {
   const busSnap = bridge?.bus.snapshot();
@@ -94,7 +99,7 @@ const updaterDeps: UpdaterDeps = {
   closing = true;
   bridge?.stop();
   petReaction?.stop();
-  await ingest?.close();
+  await removeEndpoint();await ingest?.close();
   await sync?.stop();
   await settingsWrite;
   await core?.stop();
@@ -109,15 +114,30 @@ const updaterDeps: UpdaterDeps = {
  },
  beta: false,
 };
-function updateTray(){if(!tray)return;const items:Electron.MenuItemConstructorOptions[]=[{label:'Declare session',submenu:[{label:'Open session form',click:openPanel},{label:'Focus: coding, 2h, strict',click:()=>{void declare({task:'coding',plannedMin:120,strict:true}).then(result=>{if(!result.ok)dialog.showErrorBox('Dhyan',result.message);});}}]},{label:'Open panel',click:openPanel},{label:paused?'Resume Pip':'Pause Pip',click:()=>{paused=!paused;if(paused)petWindow?.hide();else petWindow?.showInactive();updateTray();}},{label:'Quit',click:()=>app.quit()}];
+const seenHeld=new Set<string>();
+/** Passes held notifications from the paired phone to VS Code and the engine. Categories only, never text. */
+function shareHeldItems(inputs:PetInputs){
+ const items=inputs.remote?.connected?inputs.remote.heldItems:[];
+ ingest?.sendDigest(items.map(item=>({id:item.heldId,category:item.appCat,ts:item.heldAt})));
+ for(const item of items){
+  if(seenHeld.has(item.heldId)||sidecar?.status!=='ready')continue;
+  if(seenHeld.size>=2000)seenHeld.clear();
+  seenHeld.add(item.heldId);
+  void sidecar.request('POST','/v1/insights/held-notification',{id:item.heldId,arrived_at_ts:item.heldAt,app_label:item.appCat,category:item.appCat}).then(reply=>{if(reply===null)seenHeld.delete(item.heldId);});
+ }
+}
+function updateTray(){if(!tray)return;const items:Electron.MenuItemConstructorOptions[]=[{label:'Start a focus session',submenu:[{label:'Choose task and length…',click:openPanel},{label:'Coding for 2 hours',click:()=>{void declare({task:'coding',plannedMin:120,strict:true}).then(result=>{if(!result.ok)dialog.showErrorBox('Hunch',result.message);});}}]},{label:'Open Hunch',click:openPanel},{label:paused?'Resume Pip':'Pause Pip',click:()=>{paused=!paused;if(paused)petWindow?.hide();else petWindow?.showInactive();updateTray();}},{label:'Quit',click:()=>app.quit()}];
  if(updaterState.phase==='ready'){items.unshift({label:`Restart to update to ${updaterState.version||'new version'}`,click:()=>{void installNow(updaterDeps);}});}
  items.splice(items.length-1,0,{label:'Pip controls',submenu:[{label:'Snooze 15 min',click:()=>{if(petReaction)petReaction.snoozeUntil=Date.now()+900000;}},{label:'Snooze 1 hour',click:()=>{if(petReaction)petReaction.snoozeUntil=Date.now()+3600000;}},{label:'Break 15 min',click:()=>{if(petReaction)petReaction.breakUntil=Date.now()+900000;}},{label:'Calm mode',type:'checkbox',checked:petReaction?.calm??false,click:()=>{if(petReaction)petReaction.calm=!petReaction.calm;updateTray();}},{label:'Do not disturb',type:'checkbox',checked:petReaction?.dnd??false,click:()=>{if(petReaction)petReaction.dnd=!petReaction.dnd;updateTray();}},{label:'Lock position',type:'checkbox',checked:petPosition?.locked??false,click:()=>{if(petPosition)petPosition.locked=!petPosition.locked;updateTray();}},{label:'Size',submenu:[80,96,128].map(size=>({label:size===80?'Small':size===96?'Medium':'Large',click:()=>{petWindow?.setSize(size+104,size+134);petPosition?.restore();}}))},{label:'Reset position',click:()=>petPosition?.reset()}]});
  if(!app.isPackaged&&process.env.DHYAN_DEV_PET==='1'){const behaviors:PipBehavior[]=['deep_focus','held','drifting','distracted','recovering','fatigued','second_screen_overlap'];items.splice(items.length-1,0,{label:'DEV ONLY: simulate presentation',submenu:[{label:'Use real pipeline',click:()=>bridge?.simulate(null)},...behaviors.map(behavior=>({label:behavior,click:()=>bridge?.simulate(behavior)}))]});items.splice(items.length-1,0,{label:'DEV ONLY: simulate distraction',submenu:[{label:'Use real evidence',click:()=>petReaction?.simulate(null)},...[1,2,3,4].map(level=>({label:`Stage ${level}`,click:()=>petReaction?.simulate(level as 1|2|3|4)}))]});}tray.setContextMenu(Menu.buildFromTemplate(items));}
-function createTray(){const size=32;const pixels=Buffer.alloc(size*size*4);const cx=size/2,cy=size/2,r=size*0.42;for(let y=0;y<size;y++){for(let x=0;x<size;x++){const idx=(y*size+x)*4;const dist=Math.hypot(x-cx,y-cy);if(dist<=r){pixels[idx]=80;pixels[idx+1]=230;pixels[idx+2]=40;pixels[idx+3]=255;}else{pixels[idx]=0;pixels[idx+1]=0;pixels[idx+2]=0;pixels[idx+3]=0;}}}tray=new Tray(nativeImage.createFromBitmap(pixels,{width:size,height:size}));tray.setToolTip('Dhyan (ध्यान) Attention Companion');tray.on('click',openPanel);tray.on('double-click',openPanel);updateTray();}
+function createTray(){const size=32;const pixels=Buffer.alloc(size*size*4);const cx=size/2,cy=size/2,r=size*0.42;for(let y=0;y<size;y++){for(let x=0;x<size;x++){const idx=(y*size+x)*4;const dist=Math.hypot(x-cx,y-cy);if(dist<=r){pixels[idx]=80;pixels[idx+1]=230;pixels[idx+2]=40;pixels[idx+3]=255;}else{pixels[idx]=0;pixels[idx+1]=0;pixels[idx+2]=0;pixels[idx+3]=0;}}}tray=new Tray(nativeImage.createFromBitmap(pixels,{width:size,height:size}));tray.setToolTip('Hunch');tray.on('click',openPanel);tray.on('double-click',openPanel);updateTray();}
 ipcMain.on('set-ignore-mouse',(event,ignore:unknown)=>{if(trusted(event)&&petWindow&&event.sender===petWindow.webContents&&typeof ignore==='boolean')petWindow.setIgnoreMouseEvents(dragActive?false:ignore,{forward:true});});
 ipcMain.on('open-panel',event=>{if(trusted(event))openPanel();});
-ipcMain.handle('ui-snapshot',event=>{if(!trusted(event))throw Error('unauthorized');const now=Date.now();if(core&&now-historyAt>=30000&&!historyRead){historyAt=now;historyRead=readObservedToday(app.getPath('userData'),now).then(value=>{history=value;}).catch(()=>{history={minutes:null,provenance:'observed',label:'No data: focus history could not be read'};}).finally(()=>{historyRead=null;});}const value=bridge?.snapshot(history)??{inputs:{local:null,collector:'unknown',remote:null,declaredSession:null,storagePaused:true},pet:{behavior:null,availability:'no_data',label:'No data: collector could not start',heldCount:null,calibration:'rule-based, not calibrated'},focus:history,pairing:{status:'not_paired',label:'Not paired'},diagnostics:{paused:true},ts:now,demo:false};const reaction=bridge&&petReaction&&!value.demo?petReaction.snapshot(value.inputs,now):undefined;if(reaction&&petWindow){const cursor=screen.getCursorScreenPoint(),b=petWindow.getBounds();reaction.gaze={x:Math.sign(cursor.x-b.x-b.width/2),y:Math.sign(cursor.y-b.y-b.height/2)};}if(reaction&&petWindow&&petPosition&&reaction.level!==visualStage){visualStage=reaction.level;const cursor=screen.getCursorScreenPoint(),display=screen.getDisplayNearestPoint(cursor),a=display.workArea,b=petWindow.getBounds();const edge=cursor.x<a.x+a.width/2?a.x+8:a.x+a.width-b.width-8;if(reaction.level>=3&&reaction.motion)petPosition.springTo(a.x+(a.width-b.width)/2,Math.max(a.y+8,Math.min(a.y+a.height-b.height-8,cursor.y)));else if(reaction.level===2&&!petReaction?.calm)petPosition.springTo(edge+(edge<a.x+a.width/2?70:-70),b.y);else if(reaction.level===0)petPosition.dock();}return {...value,reaction,demo:value.demo||reaction?.simulated===true,ingest:ingestSnapshot(),...(sync?{pairing:sync.pairingSnapshot(),sync:sync.snapshot()}:{})};});
+ipcMain.handle('ui-snapshot',event=>{if(!trusted(event))throw Error('unauthorized');const now=Date.now();if(core&&now-historyAt>=30000&&!historyRead){historyAt=now;historyRead=readObservedToday(app.getPath('userData'),now).then(value=>{history=value;}).catch(()=>{history={minutes:null,provenance:'observed',label:'No data: focus history could not be read'};}).finally(()=>{historyRead=null;});}const value=bridge?.snapshot(history)??{inputs:{local:null,collector:'unknown',remote:null,declaredSession:null,storagePaused:true},pet:{behavior:null,availability:'no_data',label:'No data: collector could not start',heldCount:null,calibration:'rule-based, not calibrated'},focus:history,pairing:{status:'not_paired',label:'Not paired'},diagnostics:{paused:true},ts:now,demo:false};const reaction=bridge&&petReaction&&!value.demo?petReaction.snapshot(value.inputs,now):undefined;if(reaction&&petWindow){const cursor=screen.getCursorScreenPoint(),b=petWindow.getBounds();reaction.gaze={x:Math.sign(cursor.x-b.x-b.width/2),y:Math.sign(cursor.y-b.y-b.height/2)};}if(reaction&&petWindow&&petPosition&&reaction.level!==visualStage){visualStage=reaction.level;const cursor=screen.getCursorScreenPoint(),display=screen.getDisplayNearestPoint(cursor),a=display.workArea,b=petWindow.getBounds();const edge=cursor.x<a.x+a.width/2?a.x+8:a.x+a.width-b.width-8;if(reaction.level>=3&&reaction.motion)petPosition.springTo(a.x+(a.width-b.width)/2,Math.max(a.y+8,Math.min(a.y+a.height-b.height-8,cursor.y)));else if(reaction.level===2&&!petReaction?.calm)petPosition.springTo(edge+(edge<a.x+a.width/2?70:-70),b.y);else if(reaction.level===0)petPosition.dock();}return {...value,reaction,demo:value.demo||reaction?.simulated===true,engine:sidecar?.status??'offline',ingest:ingestSnapshot(),...(sync?{pairing:sync.pairingSnapshot(),sync:sync.snapshot()}:{})};});
 ipcMain.handle('declare-session',(event,input:unknown)=>{if(!trusted(event)||!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).sort().join(',')!=='plannedMin,strict,task')return {ok:false,message:'Invalid session request.'};return declare(input as Declaration);});
+ipcMain.handle('end-session',event=>{if(!trusted(event)||!bridge)return false;bridge.bus.setDeclaredSession(null);return true;});
+ipcMain.handle('engine-request',(event,call:unknown)=>{if(!trusted(event))throw Error('unauthorized');const parsed=parseEngineCall(call);return parsed&&sidecar?sidecar.request(parsed.method,parsed.path,parsed.body):null;});
+ipcMain.handle('open-external',async(event,url:unknown)=>{if(!trusted(event)||!isWebLink(url))return false;await shell.openExternal(url);return true;});
 ipcMain.handle('label-process',async(event,process:unknown,category:unknown)=>{if(!trusted(event)||!core||typeof process!=='string'||typeof category!=='string')return false;return core.labels.labelOnce(process,category).catch(()=>false);});
 ipcMain.handle('storage-health',event=>trusted(event)?core?.diagnostics??null:null);
 ipcMain.handle('ingest-config',event=>{if(!trusted(event))throw Error('unauthorized');return {available:Boolean(ingest),token:ingestToken,port:core?.settings.ingest.port??47821,allowedExtensionIds:[...(core?.settings.ingest.allowedExtensionIds??[])],message:ingestMessage};});
@@ -147,8 +167,10 @@ app.whenReady().then(async()=>{
  try{
   core=await startLaptopCore(app.getPath('userData'),SCHEMA_VERSION,()=>powerMonitor.getSystemIdleTime());
   console.log('[Dhyan] Laptop core ready');
+  // One saved token protects both local servers. Without secure storage the engine gets a one-off token.
+  try{ingestToken=await loadIngestToken(app.getPath('userData'),safeStorage);}catch(e){console.warn('[Dhyan] Token err:',e);}
   try{
-   sidecar=new SidecarManager(join(app.getAppPath(),'..'),join(app.getPath('userData'),'dhyan_twin.db'));
+   sidecar=new SidecarManager(join(app.getAppPath(),'..'),join(app.getPath('userData'),'dhyan_twin.db'),ingestToken??undefined);
    void sidecar.start();
    core.pipeline.onEvent(event=>sidecar?.queueEvent(event));
    console.log('[Dhyan] Sidecar initialized');
@@ -164,22 +186,24 @@ app.whenReady().then(async()=>{
   console.log('[Dhyan] Starting sync...');
   await sync.start();
   console.log('[Dhyan] Sync ready');
-   if(sidecar&&sync){sidecar.setPhoneLeaseSender((focus,leaseMs)=>{sync?.broadcastFocusLease(focus,leaseMs);});}
+   if(sidecar&&sync){sidecar.setPhoneLeaseSender((focus,leaseMs)=>{sync?.broadcastFocusLease(focus,leaseMs);ingest?.sendFocus(focus,leaseMs);});}
    const checkFocusState=()=>{if(!core||!bridge||!sidecar)return;const busSnap=bridge.bus.snapshot();const isDeclared=busSnap.declaredSession!==null;const cat=core.pipeline.currentCategory.toLowerCase();const isProductive=['coding','docs','writing','terminal','learning'].includes(cat);const isFlowing=busSnap.local?.laptopState==='flowing';const isFocusing=!paused&&(isDeclared||(isProductive&&isFlowing)||(isProductive&&busSnap.local?.laptopState!=='away'&&busSnap.local?.laptopState!=='offline'&&busSnap.local?.laptopState!=='gaming'&&busSnap.local?.laptopState!=='browsing'));sidecar.updateFocusState(isFocusing);};
    core.pipeline.onState(()=>checkFocusState());
    bridge.bus.subscribe(()=>checkFocusState());
   try{
-   ingestToken=await loadIngestToken(app.getPath('userData'),safeStorage);
+   if(!ingestToken)throw Error('secure_storage_unavailable');
    ingest=await IngestServer.start({port:core.settings.ingest.port,token:ingestToken,allowedExtensionIds:core.settings.ingest.allowedExtensionIds,onMessage:(client,message)=>{feeds!.accept(client,message);},onConnection:(client,connected)=>feeds!.connection(client,connected)});
-   ingestMessage='Local ingest is ready';
+   ingestMessage='Ready for the VS Code and browser extensions';
+   await writeEndpoint(ingest.port,ingestToken).catch(e=>console.warn('[Dhyan] VS Code cannot find the app automatically:',e));
+   bridge.bus.subscribe(inputs=>shareHeldItems(inputs));
    console.log('[Dhyan] Ingest ready on port',core.settings.ingest.port);
   }catch(e){
-   ingestMessage='Extension ingest unavailable: secure storage or local port needs attention';
+   ingestMessage='Extensions cannot connect: secure storage or the local port is unavailable';
    console.warn('[Dhyan] Ingest err:',e);
   }
  }catch(e){
   console.error('[Dhyan] Core failure:',e);
-  dialog.showErrorBox('Dhyan storage unavailable','Local storage needs recovery. Collection is paused.');
+  dialog.showErrorBox('Hunch storage unavailable','Local storage needs recovery. Collection is paused.');
  }
  console.log('[Dhyan] Creating Pet Window...');
  createPet();
@@ -206,6 +230,6 @@ app.whenReady().then(async()=>{
  console.log('[Dhyan] Initialization complete!');
  app.on('activate',openPanel);
 });
-let closing=false,closed=false;app.on('before-quit',event=>{if(!core||closed)return;event.preventDefault();if(closing)return;closing=true;bridge?.stop();petReaction?.stop();void (async()=>{await ingest?.close();await sync?.stop();await settingsWrite;await core!.stop();await sidecar?.stop();})().then(()=>{if(core?.store.health.paused)dialog.showErrorBox('Dhyan storage unavailable','Recent events may remain only in memory.');}).catch(()=>dialog.showErrorBox('Dhyan storage unavailable','Some recent events could not be flushed.')).finally(()=>{closed=true;tray?.destroy();app.quit();});});
+let closing=false,closed=false;app.on('before-quit',event=>{if(!core||closed)return;event.preventDefault();if(closing)return;closing=true;bridge?.stop();petReaction?.stop();void (async()=>{await removeEndpoint();await ingest?.close();await sync?.stop();await settingsWrite;await core!.stop();await sidecar?.stop();})().then(()=>{if(core?.store.health.paused)dialog.showErrorBox('Hunch storage unavailable','Recent events may remain only in memory.');}).catch(()=>dialog.showErrorBox('Hunch storage unavailable','Some recent events could not be flushed.')).finally(()=>{closed=true;tray?.destroy();app.quit();});});
 app.on('window-all-closed',()=>{/* Tray owns lifecycle; closing the panel never stops collection. */});
 app.on('will-quit',()=>{if(hitboxTimer)clearInterval(hitboxTimer);globalShortcut.unregisterAll();});

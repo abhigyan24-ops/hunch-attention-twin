@@ -41,7 +41,7 @@ export function initAutoUpdater(deps: UpdaterDeps): void {
     deps.onState({ phase: 'ready', version: info.version });
     if (!deps.isDeepFocus() && Notification.isSupported()) {
       new Notification({
-        title: 'Dhyan update ready',
+        title: 'Hunch update ready',
         body: `Version ${info.version} will install when you next quit.`,
         silent: true,
       }).show();

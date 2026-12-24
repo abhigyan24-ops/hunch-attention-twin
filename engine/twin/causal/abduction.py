@@ -1,3 +1,4 @@
+import datetime
 from typing import Any, Dict, Optional
 
 import numpy as np
@@ -48,7 +49,7 @@ class AbductionEngine:
         # Feature vector: [urgency, focus_depth, fatigue, is_peak, prior_duration_min]
         focus_depth = float(factual_record.get("focus_depth", 0.75))
         fatigue = float(factual_record.get("fatigue", 0.35))
-        is_peak = 1.0 if int((factual_record.get("post_time", 0) // (3600 * 1000)) % 24) in (10, 11, 15, 21) else 0.0
+        is_peak = 1.0 if datetime.datetime.fromtimestamp(factual_record.get("post_time", 0) / 1000).hour in (10, 11, 15, 21) else 0.0
         x_vec = np.array([[urgency, focus_depth, fatigue, is_peak, 30.0]])
 
         # Expected baseline under factual arm
@@ -71,9 +72,9 @@ class AbductionEngine:
         interval = self.conformal.predict_interval(y_cf_min)
 
         explanation = (
-            f"Holding this {cat} notification would have preserved {round(delta_min, 1)} minutes of flow"
+            f"Estimate: holding this would have saved about {round(delta_min, 1)} minutes of focus."
             if delta_min > 0
-            else f"Allowing this {cat} notification resulted in nominal attention cost of {round(y_obs_min, 1)} min"
+            else f"Estimate: showing this cost about {round(y_obs_min, 1)} minutes, so holding it would not have helped."
         )
 
         return {

@@ -29,7 +29,7 @@ test('domain classifier maps URLs to 14 categories and never leaks URLs', () => 
   assert.equal(classifyUrl(''), 'unknown');
 });
 
-test('browser sensor connects, authenticates with origin, and emits tab_category frames', async () => {
+test('browser sensor connects, authenticates with origin, and emits tab_category frames', async (t) => {
   const token = 'test-token-browser-32-chars-long';
   const extensionId = 'test-browser-extension-id';
   const ingest = await startMockIngest({
@@ -41,10 +41,13 @@ test('browser sensor connects, authenticates with origin, and emits tab_category
   const sensor = new DhyanBrowserSensor({
     port: ingest.port,
     token,
-    extensionId,
-    WebSocketClass: WebSocket
+    createSocket: (url) => new WebSocket(url, { origin: `chrome-extension://${extensionId}` })
   });
 
+  t.after(async () => {
+    sensor.stop();
+    await ingest.close();
+  });
   sensor.start();
 
   // Wait for authentication
@@ -81,7 +84,7 @@ test('browser sensor connects, authenticates with origin, and emits tab_category
   // Wait for network flush
   await new Promise(r => setTimeout(r, 100));
 
-  const events = ingest.stats.eventsReceived;
+  const events = ingest.stats.eventsReceived.filter((ev) => ev.kind === 'tab_category');
   assert.ok(events.length >= 3, `Expected at least 3 events, got ${events.length}`);
 
   for (const ev of events) {
@@ -101,6 +104,4 @@ test('browser sensor connects, authenticates with origin, and emits tab_category
     assert.equal(privacyViolations.length, 0, `Privacy violation detected in tab_category: ${privacyViolations.join(', ')}`);
   }
 
-  sensor.stop();
-  await ingest.close();
 });

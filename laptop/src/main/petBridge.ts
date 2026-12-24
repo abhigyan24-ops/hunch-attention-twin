@@ -10,7 +10,9 @@ export class PetBridge {
   this.dispose.push(pipeline.onEvent(event=>{if(event.type==='gap'&&event.payload.reason==='adapter_offline')this.lastGap=event.ts;else if(['window_change','idle_start','idle_end'].includes(event.type))this.lastActivity=event.ts;this.updateLocal();}));
   this.dispose.push(pipeline.onState(state=>{this.local=state;if(state.laptopState!=='offline')this.lastActivity=state.ts;this.updateLocal();}));
  }
- private updateLocal(){if(!this.local)return;const collector=this.lastGap>=this.local.ts&&this.lastGap>=this.lastActivity?'silent':this.lastActivity>=this.lastGap&&this.now()-this.lastActivity<15000?'healthy':'unknown';this.bus.setLocal(this.local,collector);}
+ private updateLocal(){this.expireSession();if(!this.local)return;const collector=this.lastGap>=this.local.ts&&this.lastGap>=this.lastActivity?'silent':this.lastActivity>=this.lastGap&&this.now()-this.lastActivity<15000?'healthy':'unknown';this.bus.setLocal(this.local,collector);}
+ /** A declared session ends by itself, so it can never keep the phone in focus mode forever. */
+ private expireSession(){const session=this.bus.snapshot().declaredSession;if(session&&this.now()>=session.startedTs+session.plannedMin*60000)this.bus.setDeclaredSession(null);}
  simulate(behavior:PipBehavior|null){this.demo=behavior;}
  snapshot(focus:UiSnapshot['focus']):UiSnapshot {
   this.bus.setStoragePaused(this.pipeline.diagnostics.paused);let inputs=this.bus.snapshot();

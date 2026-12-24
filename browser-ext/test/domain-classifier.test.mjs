@@ -95,3 +95,14 @@ test('classifyBrowserTab flags pure dopamine social feeds', () => {
   assert.equal(classifyBrowserTab('https://twitter.com/home'), 'PURE_SOCIAL_DRIFT');
   assert.equal(classifyBrowserTab('https://x.com/explore'), 'PURE_SOCIAL_DRIFT');
 });
+
+test('look-alike domains and words are not confused', () => {
+  assert.equal(classifyBrowserTab('https://www.dropbox.com/home', 'Files', true), 'ALWAYS_ALLOWED');
+  assert.equal(classifyBrowserTab('https://notyoutube.com/shorts/1', ''), 'ALWAYS_ALLOWED');
+  assert.equal(classifyBrowserTab('https://x.com/home', '', true), 'PURE_SOCIAL_DRIFT');
+  const watch = 'https://www.youtube.com/watch?v=react-git';
+  assert.equal(classifyBrowserTab(watch, 'My reaction to digital speed limits'), 'ASK_STUDY_CONFIRMATION');
+  assert.equal(classifyBrowserTab(watch, 'React in 100 seconds'), 'PRODUCTIVE_STUDY');
+  assert.equal(classifyBrowserTab('https://www.reddit.com/r/gatekeeping/', ''), 'PURE_SOCIAL_DRIFT');
+  assert.equal(classifyBrowserTab('https://www.reddit.com/r/GATE/', ''), 'PRODUCTIVE_STUDY');
+});

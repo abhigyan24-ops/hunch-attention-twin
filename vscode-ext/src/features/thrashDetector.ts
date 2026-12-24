@@ -11,6 +11,8 @@
  *   - Surfaces a calm rubber-duck micro-prompt in VS Code.
  */
 
+import { engineFetch } from '../link/engineFetch.ts';
+
 export interface TaskFailureEvent {
   timestamp: number;
   taskName: string;
@@ -80,7 +82,6 @@ export function evaluateThrash(
 
 export class ThrashDetector {
   private vscodeApi: any;
-  private engineUrl: string;
   private disposables: Array<{ dispose: () => void }> = [];
 
   private taskFailures: TaskFailureEvent[] = [];
@@ -90,9 +91,8 @@ export class ThrashDetector {
   private lastAlertTimestamp = 0;
   private alertCooldownMs = 10 * 60_000; // 10 minutes cooldown
 
-  constructor(vscodeApi: any, engineUrl = 'http://127.0.0.1:8765') {
+  constructor(vscodeApi: any) {
     this.vscodeApi = vscodeApi;
-    this.engineUrl = engineUrl;
 
     this.registerListeners();
   }
@@ -138,21 +138,17 @@ export class ThrashDetector {
   private async triggerShield(evaluation: ThrashEvaluation): Promise<void> {
     try {
       // 1. Post to engine sidecar
-      await fetch(`${this.engineUrl}/v1/flow/thrash-shield`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      await engineFetch(`/v1/flow/thrash-shield`, {
           active: true,
           trigger: evaluation.trigger,
           reason: evaluation.reason,
           expires_in_seconds: 600,
-        }),
-      }).catch(() => {});
+        }).catch(() => {});
 
       // 2. Surface calm rubber-duck prompt
       if (this.vscodeApi?.window?.showInformationMessage) {
         const action = await this.vscodeApi.window.showInformationMessage(
-          'Hunch: Tricky bug detected — Rage-Scroll Shield activated for 10m. Want to jot a 1-line hypothesis?',
+          'Hunch: This looks like a tricky bug. Distractions are held for 10 minutes. Want to write down your best guess?',
           'Jot Hypothesis',
           'Take 2m Breather'
         );
@@ -166,15 +162,11 @@ export class ThrashDetector {
 
           if (note && note.trim()) {
             // Park intention snapshot
-            await fetch(`${this.engineUrl}/v1/insights/context-snapshot`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
+            await engineFetch(`/v1/insights/context-snapshot`, {
                 snapshot_id: `thrash_${Date.now()}`,
                 user_note: `Hypothesis: ${note.trim()}`,
                 created_at_ts: Date.now(),
-              }),
-            }).catch(() => {});
+              }).catch(() => {});
 
             if (this.vscodeApi?.window?.setStatusBarMessage) {
               this.vscodeApi.window.setStatusBarMessage('✓ Hypothesis parked for debugging.', 3000);

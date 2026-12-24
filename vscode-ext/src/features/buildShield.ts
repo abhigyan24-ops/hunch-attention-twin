@@ -7,6 +7,7 @@
  * can intelligently intercept rabbit holes only during active development.
  */
 
+import { engineFetch } from '../link/engineFetch.ts';
 import { classifyTaskName } from '../sensors/tasks.ts';
 
 export interface BuildShieldState {
@@ -20,7 +21,6 @@ export interface BuildShieldState {
 export class BuildShieldManager {
   private vscodeApi: any;
   private disposables: Array<{ dispose: () => void }> = [];
-  private engineUrl: string = 'http://127.0.0.1:8765';
   private currentState: BuildShieldState = {
     active: false,
     taskName: '',
@@ -29,9 +29,8 @@ export class BuildShieldManager {
   private lastBuildSummary: string = '';
   private activeCodingInterval: ReturnType<typeof setInterval> | null = null;
 
-  constructor(vscodeApi: any, engineUrl = 'http://127.0.0.1:8765') {
+  constructor(vscodeApi: any) {
     this.vscodeApi = vscodeApi;
-    this.engineUrl = engineUrl;
 
     this.registerListeners();
     this.startActiveCodingHeartbeat();
@@ -89,14 +88,10 @@ export class BuildShieldManager {
       };
 
       // Notify engine sidecar of active shield
-      await fetch(`${this.engineUrl}/v1/flow/compile-shield`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      await engineFetch(`/v1/flow/compile-shield`, {
           active: true,
           task_name: name,
-        }),
-      }).catch(() => {});
+        }).catch(() => {});
     } catch {}
   }
 
@@ -125,16 +120,12 @@ export class BuildShieldManager {
       this.lastBuildSummary = `${name} ${outcome} in ${durationSec}s`;
 
       // Release shield in engine sidecar
-      await fetch(`${this.engineUrl}/v1/flow/compile-shield`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      await engineFetch(`/v1/flow/compile-shield`, {
           active: false,
           task_name: name,
           duration_ms: durationMs,
           last_outcome: outcome,
-        }),
-      }).catch(() => {});
+        }).catch(() => {});
 
       // Notify developer that build completed so they don't wander away
       if (this.vscodeApi?.window?.showInformationMessage) {
@@ -157,14 +148,10 @@ export class BuildShieldManager {
   reportActiveCoding(): void {
     try {
       const workspaceFolder = this.vscodeApi?.workspace?.workspaceFolders?.[0]?.name ?? '';
-      fetch(`${this.engineUrl}/v1/flow/active-coding`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      engineFetch(`/v1/flow/active-coding`, {
           is_coding: true,
           active_workspace: workspaceFolder,
-        }),
-      }).catch(() => {});
+        }).catch(() => {});
     } catch {}
   }
 

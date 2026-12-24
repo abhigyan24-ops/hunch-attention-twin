@@ -88,10 +88,13 @@ test('SidecarManager handles focus lease broadcast and state transitions', async
 
 test('SidecarManager injects writable DHYAN_DB_PATH into engine spawn env when dbPath is configured', () => {
   const customDb = '/tmp/dhyan-userdata/dhyan_twin.db';
-  const configured = new SidecarManager('/tmp/dhyan-app', customDb);
+  const configured = new SidecarManager('/tmp/dhyan-app', customDb, 'install-token');
   const frozenEnv = configured.engineEnv(true, {});
   assert.equal(frozenEnv.DHYAN_DB_PATH, customDb);
-  assert.equal(frozenEnv.TWIN_TOKEN, 'dhyan-local-twin-token');
+  assert.equal(frozenEnv.TWIN_TOKEN, 'install-token');
+  const generated = new SidecarManager('/tmp/dhyan-app').engineEnv(true, {}).TWIN_TOKEN;
+  assert.match(generated, /^[\w-]{40,}$/);
+  assert.notEqual(generated, new SidecarManager('/tmp/dhyan-app').engineEnv(true, {}).TWIN_TOKEN);
 
   const devEnv = configured.engineEnv(false, {});
   assert.equal(devEnv.DHYAN_DB_PATH, customDb);

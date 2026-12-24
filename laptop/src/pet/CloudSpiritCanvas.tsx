@@ -31,7 +31,8 @@ export function renderCloudSpirit(
   ctx.scale(scaleX, scaleY);
 
   // 1. Soft Ambient Mint/Sky Aura
-  const aura = ctx.createRadialGradient(0, 0, 10, 0, 0, w * 0.46);
+  const auraRadius = Math.min(w, h) * 0.48;
+  const aura = ctx.createRadialGradient(0, 0, 10, 0, 0, auraRadius);
   if (emotion === 'FOCUSED') {
     aura.addColorStop(0, 'rgba(122, 214, 86, 0.40)');
     aura.addColorStop(0.6, 'rgba(122, 214, 86, 0.12)');
@@ -48,10 +49,10 @@ export function renderCloudSpirit(
     aura.addColorStop(0, 'rgba(124, 200, 248, 0.35)');
     aura.addColorStop(0.6, 'rgba(124, 200, 248, 0.12)');
   }
-  aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  aura.addColorStop(1, 'rgba(255, 255, 255, 0)');
   ctx.fillStyle = aura;
   ctx.beginPath();
-  ctx.arc(0, 0, w * 0.46, 0, Math.PI * 2);
+  ctx.arc(0, 0, auraRadius, 0, Math.PI * 2);
   ctx.fill();
 
   // 2. Plump Multi-Puff 3D Clay Cloud Silhouette

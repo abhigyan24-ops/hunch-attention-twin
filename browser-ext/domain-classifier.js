@@ -216,9 +216,25 @@ export const WORK_LEARNING_KEYWORDS = [
 
 export const EDUCATIONAL_TITLE_KEYWORDS = WORK_LEARNING_KEYWORDS;
 
+const words = (text) => ` ${String(text || '').toLowerCase().replace(/[^a-z0-9+]+/g, ' ')} `;
+
+/** Matches whole words, so "reaction" is not "react" and "limit" is not "mit". */
 export function matchesEducationalTitle(title = '', urlStr = '') {
-  const combined = ((title || '') + ' ' + (urlStr || '')).toLowerCase();
-  return EDUCATIONAL_TITLE_KEYWORDS.some(kw => combined.includes(kw.toLowerCase()));
+  let path = '';
+  try {
+    path = new URL(urlStr).pathname;
+  } catch (_) {
+    // No usable address, so only the title counts.
+  }
+  const combined = words(title) + words(path);
+  return EDUCATIONAL_TITLE_KEYWORDS.some((keyword) => combined.includes(words(keyword)) || combined.includes(`${words(keyword).trimEnd()}s `));
+}
+
+const isHost = (hostname, domain) => hostname === domain || hostname.endsWith(`.${domain}`);
+
+function isTechnicalSubreddit(pathname) {
+  const name = /^\/r\/([^/]+)/.exec(pathname)?.[1];
+  return Boolean(name) && TECHNICAL_SUBREDDITS.includes(`r/${name}`);
 }
 
 /**
@@ -247,16 +263,10 @@ export function isWorkRelatedPage(urlStr, pageTitle = '', whitelistedUrls = []) 
   const pathname = parsed.pathname.toLowerCase();
 
   // 2. Technical subreddit check
-  if (hostname.includes('reddit.com')) {
-    for (const sub of TECHNICAL_SUBREDDITS) {
-      if (pathname.includes('/' + sub.toLowerCase())) {
-        return true;
-      }
-    }
-  }
+  if (isHost(hostname, 'reddit.com') && isTechnicalSubreddit(pathname)) return true;
 
   // 3. Technical & educational video/article check
-  if (hostname.includes('youtube.com') || hostname.includes('reddit.com')) {
+  if (isHost(hostname, 'youtube.com') || isHost(hostname, 'reddit.com')) {
     if (matchesEducationalTitle(pageTitle, urlStr)) {
       return true;
     }
@@ -342,7 +352,7 @@ export function classifyBrowserTab(
   }
 
   // Tier 2: YouTube Surgical Classification
-  if (hostname.includes('youtube.com') || hostname === 'youtu.be') {
+  if (isHost(hostname, 'youtube.com') || hostname === 'youtu.be') {
     // 1. YouTube Shorts loop
     if (pathname.startsWith('/shorts')) {
       return 'HIGH_DOPAMINE_SHORTS';
@@ -366,10 +376,9 @@ export function classifyBrowserTab(
   }
 
   // Tier 2: Reddit Subreddit Classification
-  if (hostname.includes('reddit.com')) {
+  if (isHost(hostname, 'reddit.com')) {
     if (pathname.includes('/r/')) {
-      const isTechSubreddit = TECHNICAL_SUBREDDITS.some(sub => pathname.includes('/' + sub.toLowerCase()));
-      if (isTechSubreddit || isCodingActiveRecently || matchesEducationalTitle(pageTitle, urlStr)) {
+      if (isTechnicalSubreddit(pathname) || isCodingActiveRecently || matchesEducationalTitle(pageTitle, urlStr)) {
         return 'PRODUCTIVE_STUDY';
       }
       return 'PURE_SOCIAL_DRIFT';
@@ -387,7 +396,7 @@ export function classifyBrowserTab(
     'facebook.com',
     'netflix.com'
   ];
-  if (PURE_SOCIAL_DOMAINS.some(d => hostname.endsWith(d))) {
+  if (PURE_SOCIAL_DOMAINS.some(d => isHost(hostname, d))) {
     return 'PURE_SOCIAL_DRIFT';
   }
 

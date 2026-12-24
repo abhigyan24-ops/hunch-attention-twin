@@ -1,8 +1,8 @@
 {
   "name": "dhyan-vscode",
-  "displayName": "Hunch VS Code Sensor & Attention Companion",
+  "displayName": "Hunch: Focus Companion",
   "type": "module",
-  "description": "Privacy-preserving telemetry sensor, resume assist, and quiet actuator for Hunch, your attention digital twin",
+  "description": "Shares editing rhythm (counts only, never code) with the Hunch desktop app, and helps you pick up where you left off.",
   "version": "2.0.0",
   "publisher": "dhyan",
   "repository": {
@@ -42,11 +42,6 @@
     },
     "views": {
       "dhyan-container": [
-        {
-          "type": "webview",
-          "id": "dhyan.companion",
-          "name": "Hunch Companion"
-        },
         {
           "id": "dhyan.today",
           "name": "Today"
@@ -88,7 +83,7 @@
       },
       {
         "command": "dhyan.connect",
-        "title": "Hunch: Connect to Desktop Engine"
+        "title": "Hunch: Connect to Desktop App"
       },
       {
         "command": "dhyan.diagnostics",
@@ -100,7 +95,7 @@
       },
       {
         "command": "dhyan.openInsights",
-        "title": "Hunch: Open Insights Dashboard"
+        "title": "Hunch: Show Today"
       },
       {
         "command": "dhyan.toggleTimer",
@@ -113,6 +108,10 @@
       {
         "command": "dhyan.showStatus",
         "title": "Hunch: Show Sensor Status"
+      },
+      {
+        "command": "dhyan.preCommitSanityCheck",
+        "title": "Hunch: Check Files Before Commit"
       }
     ],
     "keybindings": [
@@ -128,27 +127,19 @@
       }
     ],
     "configuration": {
-      "title": "Hunch Sensor & Twin",
+      "title": "Hunch",
       "properties": {
         "dhyan.engineUrl": {
           "type": "string",
           "default": "http://127.0.0.1:8765",
-          "description": "URL of the local wellbeing circadian engine"
+          "description": "Address of the learning engine on this computer",
+          "scope": "machine"
         },
         "dhyan.endpointFile": {
           "type": "string",
           "default": "~/.dhyan/endpoint.json",
-          "description": "Path to local endpoint credentials file"
-        },
-        "dhyan.ingestPort": {
-          "type": "number",
-          "default": 47821,
-          "description": "Port of the local Hunch ingest server (127.0.0.1)"
-        },
-        "dhyan.token": {
-          "type": "string",
-          "default": "",
-          "description": "Authentication token shown in the Hunch laptop app"
+          "description": "File the Hunch desktop app writes so this extension can find it",
+          "scope": "machine"
         },
         "dhyan.assistProbability": {
           "type": "number",

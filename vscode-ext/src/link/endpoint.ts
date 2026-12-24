@@ -19,7 +19,9 @@ export class EndpointDiscovery {
   private pollTimer: ReturnType<typeof setInterval> | null = null;
 
   constructor(customPath?: string) {
-    this.endpointFilePath = customPath || path.join(os.homedir(), '.dhyan', 'endpoint.json');
+    this.endpointFilePath = customPath
+      ? customPath.replace(/^~(?=[\\/])/, os.homedir())
+      : path.join(os.homedir(), '.dhyan', 'endpoint.json');
   }
 
   getEndpointPath(): string {

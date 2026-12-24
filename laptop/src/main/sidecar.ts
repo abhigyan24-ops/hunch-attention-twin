@@ -1,6 +1,7 @@
 import {spawn, execFile, type ChildProcess} from 'node:child_process';
 import {join} from 'node:path';
 import {existsSync} from 'node:fs';
+import {randomBytes} from 'node:crypto';
 import type {CategorizedEvent} from './jsonlStore';
 
 export function killTree(pid: number): Promise<void> {
@@ -20,7 +21,7 @@ export interface TwinState {
  focus_depth: number;
  fatigue_p: number;
  held_count: number;
- alignment: number;
+ alignment: number | null;
  lease?: {
   focus: string;
   leaseMs: number;
@@ -34,45 +35,57 @@ export interface TwinState {
  ts: number;
 }
 
+/** Events kept while the engine is down. At one event every few seconds this covers a couple of hours. */
+const MAX_BUFFERED = 5000;
+const BATCH = 200;
+const MAX_RESTARTS = 5;
+
+export type EngineStatus = 'starting' | 'ready' | 'offline' | 'port_in_use';
+
 export class SidecarManager {
  private process: ChildProcess | null = null;
  private running = false;
  private buffer: Array<{ts: number; type: string; payload: string}> = [];
  private flushTimer: ReturnType<typeof setInterval> | null = null;
- private lastClockOffset = 0;
+ private restartTimer: ReturnType<typeof setTimeout> | null = null;
  private leaseTimer: ReturnType<typeof setInterval> | null = null;
  private currentLeaseFocus: 'normal' | 'deep' = 'normal';
+ private restarts = 0;
+ private flushing = false;
+ status: EngineStatus = 'offline';
  private phoneLeaseSender: ((focus: 'normal' | 'deep', leaseMs: number) => void) | null = null;
  readonly port = 8765;
  readonly baseUrl = 'http://127.0.0.1:8765';
 
  constructor(
   private readonly projectRoot: string,
-  private readonly dbPath?: string
+  private readonly dbPath?: string,
+  private readonly token = randomBytes(32).toString('base64url')
  ) {}
+
+ /** Calls the engine with the access token. Resolves to null when it is down or refuses. */
+ async request(method: 'GET' | 'POST', path: string, body?: unknown, timeoutMs = 5000): Promise<unknown | null> {
+  try {
+   const res = await fetch(`${this.baseUrl}${path}`, {
+    method,
+    headers: {'X-Hunch-Token': this.token, ...(body === undefined ? {} : {'Content-Type': 'application/json'})},
+    body: body === undefined ? undefined : JSON.stringify(body),
+    signal: AbortSignal.timeout(timeoutMs),
+   });
+   return res.ok ? await res.json() : null;
+  } catch {
+   return null;
+  }
+ }
 
  setPhoneLeaseSender(sender: (focus: 'normal' | 'deep', leaseMs: number) => void): void {
   this.phoneLeaseSender = sender;
  }
 
  async broadcastFocusLease(focus: 'normal' | 'deep', leaseMs: number): Promise<boolean> {
-  try {
-   const res = await fetch(`${this.baseUrl}/twin/lease`, {
-    method: 'POST',
-    headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({focus, leaseMs}),
-    signal: AbortSignal.timeout(2000),
-   });
-   if (this.phoneLeaseSender) {
-    this.phoneLeaseSender(focus, leaseMs);
-   }
-   return res.ok;
-  } catch {
-   if (this.phoneLeaseSender) {
-    this.phoneLeaseSender(focus, leaseMs);
-   }
-   return false;
-  }
+  // The phone and VS Code must hear about it even when the engine is down.
+  this.phoneLeaseSender?.(focus, leaseMs);
+  return (await this.request('POST', '/twin/lease', {focus, leaseMs}, 2000)) !== null;
  }
 
  updateFocusState(isFocusing: boolean): void {
@@ -101,96 +114,91 @@ export class SidecarManager {
  }
 
  engineEnv(frozen: boolean, baseEnv: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
-  const dbEnv = this.dbPath ? {DHYAN_DB_PATH: this.dbPath} : {};
-  return frozen
-   ? {...baseEnv, ...dbEnv, TWIN_TOKEN: baseEnv.TWIN_TOKEN ?? 'dhyan-local-twin-token'}
-   : {...baseEnv, ...dbEnv, PYTHONPATH: this.projectRoot, PYTHONUNBUFFERED: '1'};
+  const env: NodeJS.ProcessEnv = {...baseEnv, TWIN_TOKEN: this.token};
+  if (this.dbPath) env.DHYAN_DB_PATH = this.dbPath;
+  if (!frozen) Object.assign(env, {PYTHONPATH: this.projectRoot, PYTHONUNBUFFERED: '1'});
+  return env;
+ }
+
+ /** Development only: HUNCH_PYTHON, then the project's virtual environment, then the system Python. */
+ private pythonPath(): string {
+  if (process.env.HUNCH_PYTHON) return process.env.HUNCH_PYTHON;
+  const windows = process.platform === 'win32';
+  for (const root of [join(this.projectRoot, 'engine'), this.projectRoot]) {
+   const candidate = join(root, '.venv', windows ? 'Scripts/python.exe' : 'bin/python');
+   if (existsSync(candidate)) return candidate;
+  }
+  return windows ? 'python' : 'python3';
  }
 
  async start(): Promise<boolean> {
   if (this.running) return true;
   this.running = true;
-
-  // 1. Check if sidecar is already running (e.g. independently started)
-  if (await this.isHealthy()) {
-   console.info('[Sidecar] Engine already running on port', this.port);
-   this.startFlushLoop();
-   return true;
-  }
-
-  // 2. Check for frozen engine if packaged or fallback to python
-  const packagedDir = (process as any).resourcesPath ? join((process as any).resourcesPath, 'engine') : '';
-  const frozenExe = packagedDir ? join(packagedDir, process.platform === 'win32' ? 'dhyan-engine.exe' : 'dhyan-engine') : '';
-  const useFrozen = Boolean(frozenExe && existsSync(frozenExe));
-
-  try {
-   if (useFrozen) {
-    this.process = spawn(frozenExe, [], {
-     cwd: packagedDir,
-     env: this.engineEnv(true),
-     stdio: ['ignore', 'pipe', 'pipe'],
-    });
-   } else {
-    const pythonBin = process.platform === 'win32' ? 'python' : 'python3';
-    this.process = spawn(
-     pythonBin,
-     ['-m', 'uvicorn', 'engine.twin.api.app:app', '--host', '127.0.0.1', '--port', String(this.port), '--no-access-log'],
-     {
-      cwd: this.projectRoot,
-      env: this.engineEnv(false),
-      stdio: ['ignore', 'pipe', 'pipe'],
-     }
-    );
-   }
-
-   this.process.stdout?.on('data', (d: Buffer) => {
-    const msg = d.toString();
-    if (msg.includes('Uvicorn running') || msg.includes('Application startup complete')) {
-     console.info('[Sidecar Output]', msg.trim());
-    }
-   });
-
-   this.process.stderr?.on('data', (d: Buffer) => {
-    const err = d.toString();
-    if (!err.includes('INFO:')) {
-     console.warn('[Sidecar Error]', err.trim());
-    }
-   });
-
-   this.process.on('exit', code => {
-    console.info('[Sidecar] Process exited with code', code);
-    this.process = null;
-   });
-
-   // Wait up to 8 seconds for health check
-   for (let i = 0; i < 16; i++) {
-    await new Promise(r => setTimeout(r, 500));
-    if (await this.isHealthy()) {
-     console.info('[Sidecar] Engine verified healthy on port', this.port);
-     this.startFlushLoop();
-     return true;
-    }
-   }
-  } catch (err) {
-   console.warn('[Sidecar] Could not spawn Python sidecar:', err);
-  }
-
   this.startFlushLoop();
+  return this.launch();
+ }
+
+ private async launch(): Promise<boolean> {
+  this.status = 'starting';
+  // An engine left over from an earlier run holds the same saved token, so it can be reused.
+  if (await this.isHealthy()) {
+   if (await this.request('GET', '/policy/cache')) {
+    console.info('[Engine] Reusing the engine already on port', this.port);
+    this.status = 'ready';
+    return true;
+   }
+   console.warn('[Engine] Port', this.port, 'belongs to another program. Insights stay off.');
+   this.status = 'port_in_use';
+   return false;
+  }
+
+  const packagedDir = process.resourcesPath ? join(process.resourcesPath, 'engine') : '';
+  const frozenExe = packagedDir ? join(packagedDir, process.platform === 'win32' ? 'dhyan-engine.exe' : 'dhyan-engine') : '';
+  const frozen = Boolean(frozenExe && existsSync(frozenExe));
+  const child = frozen
+   ? spawn(frozenExe, [], {cwd: packagedDir, env: this.engineEnv(true), stdio: ['ignore', 'ignore', 'pipe']})
+   : spawn(this.pythonPath(), ['-m', 'uvicorn', 'engine.twin.api.app:app', '--host', '127.0.0.1', '--port', String(this.port), '--no-access-log'],
+     {cwd: this.projectRoot, env: this.engineEnv(false), stdio: ['ignore', 'ignore', 'pipe']});
+  this.process = child;
+  child.stderr?.on('data', (d: Buffer) => {
+   const text = d.toString().trim();
+   if (text && !text.includes('INFO:')) console.warn('[Engine]', text);
+  });
+  child.on('error', error => {
+   console.warn('[Engine] Could not start:', error.message);
+   if (this.process === child) this.onExit(child);
+  });
+  child.on('exit', code => {
+   console.info('[Engine] Exited with code', code);
+   this.onExit(child);
+  });
+
+  // A cold start on a busy laptop can take well over 8 seconds.
+  for (let i = 0; i < 60 && this.running && this.process === child; i++) {
+   await new Promise(r => setTimeout(r, 500));
+   if (await this.isHealthy()) {
+    console.info('[Engine] Ready on port', this.port);
+    this.status = 'ready';
+    void this.flush();
+    return true;
+   }
+  }
+  if (this.process === child) this.status = 'offline';
   return false;
  }
 
+ /** Restarts a crashed engine, waiting longer each time and giving up after a few tries. */
+ private onExit(child: ChildProcess): void {
+  if (this.process !== child) return;
+  this.process = null;
+  this.status = 'offline';
+  if (!this.running || this.restarts >= MAX_RESTARTS) return;
+  const delay = 1000 * 2 ** this.restarts++;
+  this.restartTimer = setTimeout(() => { if (this.running) void this.launch(); }, delay);
+ }
+
  async isHealthy(): Promise<boolean> {
-  try {
-   const res = await fetch(`${this.baseUrl}/v1/health`, {signal: AbortSignal.timeout(1500)});
-   if (res.ok) {
-    const data = (await res.json()) as any;
-    return data?.status === 'ok';
-   }
-   const fallback = await fetch(`${this.baseUrl}/health`, {signal: AbortSignal.timeout(1500)});
-   return fallback.ok;
-  } catch {
-   return false;
-  }
+  return ((await this.request('GET', '/v1/health', undefined, 1500)) as {status?: string} | null)?.status === 'ok';
  }
 
  queueEvent(event: CategorizedEvent): void {
@@ -199,7 +207,8 @@ export class SidecarManager {
    type: event.type,
    payload: JSON.stringify(event.payload ?? {}),
   });
-  if (this.buffer.length >= 25) {
+  if (this.buffer.length > MAX_BUFFERED) this.buffer.splice(0, this.buffer.length - MAX_BUFFERED);
+  if (this.buffer.length >= 25 && this.status === 'ready') {
    void this.flush();
   }
  }
@@ -209,78 +218,44 @@ export class SidecarManager {
   this.flushTimer = setInterval(() => void this.flush(), 10000);
  }
 
+ /** Sends queued events in order. A batch leaves the queue only after the engine has stored it. */
  async flush(): Promise<void> {
-  if (this.buffer.length === 0) return;
-  const items = [...this.buffer];
-  this.buffer = [];
-
-  const sendTs = Date.now();
-  const payload = {
-   device_id: 'laptop',
-   client_send_ts: sendTs,
-   events: items.map(it => ({
-    device_id: 'laptop',
-    ts: it.ts,
-    event_type: it.type,
-    payload: it.payload,
-   })),
-  };
-
+  if (this.flushing) return;
+  this.flushing = true;
   try {
-   const res = await fetch(`${this.baseUrl}/ingest/batch`, {
-    method: 'POST',
-    headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify(payload),
-    signal: AbortSignal.timeout(3000),
-   });
-   if (res.ok) {
-    const data = await res.json() as {clock_offset_ms?: number};
-    if (typeof data.clock_offset_ms === 'number') {
-     this.lastClockOffset = data.clock_offset_ms;
-    }
-   } else {
-    // Put back unwritten events if failed (up to 100)
-    this.buffer.unshift(...items.slice(-50));
+   while (this.buffer.length > 0) {
+    const items = this.buffer.slice(0, BATCH);
+    const reply = await this.request('POST', '/ingest/batch', {
+     device_id: 'laptop',
+     client_send_ts: Date.now(),
+     events: items.map(it => ({device_id: 'laptop', ts: it.ts, event_type: it.type, payload: it.payload})),
+    });
+    if (reply === null) return;
+    this.buffer.splice(0, items.length);
    }
-  } catch {
-   this.buffer.unshift(...items.slice(-50));
+  } finally {
+   this.flushing = false;
   }
  }
 
  async sendFeedback(action: 'accepted' | 'dismissed', stage = 2, context = ''): Promise<void> {
-  try {
-   await fetch(`${this.baseUrl}/feedback`, {
-    method: 'POST',
-    headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({action, stage, context}),
-    signal: AbortSignal.timeout(2000),
-   });
-  } catch {
-   // Non-blocking telemetry
-  }
+  await this.request('POST', '/feedback', {action, stage, context}, 2000);
  }
 
  async fetchTwinState(): Promise<TwinState | null> {
-  try {
-   const res = await fetch(`${this.baseUrl}/twin/state`, {signal: AbortSignal.timeout(2000)});
-   if (res.ok) {
-    return await res.json() as TwinState;
-   }
-  } catch {
-   // Fallback when sidecar is offline
-  }
-  return null;
+  return (await this.request('GET', '/twin/state', undefined, 2000)) as TwinState | null;
  }
 
  async stop(): Promise<void> {
   this.running = false;
+  if (this.restartTimer) clearTimeout(this.restartTimer);
   if (this.leaseTimer) {
    clearInterval(this.leaseTimer);
    this.leaseTimer = null;
   }
   if (this.currentLeaseFocus === 'deep') {
    this.currentLeaseFocus = 'normal';
-   void this.broadcastFocusLease('normal', 0);
+   await this.broadcastFocusLease('normal', 0);
   }
   if (this.flushTimer) {
    clearInterval(this.flushTimer);

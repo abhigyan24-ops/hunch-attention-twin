@@ -7,6 +7,7 @@
  *   - "Held for You" (dhyan.digest) notifications held during focus
  */
 
+import { engineFetch } from '../link/engineFetch.ts';
 import type { ResumeManager } from '../features/resume.ts';
 import type { SessionManager } from '../features/session.ts';
 import type { DigestManager } from '../features/digest.ts';
@@ -198,7 +199,7 @@ export class TodayTreeDataProvider {
 
     // 2. Fetch authentic Distraction Forecast & Peak Focus from engine
     try {
-      const res = await fetch(`http://127.0.0.1:8765/v1/insights/human-summary?current_streak_minutes=${activeElapsed}`);
+      const res = await engineFetch(`/v1/insights/human-summary?current_streak_minutes=${activeElapsed}`);
       if (res.ok) {
         const summary = (await res.json()) as any;
         const forecast = summary?.distractionForecast;
@@ -208,17 +209,17 @@ export class TodayTreeDataProvider {
         // Pre-distraction warning if approaching distraction point
         if (forecast?.preDistractionShieldTrigger) {
           items.push({
-            label: `⚠️ Distraction wall in ~${forecast.minutesUntilLikelyDistraction}m`,
-            description: 'Stay in flow!',
-            tooltip: `You usually switch apps around minute ${forecast.typicalStreakMinutes}. Stay focused to extend your streak!`,
+            label: `You usually drift in about ${forecast.minutesUntilLikelyDistraction} min`,
+            description: 'Stay with it',
+            tooltip: `You usually switch apps around minute ${forecast.typicalStreakMinutes}. Stay focused to extend your streak.`,
             iconPath: this.getThemeIcon('shield')
           });
         }
 
         // Distraction forecast item
-        if (forecast?.nextHighRiskWindow && cal?.isCalibrated) {
+        if (cal?.isCalibrated && /\d/.test(forecast?.nextHighRiskWindow ?? '')) {
           items.push({
-            label: `Next vulnerable window: ${forecast.nextHighRiskWindow}`,
+            label: `Riskiest hour: ${forecast.nextHighRiskWindow}`,
             description: `Typical streak: ${forecast.typicalStreakMinutes}m`,
             tooltip: `${forecast.humanHeadline} · Primary trigger: ${forecast.primaryTrigger}`,
             iconPath: this.getThemeIcon('pulse')
@@ -233,11 +234,10 @@ export class TodayTreeDataProvider {
         }
 
         // Peak focus window
-        if (peak?.windowLabel && peak.windowLabel !== 'Calibrating') {
+        if (/\d/.test(peak?.windowLabel ?? '')) {
           items.push({
-            label: `Peak Focus: ${peak.windowLabel}`,
-            description: 'Deepest flow',
-            tooltip: peak.humanHeadline,
+            label: `Best time to focus: ${peak.windowLabel}`,
+                        tooltip: peak.humanHeadline,
             iconPath: this.getThemeIcon('zap')
           });
         }
@@ -245,15 +245,15 @@ export class TodayTreeDataProvider {
         // Dual-Use Study Mode or Code-Along Active indicator
         if (summary?.studyModeActive) {
           items.push({
-            label: `📚 Study Mode Active (${summary?.remainingStudyMinutes ?? 60}m)`,
-            description: 'YouTube & Docs Allowed',
-            tooltip: 'Dual-Use Study Mode is active. Educational videos and documentation are whitelisted.',
+            label: `Study mode: ${summary?.remainingStudyMinutes ?? 60} min left`,
+            description: 'Lectures and docs count as work',
+            tooltip: 'Educational videos and documentation are treated as work while study mode is on.',
             iconPath: this.getThemeIcon('book')
           });
         } else if (summary?.isCodingActiveRecently) {
           items.push({
-            label: '💻 Code-Along Active',
-            description: 'Tutorials Whitelisted',
+            label: 'Coding along',
+            description: 'Tutorials count as work',
             tooltip: 'Recent IDE activity detected. YouTube and technical Reddit pages are treated as study material.',
             iconPath: this.getThemeIcon('code')
           });
@@ -261,15 +261,15 @@ export class TodayTreeDataProvider {
       }
 
       // Check Parked Tabs
-      const tabsRes = await fetch('http://127.0.0.1:8765/v1/flow/parked-tabs?unconsumed_only=true').catch(() => null);
+      const tabsRes = await engineFetch('/v1/flow/parked-tabs?unconsumed_only=true').catch(() => null);
       if (tabsRes && tabsRes.ok) {
         const tabsData = (await tabsRes.json()) as any;
         if (tabsData?.tabs?.length > 0) {
           for (const tab of tabsData.tabs) {
             const badge = tab.paused_badge ? ` [${tab.paused_badge}]` : '';
             items.push({
-              label: `🌐 ${tab.title || tab.url}${badge}`,
-              description: 'Parked for Break',
+              label: `${tab.title || tab.url}${badge}`,
+              description: 'Saved for your break',
               tooltip: `Parked tab: ${tab.url}${tab.paused_badge ? ` (${tab.paused_badge})` : ''}`,
               iconPath: this.getThemeIcon('bookmark')
             });
@@ -278,44 +278,44 @@ export class TodayTreeDataProvider {
       }
 
       // Check Thrash Shield
-      const thrashRes = await fetch('http://127.0.0.1:8765/v1/flow/thrash-shield').catch(() => null);
+      const thrashRes = await engineFetch('/v1/flow/thrash-shield').catch(() => null);
       if (thrashRes && thrashRes.ok) {
         const thrashData = (await thrashRes.json()) as any;
         if (thrashData?.active) {
           items.push({
-            label: '⚡ Rage-Scroll Shield Active',
+            label: 'Holding distractions',
             description: `${thrashData.remainingSeconds}s left`,
-            tooltip: `High-friction debugging detected: ${thrashData.reason}. Distractions held.`,
+            tooltip: `You seem stuck: ${thrashData.reason}. Distractions are being held.`,
             iconPath: this.getThemeIcon('shield')
           });
         }
       }
 
       // Check Pre-Commit Sanity Audit
-      const auditRes = await fetch('http://127.0.0.1:8765/v1/insights/pre-commit-audit').catch(() => null);
+      const auditRes = await engineFetch('/v1/insights/pre-commit-audit').catch(() => null);
       if (auditRes && auditRes.ok) {
         const auditData = (await auditRes.json()) as any;
         if (auditData?.hasHighRisk) {
           items.push({
-            label: `⚠️ Sanity Check: ${auditData.flaggedFiles.length} file(s) flagged`,
-            description: 'Fatigue warning',
+            label: `Review before committing: ${auditData.flaggedFiles.length} file(s)`,
+            description: 'Edited while tired or interrupted',
             tooltip: auditData.summary,
             iconPath: this.getThemeIcon('warning'),
             command: {
               command: 'hunch.preCommitSanityCheck',
-              title: 'Run Pre-Commit Sanity Check'
+              title: 'Check Files Before Commit'
             }
           });
         }
       }
 
       // Check Shared Desk Items
-      const deskRes = await fetch('http://127.0.0.1:8765/v1/flow/shared-desk-items?unconsumed_only=true').catch(() => null);
+      const deskRes = await engineFetch('/v1/flow/shared-desk-items?unconsumed_only=true').catch(() => null);
       if (deskRes && deskRes.ok) {
         const deskData = (await deskRes.json()) as any;
         if (deskData?.items?.length > 0) {
           items.push({
-            label: `📲 Desk Inbox: ${deskData.items.length} item(s) from phone`,
+            label: `From your phone: ${deskData.items.length} item(s)`,
             description: 'Ready to review',
             tooltip: `First item: ${deskData.items[0].title || deskData.items[0].content}`,
             iconPath: this.getThemeIcon('inbox')

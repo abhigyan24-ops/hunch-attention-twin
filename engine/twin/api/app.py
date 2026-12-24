@@ -1,5 +1,4 @@
 import datetime
-import hmac
 import json
 import os
 import secrets
@@ -11,7 +10,7 @@ import urllib.request
 from contextlib import asynccontextmanager
 from typing import Any, Dict, List, Optional
 
-from fastapi import Depends, FastAPI, HTTPException, Header, Query, Request, status
+from fastapi import Depends, FastAPI, HTTPException, Query, status
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
@@ -36,9 +35,8 @@ from ..ml_model import MIN_TRAINING_STEPS, MLManager, extract_features
 from ..lan_resolver import get_reachable_lan_ips
 from ..logical_day import get_logical_day_key, get_logical_day_start_ts
 
+from .security import ALLOWED_ORIGIN_REGEX, TWIN_TOKEN, RequestGuard, verify_token
 from .vault_routes import router as vault_router
-
-TWIN_TOKEN = os.getenv("TWIN_TOKEN", "dhyan-local-twin-token")
 
 # Global singleton engine states
 db: Database = get_db()
@@ -113,41 +111,14 @@ app = FastAPI(
 
 app.include_router(vault_router)
 
-# Configure Strict Localhost & Desktop/Extension Origins
-ALLOWED_ORIGIN_REGEX = r"^(http://(localhost|127\.0\.0\.1)(:\d+)?|app://.*|chrome-extension://.*|vscode-webview://.*)$"
-
 app.add_middleware(
     CORSMiddleware,
     allow_origin_regex=ALLOWED_ORIGIN_REGEX,
-    allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-
-def verify_token(
-    request: Request,
-    x_hunch_token: Optional[str] = Header(None, alias="X-Hunch-Token"),
-    x_twin_token: Optional[str] = Header(None, alias="X-Twin-Token"),
-    authorization: Optional[str] = Header(None, alias="Authorization"),
-    token: Optional[str] = Query(None),
-) -> bool:
-    if not TWIN_TOKEN:
-        return True
-    req_token = x_hunch_token or x_twin_token or token
-    if not req_token and authorization and authorization.startswith("Bearer "):
-        req_token = authorization[7:].strip()
-
-    if req_token and hmac.compare_digest(req_token.encode(), TWIN_TOKEN.encode()):
-        return True
-
-    # In local development mode, allow loopback clients for backward compatibility when default dev token is used
-    loopback = {"127.0.0.1", "::1", "localhost", "testclient"}
-    client_host = request.client.host if request.client else ""
-    if TWIN_TOKEN == "dhyan-local-twin-token" and (not client_host or client_host in loopback):
-        return True
-
-    raise HTTPException(status_code=401, detail="Unauthorized: invalid or missing token")
+# Added last, so it runs first.
+app.add_middleware(RequestGuard)
 
 
 # --- Request & Response Models ---
@@ -296,7 +267,7 @@ _update_lock = threading.RLock()
 
 
 @app.get("/v1/system/update-check")
-def system_update_check(force: bool = False) -> Dict[str, Any]:
+def system_update_check(force: bool = False, _: bool = Depends(verify_token)) -> Dict[str, Any]:
     """Checks for newer releases on GitHub with 24-hour caching and safe offline fallback."""
     global _last_update_check_ts, _cached_update_info
     now = time.time()
@@ -508,8 +479,8 @@ def what_if_simulation(
     def policy_fn(n: Dict[str, Any]) -> str:
         urgency = float(n.get("urgency_score", 0.0))
         cat = str(n.get("category", ""))
-        post_time = int(n.get("post_time", 0)) / 1000.0
-        hr = int((post_time // 3600) % 24)
+        # Quiet hours are the user's own clock, not UTC.
+        hr = datetime.datetime.fromtimestamp(int(n.get("post_time", 0)) / 1000.0).hour
 
         if req.quiet_hours and hr in req.quiet_hours:
             return "HOLD"
@@ -663,7 +634,7 @@ def get_twin_state(authorized: bool = Depends(verify_token)) -> Dict[str, Any]:
     - focus_depth in [0, 1]
     - fatigue_p in [0, 1]
     - held_count
-    - alignment score in [0, 1]
+    - alignment: always null, because the engine does not measure it yet
     - lease { focus, leaseMs }
     - pet_opacity (0.0 for HIDDEN, 0.18 for GHOST_FLOW, 1.0 for COMPANION_EDGE / WALK_IN)
     """
@@ -717,7 +688,7 @@ def get_twin_state(authorized: bool = Depends(verify_token)) -> Dict[str, Any]:
         "focus_depth": round(focus_depth, 3),
         "fatigue_p": round(fatigue, 3),
         "held_count": held_count,
-        "alignment": 0.94,
+        "alignment": None,
         "lease": {
             "focus": current_lease["focus"],
             "leaseMs": current_lease["leaseMs"],
@@ -737,27 +708,27 @@ def get_twin_state(authorized: bool = Depends(verify_token)) -> Dict[str, Any]:
 
 
 @app.get("/profile/focus")
-def profile_focus() -> Dict[str, Any]:
+def profile_focus(_: bool = Depends(verify_token)) -> Dict[str, Any]:
     return focus_learner.to_dict()
 
 
 @app.get("/profile/interruptions")
-def profile_interruptions() -> Dict[str, Any]:
+def profile_interruptions(_: bool = Depends(verify_token)) -> Dict[str, Any]:
     return interruption_learner.to_dict()
 
 
 @app.get("/profile/stickiness")
-def profile_stickiness() -> Dict[str, Any]:
+def profile_stickiness(_: bool = Depends(verify_token)) -> Dict[str, Any]:
     return stickiness_learner.to_dict()
 
 
 @app.get("/profile/notif_value")
-def profile_notif_value() -> Dict[str, Any]:
+def profile_notif_value(_: bool = Depends(verify_token)) -> Dict[str, Any]:
     return notif_value_learner.to_dict()
 
 
 @app.get("/profile/fragmentation")
-def profile_fragmentation() -> Dict[str, Any]:
+def profile_fragmentation(_: bool = Depends(verify_token)) -> Dict[str, Any]:
     return fragmentation_learner.to_dict()
 
 
@@ -840,8 +811,9 @@ def get_circadian(_: bool = Depends(verify_token)) -> CircadianResponse:
     """Get the last-known circadian schedule and current wind-down state."""
     with _circadian_lock:
         payload = _circadian_state
+    known = payload is not None
     if payload is None:
-        # Return a sensible default (11:30 PM bedtime, 7:00 AM wake)
+        # Defaults for display only. Wind-down stays off until the phone sends a real schedule.
         payload = CircadianPayload(
             bedtimeHour=23, bedtimeMinute=30,
             wakeHour=7, wakeMinute=0,
@@ -860,7 +832,7 @@ def get_circadian(_: bool = Depends(verify_token)) -> CircadianResponse:
         isAutoDetected=payload.isAutoDetected,
         recommendedFocusMinutes=recommended,
         breakMinutes=break_mins,
-        windDownActive=_compute_wind_down_active(payload),
+        windDownActive=known and _compute_wind_down_active(payload),
         mode=mode,
     )
 
@@ -1705,5 +1677,5 @@ def prune_telemetry(
 
 
 @app.get("/profile/fatigue")
-def profile_fatigue() -> Dict[str, Any]:
+def profile_fatigue(_: bool = Depends(verify_token)) -> Dict[str, Any]:
     return fatigue_learner.to_dict()

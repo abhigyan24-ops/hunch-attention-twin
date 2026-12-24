@@ -11,7 +11,7 @@ import statistics
 from typing import Any, Dict, List, Optional
 
 from .ingest.db import Database
-from .logical_day import get_logical_day_start_ts
+from .logical_day import get_logical_day_key, get_logical_day_start_ts
 
 
 def _format_hour_12h(hour: int) -> str:
@@ -85,7 +85,18 @@ class DistractionPredictor:
         pre_distraction_trigger = bool(is_calibrated and minutes_until <= 3 and current_streak_minutes >= 5 and not in_call)
 
         # High-risk window calculation from real_activity_buckets
+        # One hour cannot be both the best and the worst, so at least two are needed to compare.
         hourly_stats = self.db.get_hourly_activity_stats(days=14)
+        if len(hourly_stats) < 2:
+            hourly_stats = []
+
+        def flow_score(row: Dict[str, Any]) -> float:
+            coding = row.get("total_coding_s", 0) or 0
+            switches = max(1, (row.get("total_app_switches", 0) or 0) + (row.get("total_phone_unlocks", 0) or 0))
+            return float(coding / switches)
+
+        best_hour = max(hourly_stats, key=flow_score)["hour_of_day"] if hourly_stats else None
+
         if hourly_stats and is_calibrated:
             # Score risk: high app switches, phone unlocks, or was_distracted
             def risk_score(row: Dict[str, Any]) -> float:
@@ -95,14 +106,15 @@ class DistractionPredictor:
                 coding = max(1, (row.get("total_coding_s", 0) or 0) // 60)
                 return float(distracted * 10 + (switches + unlocks * 2) / coding)
 
-            sorted_by_risk = sorted(hourly_stats, key=risk_score, reverse=True)
-            worst_hour = sorted_by_risk[0]["hour_of_day"]
+            worst_hour = max((h for h in hourly_stats if h["hour_of_day"] != best_hour), key=risk_score)["hour_of_day"]
             next_high_risk = _format_hour_window(worst_hour, (worst_hour + 1) % 24)
         else:
             next_high_risk = "Not enough history yet" if is_calibrated else "Calibrating (30m activity required)"
 
         if in_call:
             human_headline = "Focus countdown paused during active call or meeting."
+        elif is_calibrated and current_streak_minutes <= 0:
+            human_headline = f"You usually stay focused for about {typical_streak} minutes."
         elif is_calibrated:
             human_headline = (
                 f"You usually get distracted around minute {typical_streak} "
@@ -125,13 +137,6 @@ class DistractionPredictor:
 
         # 3. Peak Focus Window
         if hourly_stats and is_calibrated:
-            def flow_score(row: Dict[str, Any]) -> float:
-                coding = row.get("total_coding_s", 0) or 0
-                switches = max(1, (row.get("total_app_switches", 0) or 0) + (row.get("total_phone_unlocks", 0) or 0))
-                return float(coding / switches)
-
-            sorted_by_flow = sorted(hourly_stats, key=flow_score, reverse=True)
-            best_hour = sorted_by_flow[0]["hour_of_day"]
             peak_window_label = _format_hour_window(best_hour, (best_hour + 2) % 24)
             peak_headline = f"Your deepest focus usually happens between {peak_window_label}."
         else:
@@ -177,7 +182,7 @@ class DistractionPredictor:
 
         # Circadian sleep-adjusted session sizing
         recommended_minutes = 50
-        session_reason = "Standard 50m deep work block"
+        session_reason = "A standard focus block"
         if circadian_state is not None:
             sleep_min = getattr(circadian_state, "lastNightSleepMinutes", 420)
             if sleep_min < 360:
@@ -216,15 +221,16 @@ class DistractionPredictor:
         real_minutes = self.db.get_total_real_activity_minutes()
         is_calibrated = real_minutes >= 30
 
-        now_dt = datetime.datetime.now()
-        start_ts = int((now_dt - datetime.timedelta(days=days)).timestamp() * 1000)
+        # Days start at 4 AM, the same as "today" everywhere else, so late nights count towards the evening before.
+        today = datetime.date.fromisoformat(get_logical_day_key())
+        dates = [today - datetime.timedelta(days=i) for i in range(days - 1, -1, -1)]
+        first_day = datetime.datetime.combine(dates[0], datetime.time(hour=4))
+        start_ts = int(first_day.timestamp() * 1000)
 
         total_deep_work_min = 0
         longest_streak_min = 0
-        day_names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
         daily_map: Dict[str, Dict[str, int]] = {
-            day: {"deepWorkMinutes": 0, "interruptionsHeld": 0, "shieldSaves": 0}
-            for day in day_names
+            d.isoformat(): {"deepWorkMinutes": 0, "interruptionsHeld": 0} for d in dates
         }
 
         with self.db.get_connection() as conn:
@@ -238,23 +244,26 @@ class DistractionPredictor:
                 total_deep_work_min += d_min
                 if d_min > longest_streak_min:
                     longest_streak_min = d_min
-                d_obj = datetime.datetime.fromtimestamp(r["started_at_ts"] / 1000.0)
-                d_name = day_names[d_obj.weekday()]
-                daily_map[d_name]["deepWorkMinutes"] += d_min
+                key = get_logical_day_key(r["started_at_ts"])
+                if key in daily_map:
+                    daily_map[key]["deepWorkMinutes"] += d_min
 
             cur.execute(
                 "SELECT bucket_start_ts, coding_active_seconds, notifications_held_count FROM real_activity_buckets WHERE bucket_start_ts >= ?",
                 (start_ts,),
             )
+            active_seconds = dict.fromkeys(daily_map, 0)
             for r in cur.fetchall():
-                coding_min = int((r["coding_active_seconds"] or 0) // 60)
                 held = int(r["notifications_held_count"] or 0)
-                d_obj = datetime.datetime.fromtimestamp(r["bucket_start_ts"] / 1000.0)
-                d_name = day_names[d_obj.weekday()]
-                daily_map[d_name]["interruptionsHeld"] += held
-                if daily_map[d_name]["deepWorkMinutes"] == 0:
-                    daily_map[d_name]["deepWorkMinutes"] += coding_min
-                    total_deep_work_min += coding_min
+                key = get_logical_day_key(r["bucket_start_ts"])
+                if key in daily_map:
+                    daily_map[key]["interruptionsHeld"] += held
+                    active_seconds[key] += int(r["coding_active_seconds"] or 0)
+            # A day with no finished streak still counts its recorded activity, all of it.
+            for key, seconds in active_seconds.items():
+                if daily_map[key]["deepWorkMinutes"] == 0:
+                    daily_map[key]["deepWorkMinutes"] = seconds // 60
+                    total_deep_work_min += seconds // 60
 
             shield_saves = self.db.get_compile_shield_saves_count(since_ts=start_ts)
 
@@ -262,16 +271,9 @@ class DistractionPredictor:
             row = cur.fetchone()
             tabs_parked_count = int(row["tab_cnt"]) if row and row["tab_cnt"] else 0
 
-        ordered_days = []
-        for i in range(6, -1, -1):
-            target_dt = now_dt - datetime.timedelta(days=i)
-            d_name = day_names[target_dt.weekday()]
-            ordered_days.append({
-                "day": d_name,
-                "date": target_dt.strftime("%b %d"),
-                "deepWorkMinutes": daily_map[d_name]["deepWorkMinutes"],
-                "interruptionsHeld": daily_map[d_name]["interruptionsHeld"],
-            })
+        ordered_days = [
+            {"day": d.strftime("%a"), "date": d.strftime("%b %d"), **daily_map[d.isoformat()]} for d in dates
+        ]
 
         total_hours = round(total_deep_work_min / 60.0, 1)
 

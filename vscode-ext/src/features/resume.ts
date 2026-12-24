@@ -7,6 +7,7 @@
  *   - Respects user privacy exclusions: never snapshots excluded files (.env, etc.).
  */
 
+import { engineFetch } from '../link/engineFetch.ts';
 import * as path from 'node:path';
 import type { PrivacyFilter } from '../privacy/exclude.ts';
 import type { ResumeTracker } from '../aggregate/resumeTracker.ts';
@@ -151,10 +152,7 @@ export class ResumeManager {
       // Sync snapshot with engine sidecar for cross-device and laptop dashboard
       try {
         const workspaceName = this.vscodeApi?.workspace?.workspaceFolders?.[0]?.name ?? '';
-        fetch('http://127.0.0.1:8765/v1/insights/context-snapshot', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
+        engineFetch('/v1/insights/context-snapshot', {
             snapshot_id: `snap_${Date.now()}`,
             created_at_ts: Date.now(),
             workspace_name: workspaceName,
@@ -165,8 +163,7 @@ export class ResumeManager {
             enclosing_symbol: enclosingSymbol,
             git_stat_summary: snapshot.gitStatSummary ?? '',
             last_build_summary: lastBuildSummary,
-          }),
-        }).catch(() => {});
+          }).catch(() => {});
       } catch {}
 
       return snapshot;
@@ -242,14 +239,10 @@ export class ResumeManager {
       }
 
       // Notify engine sidecar of resumption
-      fetch('http://127.0.0.1:8765/v1/insights/context-snapshot/resume', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      engineFetch('/v1/insights/context-snapshot/resume', {
           snapshot_id: 'latest',
           resumed_at_ts: Date.now(),
-        }),
-      }).catch(() => {});
+        }).catch(() => {});
 
       return true;
     } catch {
