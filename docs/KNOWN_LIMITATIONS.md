@@ -11,7 +11,7 @@ Hunch is a public beta. These are the gaps that matter most.
 
 ## Security
 
-- Programs that run as the same Windows user can read the local token in `~/.dhyan/endpoint.json` and talk to the engine. If you start the engine by hand without `DHYAN_ENGINE_TOKEN`, it uses a default token.
+- Programs that run as the same Windows user can read the local token in `~/.dhyan/endpoint.json` and talk to the engine. If you start the engine by hand, set `TWIN_TOKEN` yourself. Without it the engine makes a random one and no client can connect.
 - The pairing protocol and sync encryption have not had an independent security audit.
 
 ## Alerts on Android
