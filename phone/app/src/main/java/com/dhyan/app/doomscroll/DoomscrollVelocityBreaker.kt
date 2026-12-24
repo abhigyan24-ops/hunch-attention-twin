@@ -81,7 +81,7 @@ class DoomscrollVelocityBreaker {
     private var accumulatedDwellMillis: Long = 0L
     private var lastSampleMillis: Long = 0L
     private var awayStartMillis: Long = 0L
-    private var studyPassUntilMillis: Long = 0L
+    @Volatile private var studyPassUntilMillis: Long = 0L
 
     fun enableStudyPass(nowMillis: Long, durationMinutes: Int = 60) {
         studyPassUntilMillis = nowMillis + durationMinutes * 60_000L
@@ -90,6 +90,10 @@ class DoomscrollVelocityBreaker {
     fun disableStudyPass() {
         studyPassUntilMillis = 0L
     }
+
+    /** Minutes left on the study pass, rounded up. */
+    fun studyPassMinutesLeft(nowMillis: Long): Int =
+        ((studyPassUntilMillis - nowMillis).coerceAtLeast(0L) + 59_999L).div(60_000L).toInt()
 
     fun isStudyPassActive(nowMillis: Long): Boolean {
         return nowMillis < studyPassUntilMillis

@@ -18,6 +18,7 @@ import java.nio.charset.StandardCharsets
 class OutboundSyncLoopTest {
 
     private class MemoryDao : EventDao {
+        override suspend fun deleteSince(sinceMs: Long, deviceId: String): Int = 0
         val rows = mutableListOf<EventEntity>()
         override suspend fun insert(event: EventEntity): Long { rows.add(event); return rows.size.toLong() }
         override suspend fun insertAll(events: List<EventEntity>) { rows.addAll(events) }

@@ -80,7 +80,8 @@ walkKt(PHONE_SRC, (path, content) => {
   const rel = relative(PHONE_SRC, path);
   const isExtractor = rel.includes('NotifExtractor');
   if (!isExtractor) {
-    if (content.includes('EXTRA_TITLE') || content.includes('EXTRA_TEXT')) {
+    // Intent.EXTRA_TEXT is what a user chose to share with Hunch, not notification content.
+    if (/(?<!\bIntent\.)\bEXTRA_(TITLE|TEXT)/.test(content)) {
       fail(`${rel} accesses EXTRA_TITLE/EXTRA_TEXT outside NotifExtractor`);
       extraViolations++;
     }

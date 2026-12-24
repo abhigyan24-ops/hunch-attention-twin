@@ -1,6 +1,8 @@
 package com.dhyan.app.ui.viewmodel
 
 import com.dhyan.app.actuator.FakeClock
+import com.dhyan.app.actuator.FakeNotificationGateway
+import com.dhyan.app.actuator.NotificationGateway
 import com.dhyan.app.data.DecisionDao
 import com.dhyan.app.data.DecisionEntity
 import com.dhyan.app.data.FeedbackDao
@@ -60,6 +62,12 @@ class FakeHeldNotifDao : HeldNotifDao {
         items.removeAll { it.expiresAtMs < nowMs && it.state !in listOf("PENDING", "HELD", "SNOOZED") }
         updateFlows()
     }
+    override suspend fun deleteSettledSince(sinceMs: Long): Int {
+        val before = items.size
+        items.removeAll { it.heldSinceMs >= sinceMs && it.state !in listOf("PENDING", "HELD", "SNOOZED") }
+        updateFlows()
+        return before - items.size
+    }
     override suspend fun countByState(state: String): Int = items.count { it.state == state }
 
     private fun updateFlows() {
@@ -86,6 +94,12 @@ class FakeDecisionDao : DecisionDao {
             decisions[idx] = decisions[idx].copy(actuationStatus = status)
             recentFlow.value = decisions.reversed()
         }
+    }
+    override suspend fun deleteSince(sinceMs: Long): Int {
+        val before = decisions.size
+        decisions.removeAll { it.ts >= sinceMs }
+        recentFlow.value = decisions.reversed()
+        return before - decisions.size
     }
     override suspend fun countByAction(action: String): Int = decisions.count { it.action == action }
     override suspend fun countByStatus(status: String): Int = decisions.count { it.actuationStatus == status }
@@ -158,6 +172,27 @@ class LiveDigestViewModelTest {
         assertNotNull(updated)
         assertEquals("RELEASED", updated!!.state)
         assertTrue(updated.userOverride)
+    }
+
+    @Test
+    fun `an alert Android will not release stays in the list`() = runBlocking {
+        val gateway = FakeNotificationGateway(releaseResult = NotificationGateway.Result.Failed("listener_not_connected"))
+        val vm = LiveDigestViewModel(
+            heldDao, decisionDao, feedbackDao, clock = clock, gateway = gateway,
+            coroutineScope = CoroutineScope(Dispatchers.Unconfined)
+        )
+        heldDao.insert(HeldNotifEntity(
+            keyHash = "kh-off", mechanism = "SNOOZE", state = "HELD",
+            appCat = "social", notifCat = "post", senderHash = null,
+            postedTsMs = 900_000L, heldSinceMs = 900_000L, holdUntilMs = 1_200_000L,
+            expiresAtMs = 5_000_000L, ciphertext = null, iv = null,
+            platformId = 1, pkgHash = "pkg", decisionAction = "DIGEST", propensity = 0.5
+        ))
+
+        vm.showNow("kh-off")
+
+        assertEquals("HELD", heldDao.get("kh-off")!!.state)
+        assertEquals(LiveDigestViewModel.NOT_CONNECTED, vm.message.value)
     }
 
     @Test

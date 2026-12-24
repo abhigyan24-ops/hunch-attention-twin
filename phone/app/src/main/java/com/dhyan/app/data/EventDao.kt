@@ -22,6 +22,10 @@ interface EventDao {
     @Query("DELETE FROM events WHERE ts < :beforeMs")
     suspend fun purgeOlderThan(beforeMs: Long): Int
 
+    /** Forgets this phone's events since [sinceMs]. The newest row stays: it carries the sync sequence number. */
+    @Query("DELETE FROM events WHERE ts >= :sinceMs AND device_id = :deviceId AND seq < (SELECT MAX(seq) FROM events WHERE device_id = :deviceId)")
+    suspend fun deleteSince(sinceMs: Long, deviceId: String): Int
+
     // --- Sync Data Flow queries (Contract Section 5 & 10) ---
 
     @Query("SELECT * FROM events WHERE device_id = :deviceId AND seq > :afterSeq ORDER BY seq ASC LIMIT :limit")

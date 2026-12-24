@@ -14,7 +14,13 @@ import com.dhyan.app.data.SettingsDao
 import com.dhyan.app.data.SettingsEntity
 import com.dhyan.app.data.VipDao
 import com.dhyan.app.data.VipEntity
-import com.dhyan.app.ingest.AppCategorizer
+import com.dhyan.app.DhyanApplication
+import com.dhyan.app.actuator.HeldReleaser
+import com.dhyan.app.actuator.RoomHeldStore
+import com.dhyan.app.collectors.NotifCollector
+import com.dhyan.app.ingest.SenderIdentity
+import com.dhyan.app.pocketpark.PocketParkManager
+import com.dhyan.app.privacy.PrivacyLedgerManager
 import com.dhyan.app.sync.SyncManager
 import com.dhyan.app.sync.data.DeviceIdProvider
 import com.dhyan.app.twin.decision.PolicyMode
@@ -23,6 +29,7 @@ import com.dhyan.app.twin.model.DeclaredSession
 import com.dhyan.app.ui.model.PolicySettingsHolder
 import com.dhyan.app.ui.settings.SyncUiStatus
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -34,7 +41,8 @@ data class SettingsUiState(
     val showLiveConfirmDialog: Boolean = false,
     val pendingMode: PolicyMode? = null,
     val debugHoldOverrideMinutes: Double? = null,
-    val salt: String = "dhyan_salt_default"
+    val salt: String = "",
+    val wiped: Boolean = false
 )
 
 class SettingsViewModel(
@@ -44,7 +52,7 @@ class SettingsViewModel(
     private val digestPoster: DigestPoster? = null,
     private val syncManager: SyncManager? = null,
     private val db: DhyanDatabase? = null,
-    val salt: String = "dhyan_salt_default",
+    val salt: String,
     coroutineScope: kotlinx.coroutines.CoroutineScope? = null
 ) : ViewModel() {
 
@@ -80,6 +88,7 @@ class SettingsViewModel(
         scope.launch {
             val hashes = vipDao.allHashes()
             _uiState.value = _uiState.value.copy(vipHashes = hashes)
+            NotifCollector.vipHashSet = hashes.toSet()
         }
     }
 
@@ -199,7 +208,7 @@ class SettingsViewModel(
      */
     fun addVipSender(contactName: String) {
         if (contactName.isBlank()) return
-        val hash = AppCategorizer.senderHash(contactName.trim(), salt)
+        val hash = SenderIdentity.hash(contactName, salt)
         scope.launch {
             vipDao.insert(VipEntity(senderHash = hash, addedMs = System.currentTimeMillis()))
             loadVips()
@@ -235,18 +244,32 @@ class SettingsViewModel(
         )
     }
 
-    /** Clears every table on the phone, the learned parameters in memory, and the device ID. */
+    /**
+     * Clears every table on the phone, the learned parameters, today's counts, parked thoughts
+     * and the device ID. Held alerts are put back first, because nothing would remember them after.
+     */
     fun wipeAndResetMyData(context: Context) {
+        val database = db ?: return
         scope.launch(Dispatchers.IO) {
-            db?.let { database ->
-                runCatching { database.clearAllTables() }
-            }
-            com.dhyan.app.DhyanApplication.episodeRuntime?.store?.clear()
-
+            val held = RoomHeldStore(database.heldNotifDao())
+            held.allActive().forEach { NotifCollector.letThrough(it.keyHash) }
+            HeldReleaser(held, DhyanApplication.notificationGateway).releaseAll()
+            syncManager?.endFocusSession()
+            // The session monitor writes the focused minutes when a session ends. Let it finish before clearing them.
+            delay(SESSION_END_SETTLE_MS)
+            syncManager?.unpair()
+            database.clearAllTables()
+            DhyanApplication.episodeRuntime?.store?.clear()
             SimulateViewModel.personaStoreCache.clear()
+            PrivacyLedgerManager.getInstance(context).resetToday()
+            PocketParkManager.getInstance(context).clearAll()
             DeviceIdProvider.resetDeviceId(context)
-
             loadVips()
+            _uiState.value = _uiState.value.copy(wiped = true)
         }
+    }
+
+    private companion object {
+        const val SESSION_END_SETTLE_MS = 500L
     }
 }

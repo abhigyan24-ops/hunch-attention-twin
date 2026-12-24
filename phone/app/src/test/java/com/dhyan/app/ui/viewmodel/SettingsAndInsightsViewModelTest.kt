@@ -4,7 +4,7 @@ import com.dhyan.app.data.DecisionEntity
 import com.dhyan.app.data.HeldNotifEntity
 import com.dhyan.app.data.VipDao
 import com.dhyan.app.data.VipEntity
-import com.dhyan.app.ingest.AppCategorizer
+import com.dhyan.app.ingest.SenderIdentity
 import com.dhyan.app.twin.decision.Action
 import com.dhyan.app.twin.decision.ActuationStatus
 import com.dhyan.app.twin.decision.PolicyMode
@@ -48,7 +48,7 @@ class SettingsAndInsightsViewModelTest {
     @Test
     fun testSettingsPolicyModeTransitionRequiresConfirmationForLive() = runBlocking {
         val testScope = CoroutineScope(Dispatchers.Unconfined)
-        val vm = SettingsViewModel(vipDao = vipDao, coroutineScope = testScope)
+        val vm = SettingsViewModel(vipDao = vipDao, salt = "test", coroutineScope = testScope)
 
         assertEquals(PolicyMode.OFF, vm.uiState.value.settings.mode)
 
@@ -79,7 +79,7 @@ class SettingsAndInsightsViewModelTest {
     @Test
     fun testSettingsTogglesAndParameters() = runBlocking {
         val testScope = CoroutineScope(Dispatchers.Unconfined)
-        val vm = SettingsViewModel(vipDao = vipDao, coroutineScope = testScope)
+        val vm = SettingsViewModel(vipDao = vipDao, salt = "test", coroutineScope = testScope)
 
         vm.setCautionMultiplier(1.5)
         assertEquals(1.5, vm.uiState.value.settings.kappaDPerHour, 0.0001)
@@ -107,7 +107,7 @@ class SettingsAndInsightsViewModelTest {
         val rawName = "Alice Smith"
         vm.addVipSender(rawName)
 
-        val expectedHash = AppCategorizer.senderHash(rawName, salt)
+        val expectedHash = SenderIdentity.hash(rawName, salt)
         assertEquals(1, vipDao.items.size)
         val stored = vipDao.items[0]
 
@@ -162,6 +162,45 @@ class SettingsAndInsightsViewModelTest {
         assertEquals(1, state.releasedCount)
         assertEquals(1, state.failedOpenCount)
         assertEquals(1, state.unknownCount)
+    }
+
+    @Test
+    fun `insights stay empty until something was recorded`() = runBlocking {
+        val state = InsightsViewModel(decisionDao, heldNotifDao, CoroutineScope(Dispatchers.Unconfined)).uiState.value
+        assertEquals(0, state.totalDecisions)
+        assertNull(state.estimatedMinutesProtected)
+        assertTrue(state.learned.isEmpty())
+        assertEquals(0, state.alertsByHour.sum())
+    }
+
+    @Test
+    fun `estimate counts only alerts that were really held`() {
+        val held = createDecision("a", Action.DIGEST.name, ActuationStatus.RELEASED.name)
+        val shown = createDecision("b", Action.DIGEST.name, null)
+        val negative = held.copy(deltaLMean = -3.0)
+        assertEquals(0.4, InsightsViewModel.estimatedMinutesProtected(listOf(held, shown, negative))!!, 1e-9)
+        assertNull(InsightsViewModel.estimatedMinutesProtected(listOf(shown)))
+    }
+
+    @Test
+    fun `alerts are grouped by the local hour`() {
+        val half = java.time.ZoneId.of("Asia/Kolkata")
+        val hours = InsightsViewModel.alertsByHour(listOf(createDecision("a", Action.ALLOW.name, null)), half)
+        assertEquals(1, hours[5]) // 00:00:01 UTC is 05:30 in India
+    }
+
+    @Test
+    fun `learned values need enough observations`() = runBlocking {
+        val store = com.dhyan.app.twin.params.InMemoryParamStore(
+            com.dhyan.app.actuator.InMemoryParamPersistence(), flushDispatcher = Dispatchers.Unconfined
+        ).apply { load() }
+        repeat(4) { store.observeDwell("social", "feed", 6.0, 0L) }
+        assertTrue(InsightsViewModel.learnedValues(store).isEmpty())
+        store.observeDwell("social", "feed", 6.0, 0L)
+        assertEquals(
+            listOf(LearnedValue("Social apps, typical visit", "6.0 min", 5)),
+            InsightsViewModel.learnedValues(store)
+        )
     }
 
     private fun createDecision(key: String, action: String, status: String?) = DecisionEntity(

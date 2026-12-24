@@ -411,6 +411,7 @@ class CrossDeviceEpisodeTest {
     fun deduplication_filtersOutDuplicateEvents() = runBlocking {
         val capturedEvents = mutableListOf<String>()
         val mockDao = object : EventDao {
+    override suspend fun deleteSince(sinceMs: Long, deviceId: String): Int = 0
             private val storage = mutableMapOf<String, EventEntity>()
             override suspend fun insert(event: EventEntity): Long {
                 storage["${event.deviceId}_${event.eventId}"] = event

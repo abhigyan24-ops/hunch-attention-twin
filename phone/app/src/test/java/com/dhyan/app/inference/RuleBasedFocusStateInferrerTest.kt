@@ -167,7 +167,7 @@ class RuleBasedFocusStateInferrerTest {
             isLaptopStale = false,
             isSecondScreenOverlap = false,
             declaredSession = session,
-            phoneAppCat = "entertainment"
+            phoneAppCat = "video"
         )
         assertEquals(FocusState.DISTRACTED, state)
     }

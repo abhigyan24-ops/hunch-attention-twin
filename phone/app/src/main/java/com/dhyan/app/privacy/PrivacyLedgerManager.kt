@@ -1,68 +1,107 @@
 package com.dhyan.app.privacy
 
 import android.content.Context
-import android.content.SharedPreferences
-import java.util.concurrent.atomic.AtomicInteger
+import com.dhyan.app.util.LogicalDayUtil
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
+/** What Hunch did today. Counts only, never content. */
 data class LedgerSnapshot(
-    val appTransitionsCount: Int,
-    val notificationsHeldCount: Int,
-    val otpBypassedCount: Int,
-    val circadianSyncCount: Int,
-    // Always 0 — privacy guarantee
-    val rawKeystrokesLogged: Int = 0,
-    val rawNotificationTextBytesStored: Int = 0,
-    val sourceCodeBytesCaptured: Int = 0
+    val appTransitions: Int = 0,
+    val notificationsHeld: Int = 0,
+    val codesPassed: Int = 0,
+    val appsBlocked: Int = 0,
+    val scrollsInterrupted: Int = 0,
+    val focusMinutes: Int = 0,
 )
 
-class PrivacyLedgerManager(context: Context) {
+enum class LedgerCount { APP_TRANSITION, NOTIFICATION_HELD, CODE_PASSED, APP_BLOCKED, SCROLL_INTERRUPTED, FOCUS_MINUTE }
 
-    private val prefs: SharedPreferences = context.getSharedPreferences("privacy_ledger", Context.MODE_PRIVATE)
+/** Where the counters live between runs: a day key and one number per [LedgerCount]. */
+interface LedgerStorage {
+    fun load(): Pair<String, Map<LedgerCount, Int>>
+    fun save(day: String, counts: Map<LedgerCount, Int>)
+}
 
-    private val appTransitionsCount = AtomicInteger(prefs.getInt("appTransitions", 0))
-    private val notificationsHeldCount = AtomicInteger(prefs.getInt("notificationsHeld", 0))
-    private val otpBypassedCount = AtomicInteger(prefs.getInt("otpBypassed", 0))
-    private val circadianSyncCount = AtomicInteger(prefs.getInt("circadianSync", 0))
+/** Daily counters. They start again at 4 AM, the same day boundary the rest of Hunch uses. */
+class PrivacyLedgerManager(
+    private val storage: LedgerStorage,
+    private val today: () -> String = { LogicalDayUtil.getLogicalDayKey() },
+) {
+    private var day: String
+    private val counts = mutableMapOf<LedgerCount, Int>()
+    private val state = MutableStateFlow(LedgerSnapshot())
+    val snapshot: StateFlow<LedgerSnapshot> = state.asStateFlow()
 
-    fun incrementAppTransitions() {
-        prefs.edit().putInt("appTransitions", appTransitionsCount.incrementAndGet()).apply()
+    init {
+        val (savedDay, saved) = storage.load()
+        day = savedDay
+        counts.putAll(saved)
+        refresh()
     }
 
-    fun incrementNotificationsHeld() {
-        prefs.edit().putInt("notificationsHeld", notificationsHeldCount.incrementAndGet()).apply()
+    @Synchronized
+    fun add(what: LedgerCount, amount: Int = 1) {
+        if (amount <= 0) return
+        rollOver()
+        counts[what] = (counts[what] ?: 0) + amount
+        publish()
     }
 
-    fun incrementOtpBypassed() {
-        prefs.edit().putInt("otpBypassed", otpBypassedCount.incrementAndGet()).apply()
+    /** Clears yesterday's numbers when a screen opens on a new day. */
+    @Synchronized
+    fun refresh() {
+        if (rollOver()) publish() else state.value = toSnapshot()
     }
 
-    fun incrementCircadianSync() {
-        prefs.edit().putInt("circadianSync", circadianSyncCount.incrementAndGet()).apply()
-    }
-
+    @Synchronized
     fun resetToday() {
-        appTransitionsCount.set(0)
-        notificationsHeldCount.set(0)
-        otpBypassedCount.set(0)
-        circadianSyncCount.set(0)
-        prefs.edit().clear().apply()
+        counts.clear()
+        day = today()
+        publish()
     }
 
-    fun snapshot(): LedgerSnapshot = LedgerSnapshot(
-        appTransitionsCount = appTransitionsCount.get(),
-        notificationsHeldCount = notificationsHeldCount.get(),
-        otpBypassedCount = otpBypassedCount.get(),
-        circadianSyncCount = circadianSyncCount.get()
+    private fun rollOver(): Boolean {
+        val now = today()
+        if (now == day) return false
+        day = now
+        counts.clear()
+        return true
+    }
+
+    private fun publish() {
+        storage.save(day, counts.toMap())
+        state.value = toSnapshot()
+    }
+
+    private fun toSnapshot() = LedgerSnapshot(
+        appTransitions = counts[LedgerCount.APP_TRANSITION] ?: 0,
+        notificationsHeld = counts[LedgerCount.NOTIFICATION_HELD] ?: 0,
+        codesPassed = counts[LedgerCount.CODE_PASSED] ?: 0,
+        appsBlocked = counts[LedgerCount.APP_BLOCKED] ?: 0,
+        scrollsInterrupted = counts[LedgerCount.SCROLL_INTERRUPTED] ?: 0,
+        focusMinutes = counts[LedgerCount.FOCUS_MINUTE] ?: 0,
     )
 
     companion object {
-        /** Pure function for unit testing snapshot logic */
-        fun buildSnapshot(transitions: Int, held: Int, otp: Int, circadian: Int): LedgerSnapshot =
-            LedgerSnapshot(
-                appTransitionsCount = transitions,
-                notificationsHeldCount = held,
-                otpBypassedCount = otp,
-                circadianSyncCount = circadian
-            )
+        @Volatile private var instance: PrivacyLedgerManager? = null
+
+        fun getInstance(context: Context): PrivacyLedgerManager = instance ?: synchronized(this) {
+            instance ?: PrivacyLedgerManager(PreferenceLedgerStorage(context.applicationContext)).also { instance = it }
+        }
+    }
+}
+
+private class PreferenceLedgerStorage(context: Context) : LedgerStorage {
+    private val prefs = context.getSharedPreferences("privacy_ledger", Context.MODE_PRIVATE)
+
+    override fun load(): Pair<String, Map<LedgerCount, Int>> =
+        prefs.getString("day", "").orEmpty() to LedgerCount.entries.associateWith { prefs.getInt(it.name, 0) }
+
+    override fun save(day: String, counts: Map<LedgerCount, Int>) {
+        prefs.edit().putString("day", day)
+            .apply { LedgerCount.entries.forEach { putInt(it.name, counts[it] ?: 0) } }
+            .apply()
     }
 }

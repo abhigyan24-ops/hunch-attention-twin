@@ -41,16 +41,18 @@ class PhoneControlImpl(
     private val heldStore: HeldStore,
     private val killSwitchController: KillSwitchController? = null,
     private val clock: Clock = SystemClock,
-    private val eventBus: ActuationEventBus = SharedActuationEventBus
+    private val eventBus: ActuationEventBus = SharedActuationEventBus,
+    gateway: NotificationGateway? = null
 ) : PhoneControl {
+
+    private val releaser = HeldReleaser(heldStore, gateway)
 
     override suspend fun showNow(heldId: String?, all: Boolean): ControlResult {
         val now = clock.nowMs()
         if (all) {
             val active = heldStore.allActive()
             for (item in active) {
-                heldStore.setStateWithOverride(item.keyHash, ActuationStatus.RELEASED)
-                eventBus.emit(ActuationEvent(item.keyHash, ActuationStatus.RELEASED, item.appCat, now))
+                if (releaser.release(item)) eventBus.emit(ActuationEvent(item.keyHash, ActuationStatus.RELEASED, item.appCat, now))
             }
             return ControlResult.Applied("all_released")
         }
@@ -60,7 +62,7 @@ class PhoneControlImpl(
         }
 
         val item = heldStore.get(heldId) ?: return ControlResult.Rejected("not_found")
-        heldStore.setStateWithOverride(heldId, ActuationStatus.RELEASED)
+        if (!releaser.release(item)) return ControlResult.Rejected("listener_not_connected")
         eventBus.emit(ActuationEvent(heldId, ActuationStatus.RELEASED, item.appCat, now))
         return ControlResult.Applied("released")
     }
@@ -116,7 +118,7 @@ class PhoneControlImpl(
         taskType = TaskType.UNKNOWN,
         taskSource = TaskSource.DECLARED,
         confidence = 0.5,
-        hourBand = "afternoon",
+        hourBand = com.dhyan.app.twin.context.HourBand.from(java.time.LocalTime.now().hour).wire,
         minutesInState = 0.0,
         fatigueBand = "low",
         recentInterrupts30m = 0,

@@ -11,15 +11,16 @@ import com.dhyan.app.twin.decision.ActuationStatus
  */
 class KillSwitchController(
     private val heldStore: HeldStore,
-    private val releaseJobScheduler: ReleaseJobScheduler
+    private val releaseJobScheduler: ReleaseJobScheduler,
+    gateway: NotificationGateway? = null
 ) {
+    private val releaser = HeldReleaser(heldStore, gateway)
+
     /** Returns number of items released (for UI feedback). */
     suspend fun activate(): Int {
-        releaseJobScheduler.cancelAll()
-        val active = heldStore.allActive()
-        active.forEach { entity ->
-            heldStore.setState(entity.keyHash, ActuationStatus.FAILED_OPEN)
-        }
-        return active.size
+        val released = releaser.releaseAll(ActuationStatus.FAILED_OPEN, byUser = false)
+        // Anything Android would not give back yet still needs its timer.
+        if (heldStore.allActive().isEmpty()) releaseJobScheduler.cancelAll()
+        return released
     }
 }

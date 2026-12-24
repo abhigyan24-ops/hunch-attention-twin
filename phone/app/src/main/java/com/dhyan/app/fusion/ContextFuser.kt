@@ -29,7 +29,9 @@ class ContextFuser(
     val config: FusionConfig = FusionConfig(),
     private val detector: SecondScreenDetector = SecondScreenDetector(config),
     private val inferrer: RuleBasedFocusStateInferrer = RuleBasedFocusStateInferrer(),
-    private val timeProvider: () -> Long = System::currentTimeMillis
+    private val timeProvider: () -> Long = System::currentTimeMillis,
+    /** Live time of day. Tests leave it out and set the band themselves. */
+    private val hourBandProvider: (() -> String)? = null
 ) : SnapshotSource {
 
     private val _snapshot = MutableStateFlow<ContextSnapshot?>(null)
@@ -124,6 +126,9 @@ class ContextFuser(
         recompute()
     }
 
+    /** True when the running session was started on this phone rather than received from the laptop. */
+    @Synchronized fun hasPhoneSession(): Boolean = phoneDeclaredSession != null
+
     @Synchronized fun updateDeclaredSession(session: DeclaredSession?) {
         this.phoneDeclaredSession = session
         recompute()
@@ -203,7 +208,7 @@ class ContextFuser(
             taskType = taskType,
             taskSource = taskSource,
             confidence = confidence,
-            hourBand = hourBand,
+            hourBand = hourBandProvider?.invoke() ?: hourBand,
             minutesInState = minutesInState,
             fatigueBand = fatigueBand,
             recentInterrupts30m = recentInterrupts30m,

@@ -21,9 +21,9 @@ class FocusShieldTest {
     @Test
     fun testRestrictedCategoriesIncludesSocialAndEntertainment() {
         assertTrue(A11yCollector.RESTRICTED_APP_CATEGORIES.contains(AppCategorizer.Cat.SOCIAL))
-        assertTrue(A11yCollector.RESTRICTED_APP_CATEGORIES.contains(AppCategorizer.Cat.ENTERTAINMENT))
-        assertTrue(A11yCollector.RESTRICTED_APP_CATEGORIES.contains("gaming"))
-        assertFalse(A11yCollector.RESTRICTED_APP_CATEGORIES.contains(AppCategorizer.Cat.PRODUCTIVITY))
+        assertTrue(A11yCollector.RESTRICTED_APP_CATEGORIES.contains(AppCategorizer.Cat.VIDEO))
+        assertTrue(A11yCollector.RESTRICTED_APP_CATEGORIES.contains(AppCategorizer.Cat.GAMES))
+        assertFalse(A11yCollector.RESTRICTED_APP_CATEGORIES.contains(AppCategorizer.Cat.DOCS))
     }
 
     @Test
@@ -70,16 +70,5 @@ class FocusShieldTest {
         A11yCollector.customAllowedPackages = custom
         assertEquals(custom, A11yCollector.customAllowedPackages)
         A11yCollector.customAllowedPackages = emptySet()
-    }
-
-    @Test
-    fun testStatsCounters() {
-        val initialShielded = A11yCollector.distractionsShieldedCount.get()
-        A11yCollector.distractionsShieldedCount.incrementAndGet()
-        assertEquals(initialShielded + 1, A11yCollector.distractionsShieldedCount.get())
-
-        val initialPrevented = A11yCollector.doomscrollsPreventedCount.get()
-        A11yCollector.doomscrollsPreventedCount.incrementAndGet()
-        assertEquals(initialPrevented + 1, A11yCollector.doomscrollsPreventedCount.get())
     }
 }

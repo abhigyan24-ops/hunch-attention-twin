@@ -81,16 +81,16 @@ fun BedtimeSettingsCard(
     }
 
     val statusText = when {
-        !schedule.isAutoDetected -> "Custom Schedule"
-        schedule.isFallbackDefault -> "Default Schedule (Grant Usage Access to Auto-Detect)"
-        else -> "Synced with Digital Wellbeing"
+        !schedule.isAutoDetected -> "Set by you"
+        schedule.isFallbackDefault -> "Default. Allow usage access to detect yours"
+        else -> "Detected from this phone"
     }
     val statusActive = !schedule.isFallbackDefault
 
     val durationTotal = schedule.durationMinutes()
     val durationHours = durationTotal / 60
     val durationMins = durationTotal % 60
-    val durationLabel = if (durationMins == 0) "${durationHours}h rest window" else "${durationHours}h ${durationMins}m rest window"
+    val durationLabel = if (durationMins == 0) "${durationHours}h of rest" else "${durationHours}h ${durationMins}m of rest"
 
     PastelSquircleCard(modifier = modifier, tone = PastelTone.LAVENDER) {
         StatusPillBadge(text = statusText, active = statusActive)
@@ -102,7 +102,7 @@ fun BedtimeSettingsCard(
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    text = "Bedtime Schedule",
+                    text = "Bedtime",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold
                 )
@@ -119,7 +119,7 @@ fun BedtimeSettingsCard(
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             TimeSlotTile(
-                label = "BEDTIME",
+                label = "Bedtime",
                 timeText = schedule.formattedBedtime(),
                 hint = "Tap to adjust",
                 modifier = Modifier.weight(1f),
@@ -144,7 +144,7 @@ fun BedtimeSettingsCard(
             )
 
             TimeSlotTile(
-                label = "WAKE TIME",
+                label = "Wake up",
                 timeText = schedule.formattedWakeTime(),
                 hint = "Tap to adjust",
                 modifier = Modifier.weight(1f),
@@ -182,7 +182,7 @@ fun BedtimeSettingsCard(
                 },
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Re-sync with Digital Wellbeing")
+                Text("Detect again")
             }
         }
 
@@ -193,7 +193,7 @@ fun BedtimeSettingsCard(
                 },
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Enable Digital Wellbeing Auto-Bedtime")
+                Text("Detect it for me")
             }
         }
     }

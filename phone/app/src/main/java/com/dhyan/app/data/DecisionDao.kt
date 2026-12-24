@@ -28,6 +28,9 @@ interface DecisionDao {
     @Query("SELECT COUNT(*) FROM decisions WHERE actuation_status = :status")
     suspend fun countByStatus(status: String): Int
 
+    @Query("DELETE FROM decisions WHERE ts >= :sinceMs")
+    suspend fun deleteSince(sinceMs: Long): Int
+
     @Query("DELETE FROM decisions WHERE ts < :beforeMs")
     suspend fun deleteOlderThan(beforeMs: Long)
 }

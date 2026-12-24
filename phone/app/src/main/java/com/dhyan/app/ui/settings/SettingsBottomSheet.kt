@@ -9,31 +9,17 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import com.dhyan.app.BuildConfig
-import com.dhyan.app.DhyanApplication
-import com.dhyan.app.actuator.digest.AndroidDigestPoster
-import com.dhyan.app.data.DhyanDatabase
 import com.dhyan.app.twin.decision.PolicyMode
+import com.dhyan.app.collectors.A11yCollector
 import com.dhyan.app.ui.components.ContextChip
+import com.dhyan.app.ui.model.UserSettings
+import com.dhyan.app.ui.viewmodel.sendTestAlert
 import com.dhyan.app.ui.components.*
-import com.dhyan.app.ui.model.DhyanStateHolder
 import com.dhyan.app.ui.viewmodel.SettingsViewModel
 import java.util.Locale
 import com.dhyan.app.ui.brand.HunchBrand
 import com.dhyan.app.R
 import androidx.compose.ui.res.stringResource
-
-@Composable
-fun SettingsBottomSheet(stateHolder: DhyanStateHolder? = null, onDismiss: () -> Unit) {
-    val context = LocalContext.current
-    val db = remember(context) { DhyanDatabase.getInstance(context) }
-    val poster = remember(context) { AndroidDigestPoster(context) }
-    val sync = remember { runCatching { DhyanApplication.syncManager }.getOrNull() }
-    val vm = remember(db, sync) {
-        SettingsViewModel(vipDao = db.vipDao(), settingsDao = db.settingsDao(), digestPoster = poster, syncManager = sync, db = db)
-    }
-    SettingsBottomSheet(vm, onDismiss)
-}
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -56,15 +42,15 @@ fun SettingsBottomSheet(viewModel: SettingsViewModel, onDismiss: () -> Unit) {
     if (state.showLiveConfirmDialog) AlertDialog(
         onDismissRequest = viewModel::dismissLiveDialog,
         title = { Text("Enable live holds?") },
-        text = { Text("Live mode can cancel and snooze notifications on this device. Use dry run first to check the decisions.") },
+        text = { Text("Live mode may hold alerts even outside a focus session. Try Dry run first to see what it would do.") },
         confirmButton = { Button(onClick = viewModel::confirmLiveMode) { Text("Enable live") } },
         dismissButton = { TextButton(onClick = viewModel::dismissLiveDialog) { Text("Keep current mode") } }
     )
 
     if (showResetDialog) AlertDialog(
         onDismissRequest = { showResetDialog = false },
-        title = { Text("Wipe & Reset My Data?") },
-        text = { Text("This will permanently delete all held notifications, decisions, feedback, local telemetry events and what Hunch has learned on this phone, and create a new device ID. Your laptop keeps its own data. Reset that from the laptop.") },
+        title = { Text("Delete everything?") },
+        text = { Text("Alerts still waiting are shown first. Then Hunch deletes its history, trusted senders, parked thoughts, what it learned and the laptop pairing from this phone. This cannot be undone. Your settings stay as they are, and the laptop keeps its own data.") },
         confirmButton = {
             Button(
                 onClick = {
@@ -73,7 +59,7 @@ fun SettingsBottomSheet(viewModel: SettingsViewModel, onDismiss: () -> Unit) {
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
             ) {
-                Text("Wipe Everything")
+                Text("Delete everything")
             }
         },
         dismissButton = {
@@ -88,85 +74,53 @@ fun SettingsBottomSheet(viewModel: SettingsViewModel, onDismiss: () -> Unit) {
         containerColor = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp)) {
-            RecoveryVaultControls()
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Your space.", style = MaterialTheme.typography.headlineMedium)
+                Text("Settings", style = MaterialTheme.typography.headlineMedium)
                 TextButton(onClick = onDismiss) { Text("Done") }
             }
-            SettingsCard("Notification policy") {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SettingsCard("Outside focus sessions") {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     PolicyMode.entries.forEach { mode ->
-                        ContextChip(mode.name.replace('_', ' '), state.settings.mode == mode,
+                        ContextChip(modeLabel(mode), state.settings.mode == mode,
                             { viewModel.requestModeChange(mode) })
                     }
                 }
-                Text("Off observes only. Dry run previews decisions. Live can hold notifications.",
+                Text("A focus session always holds alerts. This is about the rest of the day. Off: show everything. Dry run: show everything, and record what Hunch would have held. Live: let Hunch hold costly alerts.",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                SettingSwitch("Emergency stop", "Release held items and suspend actuation.",
+                SettingSwitch("Stop all holding", "Brings back every held alert and holds nothing, even in a session.",
                     state.settings.killSwitch) { viewModel.toggleKillSwitch() }
             }
-            SettingsCard("Focus Shield & App Restrictor") {
-                var shieldEnabled by remember { mutableStateOf(com.dhyan.app.collectors.A11yCollector.focusShieldEnabled) }
-                var doomscrollEnabled by remember { mutableStateOf(com.dhyan.app.collectors.A11yCollector.doomscrollBrakeEnabled) }
-                val isA11yOn = com.dhyan.app.collectors.A11yCollector.isServiceConnected
-
-                StatusPillBadge(if (isA11yOn && shieldEnabled) "Active Shield" else "Focus Shield",
-                    active = isA11yOn && shieldEnabled)
-
-                SettingSwitch(
-                    "Block distracting apps during Focus",
-                    "Intercepts Instagram, TikTok, Reels, Shorts, and games when a focus session is active.",
-                    shieldEnabled
-                ) {
-                    shieldEnabled = it
-                    com.dhyan.app.collectors.A11yCollector.focusShieldEnabled = it
+            SettingsCard("Distracting apps") {
+                var shield by remember { mutableStateOf(A11yCollector.focusShieldEnabled) }
+                var brake by remember { mutableStateOf(A11yCollector.doomscrollBrakeEnabled) }
+                var bedtime by remember { mutableStateOf(A11yCollector.bedtimeGuardianEnabled) }
+                SettingSwitch("Block during sessions", "Social, video and game apps stay closed until the session ends.", shield) {
+                    shield = it
+                    A11yCollector.focusShieldEnabled = it
+                    UserSettings.saveShield(context)
                 }
-
-                SettingSwitch(
-                    "Doomscroll Brake",
-                    "Detects compulsive scroll bursts and triggers gentle haptic brakes to pause endless scrolling.",
-                    doomscrollEnabled
-                ) {
-                    doomscrollEnabled = it
-                    com.dhyan.app.collectors.A11yCollector.doomscrollBrakeEnabled = it
+                SettingSwitch("Interrupt long scrolling", "A short vibration after 8 minutes in a feed, and a pause screen after 15.", brake) {
+                    brake = it
+                    A11yCollector.doomscrollBrakeEnabled = it
+                    UserSettings.saveShield(context)
                 }
-
-                var bedtimeEnabled by remember { mutableStateOf(com.dhyan.app.collectors.A11yCollector.bedtimeGuardianEnabled) }
-                SettingSwitch(
-                    "Bedtime Doomscroll Guardian",
-                    "Detects late night scrolling in bed (11 PM - 6 AM) and gently guides you to sleep.",
-                    bedtimeEnabled
-                ) {
-                    bedtimeEnabled = it
-                    com.dhyan.app.collectors.A11yCollector.bedtimeGuardianEnabled = it
+                SettingSwitch("Shorter limit at bedtime", "4 and 8 minutes instead, during your bedtime schedule.", bedtime) {
+                    bedtime = it
+                    A11yCollector.bedtimeGuardianEnabled = it
+                    UserSettings.saveShield(context)
                 }
-
-                Text(
-                    "Essential apps (Phone, 2FA, Clock, Calculator) are never restricted.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                if (isA11yOn) {
-                    Text("● Accessibility Interceptor Active · Zero screen text or URLs collected",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                if (A11yCollector.isServiceConnected) {
+                    Text("Phone, clock, calculator and code apps are never blocked.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("⚠️ Accessibility service is disabled. Real-time app blocking requires accessibility permissions.",
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                        OutlinedButton(onClick = {
-                            permissionDisclosure = true
-                        }, modifier = Modifier.fillMaxWidth()) {
-                            Text("Open Accessibility Settings")
-                        }
-                    }
+                    Text("These need the accessibility service, which is off.", style = MaterialTheme.typography.bodyMedium)
+                    OutlinedButton(onClick = { permissionDisclosure = true }) { Text("Turn it on") }
                 }
             }
-            SettingsCard("Digest rhythm") {
-                Text("Release interval · ${state.settings.digestIntervalMin} min", style = MaterialTheme.typography.bodyMedium)
-                Text("${state.settings.digestIntervalMin}", style = MaterialTheme.typography.displayLarge)
-                Text("minutes between digest releases", style = MaterialTheme.typography.bodySmall)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SettingsCard("Break times") {
+                Text("Outside sessions, alerts kept for a break come back at these intervals.",
+                    style = MaterialTheme.typography.bodyMedium)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     (listOf(15, 30, 45, 60, com.dhyan.app.twin.decision.PolicyDefaults.DIGEST_INTERVAL_MIN) +
                         state.settings.digestIntervalMin).distinct().sorted().forEach { minutes ->
                         ContextChip("$minutes min", state.settings.digestIntervalMin == minutes,
@@ -176,11 +130,11 @@ fun SettingsBottomSheet(viewModel: SettingsViewModel, onDismiss: () -> Unit) {
             }
             CrossDeviceSyncSection(viewModel)
             SettingsCard("Trusted senders · ${state.vipHashes.size}") {
-                Text("Trusted senders are never held. Only a privacy-preserving hash is stored.",
+                Text("Messages from these people are never held. Type the name as it appears on the notification. Only a scrambled code of it is stored, not the name.",
                     style = MaterialTheme.typography.bodyMedium)
-                TextButton(onClick = { trusted = !trusted }) { Text(if (trusted) "Hide senders −" else "Manage senders +") }
+                TextButton(onClick = { trusted = !trusted }) { Text(if (trusted) "Hide" else "Manage") }
                 if (trusted) {
-                    OutlinedTextField(contact, { contact = it }, label = { Text("Contact or handle") },
+                    OutlinedTextField(contact, { contact = it }, label = { Text("Name") },
                         modifier = Modifier.fillMaxWidth(), singleLine = true)
                     Button(enabled = contact.isNotBlank(), onClick = {
                         viewModel.addVipSender(contact)
@@ -195,32 +149,31 @@ fun SettingsBottomSheet(viewModel: SettingsViewModel, onDismiss: () -> Unit) {
                     }
                 }
             }
-            SettingsCard("Data & Reset") {
-                Text("Clear phone Room databases (held notifications, decisions, feedback, events) and trigger a full reset on the laptop companion.",
+            SettingsCard("Bedtime recovery file") { RecoveryVaultControls() }
+            SettingsCard("Your data") {
+                Text("Everything Hunch knows is stored on this phone, and on your laptop if you paired one.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedButton(
                     onClick = { showResetDialog = true },
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
                 ) {
-                    Text("Wipe & Reset My Data")
+                    Text("Delete everything on this phone")
                 }
             }
-            TextButton(onClick = { advanced = !advanced }) { Text(if (advanced) "Hide advanced settings −" else "Advanced settings +") }
-            if (advanced) SettingsCard("Policy details") {
-                Text(String.format(Locale.US, "Caution multiplier · %.1f", state.settings.kappaDPerHour))
+            TextButton(onClick = { advanced = !advanced }) { Text(if (advanced) "Hide advanced settings" else "Advanced settings") }
+            if (advanced) SettingsCard("Advanced") {
+                Text(String.format(Locale.US, "How careful to be before holding: %.1f", state.settings.kappaDPerHour))
                 Slider(state.settings.kappaDPerHour.toFloat(),
                     { viewModel.setCautionMultiplier(it.toDouble()) }, valueRange = .5f..5f)
-                SettingSwitch("Exploration", String.format(Locale.US,
-                    "Configured exploration rate: %.1f%%", state.settings.epsilon * 100),
+                SettingSwitch("Random checks", String.format(Locale.US,
+                    "In Live mode, shows about %.0f%% of alerts it would hold, to check the model is right.", state.settings.epsilon * 100),
                     state.settings.explorationEnabled, viewModel::setExplorationEnabled)
-                Text("Never-hold safety rules always take priority.", style = MaterialTheme.typography.bodySmall)
-                if (BuildConfig.DEBUG) {
-                    HorizontalDivider()
-                    Text("Developer tools", style = MaterialTheme.typography.titleMedium)
-                    Text("Posts a synthetic notification for local testing.", style = MaterialTheme.typography.bodySmall)
-                    OutlinedButton(onClick = viewModel::postTestNotification) { Text("Post test notification") }
-                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Text("Test alert", style = MaterialTheme.typography.titleMedium)
+                Text("Start a focus session, then send one. It should wait in the Focus tab until the session ends.",
+                    style = MaterialTheme.typography.bodySmall)
+                OutlinedButton(onClick = { sendTestAlert(context) }) { Text("Send test alert") }
             }
             SettingsCard(stringResource(R.string.about_title)) {
                 Text(HunchBrand.PRODUCT_NAME, style = MaterialTheme.typography.titleMedium)
@@ -230,9 +183,6 @@ fun SettingsBottomSheet(viewModel: SettingsViewModel, onDismiss: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(4.dp))
                 Text(stringResource(R.string.brand_disclaimer), style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.height(4.dp))
-                Text(stringResource(R.string.brand_codename_note), style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Spacer(Modifier.height(24.dp))
@@ -265,7 +215,7 @@ fun CrossDeviceSyncSection(viewModel: SettingsViewModel) {
             Text("Compare this code on both devices", style = MaterialTheme.typography.titleSmall)
             Text(sas.sasDigits.replace(" ", "").chunked(3).joinToString(" "), style = MaterialTheme.typography.headlineLarge)
             Text("Confirm only if both codes match.", style = MaterialTheme.typography.bodyMedium)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = viewModel::rejectSas) { Text("Codes differ") }
                 Button(onClick = viewModel::confirmSas) { Text("Codes match") }
             }
@@ -276,10 +226,10 @@ fun CrossDeviceSyncSection(viewModel: SettingsViewModel) {
         var showPairingSheet by remember { mutableStateOf(false) }
         if (!paired && !pairingActive) {
             TextButton(onClick = { showPairingSheet = !showPairingSheet }) {
-                Text(if (showPairingSheet) "Hide connection settings -" else "Pair / Connection settings +")
+                Text(if (showPairingSheet) "Hide" else "Pair a laptop")
             }
             if (showPairingSheet) {
-                OutlinedTextField(url, { url = it }, label = { Text("Relay WebSocket address") },
+                OutlinedTextField(url, { url = it }, label = { Text("Relay address") },
                     modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(code, { if (it.length <= 6) code = it.uppercase(Locale.ROOT) },
                     label = { Text("Six-character pairing code") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
@@ -289,14 +239,14 @@ fun CrossDeviceSyncSection(viewModel: SettingsViewModel) {
         }
         if (paired) TextButton(onClick = { unpair = true }) { Text("Unpair laptop") }
         session?.let { active ->
-            Text("Declared session", style = MaterialTheme.typography.titleMedium)
+            Text("Focus session", style = MaterialTheme.typography.titleMedium)
             Text("${active.task.wire} · ${active.plannedMin.toInt()} min planned${if (active.strict) " · strict" else ""}",
                 style = MaterialTheme.typography.bodyMedium)
         }
-        TextButton(onClick = { details = !details }) { Text(if (details) "Hide sync details −" else "Sync details +") }
+        TextButton(onClick = { details = !details }) { Text(if (details) "Hide details" else "Connection details") }
         if (details) {
             Text(relay, style = MaterialTheme.typography.bodySmall)
-            (status as? SyncUiStatus.Connected)?.let { Text("Peer sequence · ${it.peerLastSeq}", style = MaterialTheme.typography.bodySmall) }
+            (status as? SyncUiStatus.Connected)?.let { Text("Last event received: ${it.peerLastSeq}", style = MaterialTheme.typography.bodySmall) }
             Text("Recent remote commands", style = MaterialTheme.typography.titleSmall)
             if (commands.isEmpty()) Text("No remote commands received.", style = MaterialTheme.typography.bodySmall)
             commands.forEach { command ->
@@ -323,4 +273,10 @@ private fun SettingsCard(title: String, content: @Composable ColumnScope.() -> U
         Text(title, style = MaterialTheme.typography.titleLarge)
         content()
     }
+}
+
+private fun modeLabel(mode: PolicyMode): String = when (mode) {
+    PolicyMode.OFF -> "Off"
+    PolicyMode.DRY_RUN -> "Dry run"
+    PolicyMode.LIVE -> "Live"
 }

@@ -45,6 +45,10 @@ import kotlin.math.hypot
 import kotlin.math.sin
 import kotlin.random.Random
 
+private const val SLOW_FRAME_MS = 80L
+private const val DOZE_SECONDS = 6f
+private const val SLEEP_ROUNDS = 4
+
 /** Pure Compose artwork. Global lookTarget and petCenter must share a coordinate space. */
 @Composable
 fun DhyanPetCharacter(
@@ -70,7 +74,9 @@ fun DhyanPetCharacter(
 
     LaunchedEffect(lookTarget, emotion, preview) {
         saccade = Offset.Zero
-        if (preview || emotion == PetEmotion.MEDITATING || emotion == PetEmotion.SLEEPY) return@LaunchedEffect
+        if (preview || emotion == PetEmotion.MEDITATING || emotion == PetEmotion.SLEEPY ||
+            emotion == PetEmotion.FOCUSED
+        ) return@LaunchedEffect
         while (isActive) {
             delay(random.nextLong(1500L, 3501L))
             saccade = Offset((random.nextFloat() - .5f) * .24f, (random.nextFloat() - .5f) * .18f)
@@ -95,28 +101,36 @@ fun DhyanPetCharacter(
             else -> null
         } ?: return@LaunchedEffect
         if (canvasSize.width <= 0 || canvasSize.height <= 0) return@LaunchedEffect
+        var rounds = 0
         do {
             emitter.emit(canvasSize.width * .5f, canvasSize.height * .50f, type,
                 if (type == ParticleType.BREATH_RING) 1 else 3)
             if (preview) break
             delay(if (type == ParticleType.BREATH_RING) 2200L else 1400L)
-        } while (isActive)
+            rounds++
+        } while (isActive && (type != ParticleType.ZZZ || rounds < SLEEP_ROUNDS))
     }
     LaunchedEffect(emotion, preview) {
         if (preview) return@LaunchedEffect
         var previous = 0L
+        var dozedFor = 0f
         while (isActive) {
+            // Once Pip is asleep it lies still, so an open app that nobody touches stops drawing.
             val animated = emotion == PetEmotion.DIZZY || emotion == PetEmotion.MEDITATING ||
-                emotion == PetEmotion.SLEEPY
+                (emotion == PetEmotion.SLEEPY && dozedFor < DOZE_SECONDS)
             if (!animated && emitter.particles.isEmpty()) {
                 previous = 0L
                 delay(100)
                 continue
             }
+            // Breathing and dozing are slow movements. A few frames a second are enough and save battery.
+            val slow = emotion == PetEmotion.MEDITATING || emotion == PetEmotion.SLEEPY
+            if (slow) delay(SLOW_FRAME_MS)
             val frame = withFrameNanos { it }
             if (previous != 0L) {
-                val dt = ((frame - previous) / 1_000_000_000f).coerceIn(0f, .033f)
+                val dt = ((frame - previous) / 1_000_000_000f).coerceIn(0f, if (slow) .15f else .033f)
                 emitter.update(dt)
+                if (emotion == PetEmotion.SLEEPY) dozedFor += dt
                 if (animated) phase = (phase + dt) % 1000f
             }
             previous = frame

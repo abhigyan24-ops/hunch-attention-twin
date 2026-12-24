@@ -45,7 +45,6 @@ fun BayesianCurveCard(
     beta: Double,
     lognormMu: Double,
     lognormSigma: Double,
-    updateCount: Int,
     nEff: Double = 0.0,
     modelVersion: Long = 0L,
     priorAlpha: Double = 1.0,
@@ -66,7 +65,7 @@ fun BayesianCurveCard(
         ) {
             Column {
                 Text(
-                    text = "TWIN LAB: POSTERIOR CONVERGENCE",
+                    text = "WHAT THE MODEL BELIEVES",
                     style = MaterialTheme.typography.labelMedium.copy(
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.0.sp
@@ -74,7 +73,7 @@ fun BayesianCurveCard(
                     color = TextSecondary
                 )
                 Text(
-                    text = "Resolved ModelSnapshot parameters (prior vs posterior)",
+                    text = "Starting assumption and current belief",
                     style = MaterialTheme.typography.bodySmall,
                     color = TextMuted
                 )
@@ -106,7 +105,7 @@ fun BayesianCurveCard(
         ) {
             Column {
                 Text(
-                    text = "POPULATION PRIOR",
+                    text = "STARTING POINT",
                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                     color = TextMuted
                 )
@@ -123,7 +122,7 @@ fun BayesianCurveCard(
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text(
-                    text = "RESOLVED POSTERIOR",
+                    text = "CURRENT BELIEF",
                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                     color = DhyanPrimary
                 )
@@ -144,13 +143,13 @@ fun BayesianCurveCard(
 
         // Beta distribution curve (P_pickup posterior)
         Text(
-            text = "Pickup Probability Belief: Beta(\u03B1=${String.format(Locale.US, "%.1f", alpha)}, \u03B2=${String.format(Locale.US, "%.1f", beta)})",
+            text = "Chance you pick up the phone: Beta(\u03B1=${String.format(Locale.US, "%.1f", alpha)}, \u03B2=${String.format(Locale.US, "%.1f", beta)})",
             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
             color = TextPrimary
         )
         Spacer(modifier = Modifier.height(4.dp))
         Text(
-            text = "Expected p_pickup: ${String.format(Locale.US, "%.2f", alpha / (alpha + beta))} (pure TwinEngine conjugate posterior)",
+            text = "Expected p_pickup: ${String.format(Locale.US, "%.2f", alpha / (alpha + beta))}",
             style = MaterialTheme.typography.bodySmall,
             color = TextMuted
         )

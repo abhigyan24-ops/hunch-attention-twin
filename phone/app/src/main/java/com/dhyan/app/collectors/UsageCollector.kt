@@ -93,7 +93,7 @@ class UsageCollector(private val context: Context) {
                         val durationMs = event.timeStamp - activeStartMs
                         val durationMin = durationMs / 60_000.0
                         if (durationMin >= MIN_WINDOW_MIN) {
-                            val appCat = AppCategorizer.categorize(pkg)
+                            val appCat = AppCategorizer.categorize(pkg, context.packageManager)
                             val surface = Normalizer.surfaceForCat(appCat)
                             onWindow?.invoke(appCat, surface, durationMin, event.timeStamp)
                         }

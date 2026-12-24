@@ -19,10 +19,10 @@ enum class LaptopPresence(val label: String, val activeApp: String) {
 }
 
 enum class ActionVerdict(val label: String, val summary: String) {
-    ALLOW("ALLOW", "Importance outweighs predicted attention cost"),
-    DIGEST("DIGEST", "Held for next natural focus boundary / break"),
-    DELAY("DELAY", "Snoozed 15 min until current task block finishes"),
-    SILENT("SILENT", "Suppressed silently without interrupting")
+    ALLOW("Show it", "The alert is worth more than the focus it costs."),
+    DIGEST("Keep it for a break", "Hold it until the next break time."),
+    DELAY("Wait a little", "Hold it for a short while, then show it."),
+    SILENT("Show it silently", "Keep it out of the way without a sound.")
 }
 
 data class SimulationResult(
@@ -37,8 +37,7 @@ data class SimulationResult(
     val betaAlpha: Double,
     val betaBeta: Double,
     val lognormMu: Double,
-    val lognormSigma: Double,
-    val updateCount: Int
+    val lognormSigma: Double
 )
 
 data class DigestItem(
@@ -80,9 +79,9 @@ data class PersonaProfile(
 object PersonaCatalog {
     val REAL_USER = PersonaProfile(
         id = "real_user",
-        name = "My Real Twin",
-        role = "Your Real Profile",
-        description = "Empirically calibrated from your unique device telemetry and focus sessions.",
+        name = "You",
+        role = "This phone",
+        description = "Uses what Hunch has learned on this phone.",
         medianSessionMin = 30,
         pPickupDefault = 0.50,
         typicalApps = emptyList()

@@ -1,6 +1,9 @@
 package com.dhyan.app.ingest
 
 import android.content.Context
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
+import android.os.Build
 import java.security.MessageDigest
 
 /**
@@ -12,18 +15,22 @@ import java.security.MessageDigest
 object AppCategorizer {
 
     /** Canonical category strings (wire format). */
+    /**
+     * App categories. The values are the ones in core-spec/categories.json. The decision pipeline and
+     * the sync contract reject any other word, so never invent one here.
+     */
     object Cat {
-        const val SOCIAL       = "social"
-        const val COMMS        = "comms"
-        const val PRODUCTIVITY = "productivity"
-        const val ENTERTAINMENT= "entertainment"
-        const val BROWSER      = "browser"
-        const val NEWS         = "news"
-        const val HEALTH       = "health"
-        const val SHOPPING     = "shopping"
-        const val FINANCE      = "finance"
-        const val SYSTEM       = "system"
-        const val OTHER        = "other"
+        const val SOCIAL    = "social"
+        const val COMMS     = "communication"
+        const val DOCS      = "docs"
+        const val VIDEO     = "video"
+        const val MUSIC     = "music"
+        const val GAMES     = "games"
+        const val NEWS      = "news"
+        const val SHOPPING  = "shopping"
+        const val UTILITY   = "utility"
+        const val SYSTEM    = "system"
+        const val UNKNOWN   = "unknown"
     }
 
     /** Bundled prefix/package → category map. Extended at runtime via Room app_labels. */
@@ -52,31 +59,31 @@ object AppCategorizer {
         "com.android.mms"             to Cat.COMMS,
 
         // Productivity
-        "com.microsoft.office.word"   to Cat.PRODUCTIVITY,
-        "com.microsoft.office.excel"  to Cat.PRODUCTIVITY,
-        "com.microsoft.office.powerpoint" to Cat.PRODUCTIVITY,
-        "com.google.android.apps.docs" to Cat.PRODUCTIVITY,
-        "com.google.android.apps.sheets" to Cat.PRODUCTIVITY,
-        "com.google.android.apps.slides" to Cat.PRODUCTIVITY,
-        "com.todoist.android"         to Cat.PRODUCTIVITY,
-        "com.ticktick.task"           to Cat.PRODUCTIVITY,
-        "com.notion.android"          to Cat.PRODUCTIVITY,
-        "com.evernote"                to Cat.PRODUCTIVITY,
+        "com.microsoft.office.word"   to Cat.DOCS,
+        "com.microsoft.office.excel"  to Cat.DOCS,
+        "com.microsoft.office.powerpoint" to Cat.DOCS,
+        "com.google.android.apps.docs" to Cat.DOCS,
+        "com.google.android.apps.sheets" to Cat.DOCS,
+        "com.google.android.apps.slides" to Cat.DOCS,
+        "com.todoist.android"         to Cat.DOCS,
+        "com.ticktick.task"           to Cat.DOCS,
+        "com.notion.android"          to Cat.DOCS,
+        "com.evernote"                to Cat.DOCS,
 
         // Entertainment
-        "com.google.android.youtube"  to Cat.ENTERTAINMENT,
-        "com.netflix.mediaclient"     to Cat.ENTERTAINMENT,
-        "com.spotify.music"           to Cat.ENTERTAINMENT,
-        "com.amazon.avod.thirdpartyclient" to Cat.ENTERTAINMENT,
-        "com.disney.disneyplus"       to Cat.ENTERTAINMENT,
-        "com.twitch.android.app"      to Cat.ENTERTAINMENT,
+        "com.google.android.youtube"  to Cat.VIDEO,
+        "com.netflix.mediaclient"     to Cat.VIDEO,
+        "com.spotify.music"           to Cat.MUSIC,
+        "com.amazon.avod.thirdpartyclient" to Cat.VIDEO,
+        "com.disney.disneyplus"       to Cat.VIDEO,
+        "com.twitch.android.app"      to Cat.VIDEO,
 
         // Browser
-        "com.android.chrome"          to Cat.BROWSER,
-        "org.mozilla.firefox"         to Cat.BROWSER,
-        "com.microsoft.emmx"          to Cat.BROWSER,
-        "com.opera.browser"           to Cat.BROWSER,
-        "com.brave.browser"           to Cat.BROWSER,
+        "com.android.chrome"          to Cat.UTILITY,
+        "org.mozilla.firefox"         to Cat.UTILITY,
+        "com.microsoft.emmx"          to Cat.UTILITY,
+        "com.opera.browser"           to Cat.UTILITY,
+        "com.brave.browser"           to Cat.UTILITY,
 
         // News
         "com.google.android.apps.magazines" to Cat.NEWS, // Google News
@@ -84,8 +91,8 @@ object AppCategorizer {
         "com.inshorts.android"        to Cat.NEWS,
 
         // Health
-        "com.google.android.apps.fitness" to Cat.HEALTH,
-        "com.fitbit.FitbitMobile"     to Cat.HEALTH,
+        "com.google.android.apps.fitness" to Cat.UTILITY,
+        "com.fitbit.FitbitMobile"     to Cat.UTILITY,
 
         // Shopping
         "com.amazon.mShop.android.shopping" to Cat.SHOPPING,
@@ -93,9 +100,9 @@ object AppCategorizer {
         "in.myntra.android"           to Cat.SHOPPING,
 
         // Finance
-        "net.one97.paytm"             to Cat.FINANCE,
-        "com.phonepe.app"             to Cat.FINANCE,
-        "com.google.android.apps.nbu.paisa.user" to Cat.FINANCE,
+        "net.one97.paytm"             to Cat.UTILITY,
+        "com.phonepe.app"             to Cat.UTILITY,
+        "com.google.android.apps.nbu.paisa.user" to Cat.UTILITY,
 
         // System
         "com.android.settings"        to Cat.SYSTEM,
@@ -104,28 +111,34 @@ object AppCategorizer {
         "com.coloros.launcher"        to Cat.SYSTEM,
     )
 
-    /** Resolved at runtime from Room; keyed by package name. */
-    @Volatile private var runtimeMap: Map<String, String> = emptyMap()
+    fun categorize(pkg: String): String = BUNDLED[pkg] ?: inferFromPrefix(pkg)
 
-    /** Update the runtime map from Room (called at startup and on changes). */
-    fun updateRuntimeMap(pkgToCategory: Map<String, String>) {
-        runtimeMap = pkgToCategory
+    /** As above, and asks Android how the app describes itself when it is not in the bundled list. */
+    fun categorize(pkg: String, packageManager: PackageManager): String {
+        val known = categorize(pkg)
+        if (known != Cat.UNKNOWN || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return known
+        return runCatching { fromAndroidCategory(packageManager.getApplicationInfo(pkg, 0).category) }
+            .getOrDefault(Cat.UNKNOWN)
     }
 
-    /**
-     * Returns the category for [pkg].
-     * Checks runtime map first (user corrections), then bundled map, then "other".
-     */
-    fun categorize(pkg: String): String =
-        runtimeMap[pkg] ?: BUNDLED[pkg] ?: inferFromPrefix(pkg)
+    internal fun fromAndroidCategory(category: Int): String = when (category) {
+        ApplicationInfo.CATEGORY_GAME -> Cat.GAMES
+        ApplicationInfo.CATEGORY_AUDIO -> Cat.MUSIC
+        ApplicationInfo.CATEGORY_VIDEO -> Cat.VIDEO
+        ApplicationInfo.CATEGORY_SOCIAL -> Cat.SOCIAL
+        ApplicationInfo.CATEGORY_NEWS -> Cat.NEWS
+        ApplicationInfo.CATEGORY_IMAGE, ApplicationInfo.CATEGORY_MAPS -> Cat.UTILITY
+        ApplicationInfo.CATEGORY_PRODUCTIVITY -> Cat.DOCS
+        else -> Cat.UNKNOWN
+    }
 
     private fun inferFromPrefix(pkg: String): String = when {
         pkg.startsWith("com.google.android.gm")   -> Cat.COMMS
-        pkg.startsWith("com.microsoft")            -> Cat.PRODUCTIVITY
+        pkg.startsWith("com.microsoft")            -> Cat.DOCS
         pkg.startsWith("com.android")              -> Cat.SYSTEM
         pkg.startsWith("com.coloros")              -> Cat.SYSTEM
         pkg.startsWith("com.oppo")                 -> Cat.SYSTEM
-        else                                       -> Cat.OTHER
+        else                                       -> Cat.UNKNOWN
     }
 
     /**

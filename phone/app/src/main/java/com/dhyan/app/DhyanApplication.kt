@@ -22,7 +22,18 @@ import com.dhyan.app.twin.decision.TwinEngineLossPredictor
 import com.dhyan.app.twin.params.InMemoryParamStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import com.dhyan.app.actuator.HeldReleaser
+import com.dhyan.app.actuator.NotificationGateway
+import com.dhyan.app.qs.CompanionPreferences
+import com.dhyan.app.session.SessionMonitor
+import com.dhyan.app.ui.model.LiveContextHolder
+import com.dhyan.app.ui.model.PolicySettingsHolder
+import com.dhyan.app.ui.model.UserSettings
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.context.startKoin
 
@@ -32,6 +43,8 @@ class DhyanApplication : Application() {
         lateinit var syncManager: SyncManager
             private set
         var episodeRuntime: EpisodeRuntime? = null
+            private set
+        var notificationGateway: NotificationGateway? = null
             private set
     }
 
@@ -44,6 +57,7 @@ class DhyanApplication : Application() {
             androidContext(this@DhyanApplication)
         }
 
+        UserSettings.restore(this)
         initializePipeline()
     }
 
@@ -57,10 +71,10 @@ class DhyanApplication : Application() {
         val importanceModel = ImportanceModel()
         val lossPredictor = TwinEngineLossPredictor(paramStore)
         val importanceProvider = ModelImportanceProvider(importanceModel)
-        val decisionPipeline = DecisionPipeline(lossPredictor, importanceProvider)
+        val decisionPipeline = DecisionPipeline(lossPredictor, importanceProvider, zone = java.time.ZoneId.systemDefault())
 
         val heldStore = RoomHeldStore(db.heldNotifDao())
-        val gateway = AndroidNotificationGateway(this)
+        val gateway = AndroidNotificationGateway()
         val releaseScheduler = WorkManagerReleaseJobScheduler(this)
         val coordinator = ActuationCoordinator(heldStore, gateway, decisionPipeline, releaseScheduler)
         val decisionLogStore = RoomDecisionLogStore(db.decisionDao())
@@ -72,13 +86,16 @@ class DhyanApplication : Application() {
         NotifCollector.appLabelDaoInstance = db.appLabelDao()
         NotifCollector.heldNotifDaoInstance = db.heldNotifDao()
         NotifCollector.gatewayInstance = gateway
+        NotifCollector.releaseScheduler = releaseScheduler
+        notificationGateway = gateway
 
         // Initialize FocusLeaseController singleton
         val focusLeaseController = FocusLeaseController.getInstance(this)
 
         val phoneControl = PhoneControlImpl(
             heldStore = heldStore,
-            killSwitchController = KillSwitchController(heldStore, releaseScheduler)
+            killSwitchController = KillSwitchController(heldStore, releaseScheduler, gateway),
+            gateway = gateway
         )
         syncManager = SyncManager(
             db = db,
@@ -89,6 +106,20 @@ class DhyanApplication : Application() {
         val runtime = EpisodeRuntime(paramStore)
         episodeRuntime = runtime
         syncManager.attachEventStreamAdapter(runtime.eventStreamAdapter)
+
+        val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        CompanionPreferences.savedSession(this)?.let { syncManager.contextFuser.updateDeclaredSession(it) }
+        SessionMonitor(this, HeldReleaser(heldStore, gateway)) {
+            if (syncManager.contextFuser.hasPhoneSession()) syncManager.endFocusSession()
+        }.start(appScope, LiveContextHolder.snapshot)
+        appScope.launch {
+            db.heldNotifDao().observeActive().map { it.size }.distinctUntilChanged()
+                .collect { CompanionPreferences.setHeldCount(this@DhyanApplication, it) }
+        }
+        appScope.launch {
+            PolicySettingsHolder.settingsFlow.drop(1).collect { UserSettings.save(this@DhyanApplication, it) }
+        }
+        releaseScheduler.schedulePeriodicSweep()
 
         CoroutineScope(Dispatchers.IO).launch {
             try {

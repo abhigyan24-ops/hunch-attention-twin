@@ -3,6 +3,7 @@ package com.dhyan.app.ui.shield
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.addCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.core.animateFloatAsState
@@ -50,9 +51,28 @@ class FocusShieldActivity : ComponentActivity() {
         const val EXTRA_REMAINING_MIN = "extra_remaining_min"
     }
 
+    /** The blocked app is still open underneath, so leaving this screen has to go home. */
+    private fun leaveBlockedApp() {
+        startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        finish()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        recreate()
+    }
+
+    /** The countdown and the blocked app are only true for this moment, so a screen left behind is closed. */
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) finish()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        onBackPressedDispatcher.addCallback(this) { leaveBlockedApp() }
 
         val blockedApp = intent.getStringExtra(EXTRA_BLOCKED_APP) ?: "App"
         val reason = intent.getStringExtra(EXTRA_REASON) ?: "app_restricted"
@@ -66,9 +86,7 @@ class FocusShieldActivity : ComponentActivity() {
                     reason = reason,
                     taskName = taskName,
                     remainingMin = remainingMin,
-                    onReturnToFocus = {
-                        finish()
-                    },
+                    onReturnToFocus = ::leaveBlockedApp,
                     onMindfulPause = {
                         A11yCollector.grantMindfulPause(60_000L)
                         finish()
@@ -76,7 +94,7 @@ class FocusShieldActivity : ComponentActivity() {
                     onEndSessionEarly = {
                         CoroutineScope(Dispatchers.IO).launch {
                             runCatching {
-                                DhyanApplication.syncManager.phoneControl.endSession()
+                                DhyanApplication.syncManager.endFocusSession()
                             }
                         }
                         finish()
@@ -155,6 +173,8 @@ fun FocusShieldContent(
     )
 
     val isBedtime = reason == "bedtime_guardian"
+    // Long scrolling can be interrupted without a session, and then there is nothing to count down or end.
+    val hasSession = taskName.isNotBlank() && remainingMin > 0
 
     val currentEmotion = when {
         isBedtime -> PetEmotion.SLEEPY
@@ -166,7 +186,7 @@ fun FocusShieldContent(
         AlertDialog(
             onDismissRequest = { showEndConfirm = false },
             title = { Text("End focus session early?") },
-            text = { Text("Ending your session will remove active app restrictions and reset your current focus streak.") },
+            text = { Text("Blocked apps open again and held alerts come back now.") },
             confirmButton = {
                 Button(
                     onClick = {
@@ -175,12 +195,12 @@ fun FocusShieldContent(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                 ) {
-                    Text("End Session")
+                    Text("End session")
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showEndConfirm = false }) {
-                    Text("Stay in Focus")
+                    Text("Stay in focus")
                 }
             }
         )
@@ -252,64 +272,42 @@ fun FocusShieldContent(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 StatusPillBadge(
-                    text = if (isBedtime) "Bedtime Guardian · 11 PM - 6 AM" else "Focus Shield · Active",
+                    text = if (isBedtime) "Your bedtime" else if (hasSession) "Focus session" else "Scrolling break",
                     active = true
                 )
 
                 val title = when (reason) {
-                    "bedtime_guardian" -> "Nighttime doomscroll detected"
-                    "doomscroll_detected" -> "Compulsive loop interrupted"
-                    else -> "Attention protected"
+                    "bedtime_guardian" -> "It is past your bedtime"
+                    "doomscroll_detected" -> "You have been scrolling for a while"
+                    else -> "Not during this session"
                 }
 
                 val body = when (reason) {
-                    "bedtime_guardian" -> "You have been scrolling late into the night. Close your screen, rest your eyes, and recharge for tomorrow."
-                    "doomscroll_detected" -> "Rapid feed or short-form scrolling detected on ${blockedApp.replaceFirstChar { it.uppercase() }}. Step back for a moment."
-                    else -> "${blockedApp.replaceFirstChar { it.uppercase() }} is restricted while your ${taskName.replaceFirstChar { it.uppercase() }} session is armed."
+                    "bedtime_guardian" -> "The feed has been open for eight minutes. Put the phone down and rest."
+                    "doomscroll_detected" -> "The feed has been open for fifteen minutes. Take a short break before you decide to go back."
+                    else -> "${blockedApp.replaceFirstChar { it.uppercase() }} apps stay closed until your ${taskName.lowercase()} session ends."
                 }
 
                 Text(title, style = MaterialTheme.typography.titleLarge)
                 Text(body, style = MaterialTheme.typography.bodyLarge)
 
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-                Row(
+                if (hasSession) Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column {
-                        if (!isBedtime) {
+                        run {
                             Text(
                                 text = "$remainingMin min",
                                 style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold)
                             )
                             Text(
-                                text = "Remaining in ${taskName.lowercase()} session",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        } else {
-                            Text(
-                                text = "Rest Mode",
-                                style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold)
-                            )
-                            Text(
-                                text = "Preserving circadian rhythm",
+                                text = "left in your ${taskName.lowercase()} session",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.surface
-                    ) {
-                        Text(
-                            text = if (isBedtime) "🌙 Bedtime" else "🛡️ Shielded",
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                            style = MaterialTheme.typography.labelMedium
-                        )
                     }
                 }
             }
@@ -326,12 +324,12 @@ fun FocusShieldContent(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "🫁 Box Breathing Reset",
+                            text = "Box breathing",
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                         )
                         Text(
                             text = if (!breathingActive) {
-                                "Reset dopamine craving with a 16s guided breath"
+                                "Four slow counts in, hold, out, hold"
                             } else {
                                 when (breathPhase) {
                                     0 -> "Inhale slowly (${breathSeconds}s)..."
@@ -392,12 +390,12 @@ fun FocusShieldContent(
                         .height(56.dp),
                     shape = RoundedCornerShape(28.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFF121417),
-                        contentColor = Color.White
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
                     )
                 ) {
                     Text(
-                        text = if (isBedtime) "Put Phone Down & Sleep" else "Return to Focus",
+                        text = if (isBedtime) "Close and rest" else if (hasSession) "Back to focus" else "Close",
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
                     )
                 }
@@ -429,7 +427,7 @@ fun FocusShieldContent(
                             )
                         }
                         Text(
-                            text = if (isHolding) "Hold to unlock 1-min pass (${(2.5f - holdProgress * 2.5f).coerceAtLeast(0.1f).toInt()}s)..." else "Hold for 2.5s to unlock intentional pass",
+                            text = if (isHolding) "Keep holding…" else "Hold to allow it for one minute",
                             modifier = Modifier.fillMaxWidth(),
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium)
@@ -438,7 +436,7 @@ fun FocusShieldContent(
                 }
 
                 // Emergency Exit
-                if (!isBedtime) {
+                if (hasSession) {
                     TextButton(
                         onClick = { showEndConfirm = true }
                     ) {

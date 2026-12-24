@@ -13,6 +13,7 @@ import org.junit.Test
 
 class SyncDataEngineTest {
     class MemoryDao : EventDao {
+        override suspend fun deleteSince(sinceMs: Long, deviceId: String): Int = 0
         val rows = mutableListOf<EventEntity>()
         var failInsert = false
         override suspend fun insert(event: EventEntity): Long { rows.add(event); return rows.size.toLong() }

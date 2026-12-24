@@ -28,7 +28,7 @@ data class GenEvent internal constructor(
     val id: String, val deviceId: String, val ts: Long, val ingestedTs: Long,
     val device: String, val seq: Long, val payload: GenPayload
 ) {
-    val schemaVersion = "1.0.0"
+    val schemaVersion = com.dhyan.app.SchemaVersion.VERSION
     val source = "persona"
     val synthetic = true
     val type get() = payload.type

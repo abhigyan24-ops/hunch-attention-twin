@@ -4,18 +4,18 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class HunchFlowWidgetProviderTest {
-    @Test fun rendersActiveShieldAndPeakWindow() {
+    @Test fun showsTheRunningSession() {
         assertEquals(
-            WidgetDisplayModel("95m Flow Today", "Shield ON • 3 held", "Peak Window: 10:30 AM"),
-            HunchFlowWidgetProvider.formatWidgetState(true, 95, 3, "10:30 AM"),
+            WidgetDisplayModel("95m focused today", "12m left • 3 held", "End session"),
+            HunchFlowWidgetProvider.formatWidgetState(12, 95, 3),
         )
     }
 
-    @Test fun rendersIdleAndHeldAlertsSeparately() {
+    @Test fun showsAnIdleDay() {
         assertEquals(
-            WidgetDisplayModel("0m Flow Today", "Shield off", "Peak window unavailable"),
-            HunchFlowWidgetProvider.formatWidgetState(false, 0, 0, ""),
+            WidgetDisplayModel("0m focused today", "No session running", "Start 25 min"),
+            HunchFlowWidgetProvider.formatWidgetState(0, 0, 0),
         )
-        assertEquals("Shield off • 2 held", HunchFlowWidgetProvider.formatWidgetState(false, 0, 2, "").shield)
+        assertEquals("No session running • 2 held", HunchFlowWidgetProvider.formatWidgetState(0, 0, 2).shield)
     }
 }

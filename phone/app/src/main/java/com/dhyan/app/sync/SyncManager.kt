@@ -63,7 +63,9 @@ class SyncManager(
     private val db: DhyanDatabase,
     val phoneControl: PhoneControl,
     private val scope: CoroutineScope = CoroutineScope(Dispatchers.IO),
-    val contextFuser: ContextFuser = ContextFuser(),
+    val contextFuser: ContextFuser = ContextFuser(
+        hourBandProvider = { com.dhyan.app.twin.context.HourBand.from(java.time.LocalTime.now().hour).wire }
+    ),
     private val rendezvousTransportProvider: () -> RendezvousTransport = { OkHttpRendezvousTransport() },
     private val sessionTransportProvider: () -> SessionTransport = { OkHttpSessionTransport() },
     private val keyWrapper: KeyWrapper = KeystoreKeyWrapper(),

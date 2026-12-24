@@ -4,7 +4,7 @@ package com.dhyan.app.ui.brand
 object HunchBrand {
     const val PRODUCT_NAME = "Hunch"
     const val DESCRIPTOR = "your attention digital twin"
-    const val TAGLINE = "Knows what that notification will cost you."
-    const val DISCLAIMER = "Unrelated to other products named Hunch. A working name for a prototype."
+    const val TAGLINE = "Estimates what a notification would cost you."
+    const val DISCLAIMER = "Unrelated to other products named Hunch."
     const val DIGEST_FALLBACK_SUMMARY = "Hunch digest"
 }

@@ -6,15 +6,20 @@ import org.junit.Test
 
 class HunchQuickSettingsTileTest {
     @Test fun rendersActiveAndInactiveStates() {
-        val active = HunchQuickSettingsTileService.computeTilePresentation(true, 25, 3)
-        assertEquals(TilePresentation("Hunch Shield: ON", "25m left • 3 held", Tile.STATE_ACTIVE), active)
-        val idle = HunchQuickSettingsTileService.computeTilePresentation(false, 25, 3)
-        assertEquals(TilePresentation("Hunch Shield", "Tap to start focus", Tile.STATE_INACTIVE), idle)
+        assertEquals(
+            TilePresentation("Hunch focus", "25m left • 3 held", Tile.STATE_ACTIVE),
+            HunchQuickSettingsTileService.computeTilePresentation(true, 25, 3),
+        )
+        assertEquals(
+            TilePresentation("Hunch focus", "Tap to start focus", Tile.STATE_INACTIVE),
+            HunchQuickSettingsTileService.computeTilePresentation(false, 0, 3),
+        )
     }
 
-    @Test fun extendsWithoutOverflow() {
-        assertEquals(35, LockScreenActionsHelper.extendRemainingMinutes(25))
-        assertEquals(10, LockScreenActionsHelper.extendRemainingMinutes(-1))
-        assertEquals(Int.MAX_VALUE, LockScreenActionsHelper.extendRemainingMinutes(Int.MAX_VALUE))
+    @Test fun remainingTimeRoundsUpAndNeverGoesNegative() {
+        assertEquals(25, CompanionPreferences.remainingMinutes(25 * 60_000L, 0L))
+        assertEquals(1, CompanionPreferences.remainingMinutes(1_000L, 0L))
+        assertEquals(0, CompanionPreferences.remainingMinutes(1_000L, 1_000L))
+        assertEquals(0, CompanionPreferences.remainingMinutes(0L, 5_000L))
     }
 }

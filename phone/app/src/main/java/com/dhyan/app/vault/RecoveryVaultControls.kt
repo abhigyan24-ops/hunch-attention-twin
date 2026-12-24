@@ -31,19 +31,21 @@ fun RecoveryVaultControls() {
         exporting = false
         target = it
     }
-    Text("Encrypted bedtime recovery")
-    Text("Keep a recovery file and its passphrase to restore your bedtime after reinstalling.")
+    Text(
+        "Saves your bedtime in an encrypted file, so you can restore it after reinstalling. Keep the passphrase. Without it the file cannot be opened.",
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
     TextButton(enabled = !busy, onClick = { create.launch("hunch-recovery.hunchvault") }) {
-        Text("Export Encrypted Recovery File")
+        Text("Save a recovery file")
     }
     TextButton(enabled = !busy, onClick = { open.launch(arrayOf("application/octet-stream", "application/*")) }) {
-        Text("Restore from Recovery File")
+        Text("Restore from a file")
     }
     if (hasBackup) {
         TextButton(enabled = !busy, onClick = {
             exporting = false
             restoringBackup = true
-        }) { Text("Restore from Android Backup") }
+        }) { Text("Restore from Android backup") }
     }
     result?.let { Text(it) }
     val uri = target

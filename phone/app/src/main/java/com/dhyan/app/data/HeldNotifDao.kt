@@ -54,6 +54,10 @@ interface HeldNotifDao {
     @Query("DELETE FROM held_notifs WHERE expires_at_ms < :nowMs AND state NOT IN ('PENDING', 'HELD', 'SNOOZED')")
     suspend fun deleteExpired(nowMs: Long)
 
+    /** Forgets alerts that are no longer held. Held ones stay so they can still be brought back. */
+    @Query("DELETE FROM held_notifs WHERE held_since_ms >= :sinceMs AND state NOT IN ('PENDING', 'HELD', 'SNOOZED')")
+    suspend fun deleteSettledSince(sinceMs: Long): Int
+
     /** Count by state for insights. */
     @Query("SELECT COUNT(*) FROM held_notifs WHERE state = :state")
     suspend fun countByState(state: String): Int

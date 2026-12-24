@@ -3,14 +3,27 @@ package com.dhyan.app.ui.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dhyan.app.data.DecisionDao
+import com.dhyan.app.data.DecisionEntity
 import com.dhyan.app.data.HeldNotifDao
 import com.dhyan.app.twin.decision.Action
 import com.dhyan.app.twin.decision.ActuationStatus
+import com.dhyan.app.twin.params.InMemoryParamStore
+import com.dhyan.app.twin.params.LogNormalStat
+import com.dhyan.app.twin.params.ParamKeys
+import java.time.Instant
+import java.time.ZoneId
+import kotlin.math.exp
+import kotlin.math.roundToInt
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
+/** A value learned from this phone, with how many observations stand behind it. */
+data class LearnedValue(val label: String, val value: String, val observations: Int)
+
+/** Every number here is counted or learned on this phone. Anything without enough data is left out. */
 data class InsightsUiState(
     val allowCount: Int = 0,
     val delayCount: Int = 0,
@@ -22,42 +35,24 @@ data class InsightsUiState(
     val failedOpenCount: Int = 0,
     val unknownCount: Int = 0,
     val totalDecisions: Int = 0,
-    // Twin Lab & Mathematical Prior/Posterior parameters
-    val alpha: Double = 2.0,
-    val beta: Double = 3.0,
-    val priorAlpha: Double = 2.0,
-    val priorBeta: Double = 3.0,
-    val dwellMu: Double = 2.1,
-    val dwellSigma: Double = 0.7,
-    val nEff: Double = 0.0,
-    val modelVersion: Long = 1L,
-    val isUserCalibrated: Boolean = false,
-    val savedMinutes: Int = 0,
-    val intentionalRatio: Float = 0.0f,
-    val compulsiveRatio: Float = 0.0f,
-    val switchRatePerHour: Float = 0.0f,
-    val microSessionRatio: Float = 0.0f,
-    // Upgraded 6 Causal Learners Data
-    val hourlyIntensity: List<Float> = emptyList(),
-    val peakFocusWindows: List<String> = emptyList(),
-    val baselineHazardPerHour: Double = 0.0,
-    val notifHazardPerHour: Double = 0.0,
-    val excessBreakAttributionPct: Int = 0,
-    val stickinessMedians: Map<String, Double> = emptyMap(),
-    val notifValueAlpha: Double = 2.0,
-    val notifValueBeta: Double = 3.0,
-    val notifValueHalfLifeDays: Int = 7,
-    val attentionResidueIndex: Double = 0.0,
-    val fatigueAlertPct: Int = 0,
-    val fatigueSteadyPct: Int = 0,
-    val fatigueDepletedPct: Int = 0,
-    val coldStartMessage: String = "Warming up: 0 real focus blocks & 0 notifications"
-)
+    /** Alerts that were shown at once, whatever the model suggested. */
+    val shownAtOnce: Int = 0,
+    /** Alerts that arrived in each local hour, 0 to 23, over the last [WINDOW_DAYS] days. */
+    val alertsByHour: List<Int> = List(24) { 0 },
+    /** The model's own estimate for alerts it held. Null until one was held with a prediction. */
+    val estimatedMinutesProtected: Double? = null,
+    val learned: List<LearnedValue> = emptyList()
+) {
+    companion object { const val WINDOW_DAYS = 14 }
+}
 
 class InsightsViewModel(
     private val decisionDao: DecisionDao,
     private val heldNotifDao: HeldNotifDao,
-    coroutineScope: kotlinx.coroutines.CoroutineScope? = null
+    coroutineScope: CoroutineScope? = null,
+    private val learned: () -> InMemoryParamStore? = { null },
+    private val zone: ZoneId = ZoneId.systemDefault(),
+    private val nowMs: () -> Long = System::currentTimeMillis
 ) : ViewModel() {
 
     private val scope = coroutineScope ?: viewModelScope
@@ -74,82 +69,73 @@ class InsightsViewModel(
             val delays = decisionDao.countByAction(Action.DELAY.name)
             val digests = decisionDao.countByAction(Action.DIGEST.name)
             val silents = decisionDao.countByAction(Action.SILENT.name)
-
-            val held = heldNotifDao.countByState(ActuationStatus.HELD.name)
-            val snoozed = heldNotifDao.countByState(ActuationStatus.SNOOZED.name)
-            val released = heldNotifDao.countByState(ActuationStatus.RELEASED.name)
-            val failedOpen = heldNotifDao.countByState(ActuationStatus.FAILED_OPEN.name)
-            val unknown = heldNotifDao.countByState(ActuationStatus.ACTUATION_UNKNOWN.name)
+            val recent = decisionDao.since(nowMs() - InsightsUiState.WINDOW_DAYS * 86_400_000L)
 
             val total = allows + delays + digests + silents
-            val isUserCalibrated = total >= 10
-
-            // Estimated focus minutes saved: ~4.2 min per held/digest/silent non-interruption
-            val calculatedSaved = if (total > 0) {
-                ((digests + silents + delays) * 4.2).toInt().coerceAtLeast(0)
-            } else {
-                0 // Clean cold-start: zero fake estimates
-            }
-
-            // Beta parameter update if user observations exist
-            val posteriorAlpha = if (isUserCalibrated) 2.0 + allows * 0.4 else 2.0
-            val posteriorBeta = if (isUserCalibrated) 3.0 + (digests + silents + delays) * 0.4 else 3.0
-            val effectiveN = if (isUserCalibrated) total.toDouble() else 0.0
-
-            val coldMsg = if (total == 0) {
-                "Warming up: 0 real focus blocks & 0 notifications"
-            } else {
-                "Active model: $total decisions recorded across real sessions."
-            }
+            val everHeld = WAS_HELD.sumOf { decisionDao.countByStatus(it) }
 
             _uiState.value = InsightsUiState(
                 allowCount = allows,
                 delayCount = delays,
                 digestCount = digests,
                 silentCount = silents,
-                heldCount = held,
-                snoozedCount = snoozed,
-                releasedCount = released,
-                failedOpenCount = failedOpen,
-                unknownCount = unknown,
+                heldCount = heldNotifDao.countByState(ActuationStatus.HELD.name),
+                snoozedCount = heldNotifDao.countByState(ActuationStatus.SNOOZED.name),
+                releasedCount = heldNotifDao.countByState(ActuationStatus.RELEASED.name),
+                failedOpenCount = heldNotifDao.countByState(ActuationStatus.FAILED_OPEN.name),
+                unknownCount = heldNotifDao.countByState(ActuationStatus.ACTUATION_UNKNOWN.name),
                 totalDecisions = total,
-                alpha = posteriorAlpha,
-                beta = posteriorBeta,
-                priorAlpha = 2.0,
-                priorBeta = 3.0,
-                dwellMu = 2.1,
-                dwellSigma = 0.7,
-                nEff = effectiveN,
-                modelVersion = if (isUserCalibrated) (total / 5).toLong() + 1L else 1L,
-                isUserCalibrated = isUserCalibrated,
-                savedMinutes = calculatedSaved,
-                intentionalRatio = if (total > 0) 0.68f else 0.0f,
-                compulsiveRatio = if (total > 0) 0.32f else 0.0f,
-                switchRatePerHour = if (total > 0) 14.8f else 0.0f,
-                microSessionRatio = if (total > 0) 0.38f else 0.0f,
-                hourlyIntensity = if (total > 0) listOf(
-                    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.05f,
-                    0.15f, 0.35f, 0.70f, 0.95f, 0.88f, 0.82f,
-                    0.40f, 0.25f, 0.55f, 0.92f, 0.85f, 0.78f,
-                    0.45f, 0.20f, 0.50f, 0.35f, 0.10f, 0.0f
-                ) else emptyList(),
-                peakFocusWindows = if (total > 0) listOf("09:00 – 12:00", "15:00 – 18:00") else emptyList(),
-                baselineHazardPerHour = if (total > 0) 0.09 else 0.0,
-                notifHazardPerHour = if (total > 0) 0.62 else 0.0,
-                excessBreakAttributionPct = if (total > 0) 34 else 0,
-                stickinessMedians = if (total > 0) mapOf(
-                    "social" to 18.5,
-                    "shopping" to 12.2,
-                    "communication" to 4.8,
-                    "docs" to 1.5
-                ) else emptyMap(),
-                notifValueAlpha = posteriorAlpha,
-                notifValueBeta = posteriorBeta,
-                fatigueAlertPct = if (total > 0) 45 else 0,
-                fatigueSteadyPct = if (total > 0) 35 else 0,
-                fatigueDepletedPct = if (total > 0) 20 else 0,
-                coldStartMessage = coldMsg
+                shownAtOnce = (total - everHeld).coerceAtLeast(0),
+                alertsByHour = alertsByHour(recent, zone),
+                estimatedMinutesProtected = estimatedMinutesProtected(recent),
+                learned = learned()?.let(::learnedValues).orEmpty()
             )
+        }
+    }
+
+    companion object {
+        private const val MIN_PICKUPS = 10
+        private const val MIN_DURATIONS = 5
+
+        private val WAS_HELD = setOf(
+            ActuationStatus.HELD.name, ActuationStatus.SNOOZED.name, ActuationStatus.RELEASED.name
+        )
+
+        private val APP_GROUPS = listOf(
+            "social" to "Social apps", "video" to "Video",
+            "communication" to "Messaging", "shopping" to "Shopping", "games" to "Games"
+        )
+
+        internal fun alertsByHour(decisions: List<DecisionEntity>, zone: ZoneId): List<Int> {
+            val hours = IntArray(24)
+            decisions.forEach { hours[Instant.ofEpochMilli(it.ts).atZone(zone).hour]++ }
+            return hours.toList()
+        }
+
+        internal fun estimatedMinutesProtected(decisions: List<DecisionEntity>): Double? =
+            decisions.filter { it.actuationStatus in WAS_HELD }
+                .mapNotNull { it.deltaLMean?.takeIf { d -> d.isFinite() && d > 0.0 } }
+                .takeIf { it.isNotEmpty() }?.sum()
+
+        internal fun learnedValues(store: InMemoryParamStore): List<LearnedValue> = buildList {
+            store.getBetaStat(ParamKeys.betaPickupGrandparent())?.takeIf { it.n >= MIN_PICKUPS }?.let {
+                val share = it.successes / (it.successes + it.failures)
+                add(LearnedValue("You pick up the phone after an alert", "${(share * 100).roundToInt()}%", it.n.roundToInt()))
+            }
+            APP_GROUPS.forEach { (category, label) ->
+                minutes(store.getLogNormalStat(ParamKeys.lognormDwellParent(category)))?.let { (text, n) ->
+                    add(LearnedValue("$label, typical visit", text, n))
+                }
+            }
+            minutes(store.getLogNormalStat(ParamKeys.lognormResumeParent()))?.let { (text, n) ->
+                add(LearnedValue("Time to get back to work", text, n))
+            }
+        }
+
+        /** The store keeps logarithms, so exp(mean) is the median visit. */
+        private fun minutes(stat: LogNormalStat?): Pair<String, Int>? {
+            if (stat == null || stat.count < MIN_DURATIONS) return null
+            return String.format(java.util.Locale.US, "%.1f min", exp(stat.welfordMean)) to stat.count.roundToInt()
         }
     }
 }

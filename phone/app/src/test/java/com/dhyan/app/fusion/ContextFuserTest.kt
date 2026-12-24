@@ -39,7 +39,7 @@ class ContextFuserTest {
     fun testPhoneUpdateProducesSnapshot() {
         fuser.updatePhoneState(
             phoneState = PhoneState.IN_APP,
-            phoneAppCat = "comms",
+            phoneAppCat = "communication",
             taskType = TaskType.WRITING,
             hourBand = "afternoon",
             fatigueBand = "low",

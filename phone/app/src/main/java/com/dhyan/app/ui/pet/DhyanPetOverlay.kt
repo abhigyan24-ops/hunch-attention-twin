@@ -77,6 +77,7 @@ fun DhyanPetOverlay(
     val behavior = remember { PetOverlayBehavior() }
     val coordinates = remember { PetCoordinateSpace() }
     var hostSize by remember { mutableStateOf(IntSize.Zero) }
+    var placed by remember { mutableStateOf(false) }
     var minimized by rememberSaveable { mutableStateOf(false) }
     val taskActive by rememberUpdatedState(isTaskActive)
     val density = LocalDensity.current
@@ -86,7 +87,10 @@ fun DhyanPetOverlay(
         var firstFrame = 0L
         var previousFrame = 0L
         var positioned = false
+        var resting = false
         while (isActive) {
+            // A resting Pip must not redraw the screen. Poll slowly until something happens.
+            if (resting) delay(RESTING_POLL_MS)
             val frame = withFrameNanos { it }
             if (firstFrame == 0L) firstFrame = frame
             val dt = if (previousFrame == 0L) 0f else
@@ -100,13 +104,14 @@ fun DhyanPetOverlay(
 
             if (screenW > 0f && screenH > 0f && screenW >= petSizePx && screenH >= petSizePx) {
                 val marginDockX = (screenW - petSizePx - 16f).coerceAtLeast(0f)
-                val marginDockY = (screenH * 0.28f).coerceIn(16f, screenH - petSizePx - 16f)
+                val marginDockY = (screenH * 0.76f).coerceIn(16f, screenH - petSizePx - 16f)
 
                 if (!positioned) {
                     physicsState.x = marginDockX
                     physicsState.y = marginDockY
                     physicsState.isDockedEdge = true
                     positioned = true
+                    placed = true
                 }
 
                 if (minimized) {
@@ -119,7 +124,11 @@ fun DhyanPetOverlay(
                 val focusState = snapshot?.focusState
                 controller.step(focusState, taskActive, nowMs)
 
-                if (!physicsState.isDragged && !minimized) {
+                resting = !physicsState.isDragged && particleEmitter.particles.isEmpty() &&
+                    controller.stage == DistractionStage.CALM && behavior.isIdle() &&
+                    (minimized || hypot(marginDockX - physicsState.x, marginDockY - physicsState.y) < 1f)
+
+                if (!resting && !physicsState.isDragged && !minimized) {
                     val targetX: Float
                     val targetY: Float
 
@@ -127,7 +136,8 @@ fun DhyanPetOverlay(
                         DistractionStage.CALM -> {
                             targetX = marginDockX
                             // Silky smooth floating idle breathing bob
-                            targetY = marginDockY + 6f * sin(nowMs / 450.0).toFloat()
+                            targetY = if (behavior.isIdle()) marginDockY
+                                else marginDockY + 6f * sin(nowMs / 450.0).toFloat()
                         }
                         DistractionStage.STAGE1_SUBTLE_GAZE -> {
                             // Stage 1 (0–5s): Stays docked at edge (PEEK_MODE), eyes focused/curious, tracks touch
@@ -197,7 +207,7 @@ fun DhyanPetOverlay(
                         physicsState.isDockedEdge = true
                         controller.onReturnCompleted()
                     }
-                } else if (!minimized) {
+                } else if (!resting && !minimized) {
                     // Free flight / ballistic mode after fling or drag
                     physicsState.step(
                         dt,
@@ -216,6 +226,7 @@ fun DhyanPetOverlay(
         val random = Random(0xB11)
         while (isActive) {
             delay(random.nextLong(2500L, 5501L))
+            if (behavior.emotion == PetEmotion.SLEEPY) continue
             behavior.blinking = true
             try { delay(100L) } finally { behavior.blinking = false }
         }
@@ -244,7 +255,7 @@ fun DhyanPetOverlay(
     ) {
         content()
         Canvas(Modifier.matchParentSize()) { drawPetParticles(particleEmitter.particles) }
-        SpiritInteractionLayer(
+        if (placed) SpiritInteractionLayer(
             physics = physicsState,
             emitter = particleEmitter,
             behavior = behavior,
@@ -591,6 +602,9 @@ private class PetCoordinateSpace {
 
 /** Explicit frame-clock time; emotions are presentation, never focus measurements. */
 @Stable
+private const val RESTING_POLL_MS = 60L
+private const val IDLE_AFTER_MS = 3_000L
+
 internal class PetOverlayBehavior {
     var emotion by mutableStateOf(PetEmotion.CURIOUS)
         private set
@@ -605,6 +619,9 @@ internal class PetOverlayBehavior {
     private var reaction: PetEmotion? = null
     private var reactionUntilMs = 0L
     private var speechUntilMs = 0L
+
+    /** True once nobody has touched the screen for a few seconds and no reaction is playing. */
+    fun isIdle(): Boolean = nowMs - lastTouchMs > IDLE_AFTER_MS && nowMs >= reactionUntilMs && nowMs >= speechUntilMs
 
     fun touch(position: Offset, moving: Boolean) {
         if (!position.x.isFinite() || !position.y.isFinite()) return

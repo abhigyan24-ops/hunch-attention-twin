@@ -29,12 +29,19 @@ interface NotificationGateway {
      * NEVER throws.
      */
     fun snooze(keyHash: String, platformId: Int, packageName: String, snoozeDurationMs: Long, timeoutMs: Long = ActuatorConfig.CONFIRM_TIMEOUT_MS): Result
+
+    /**
+     * Bring a snoozed notification back now. [Result.Ok] also covers one that is already back or
+     * was dismissed. [Result.Failed] means Android did not take the request. NEVER throws.
+     */
+    fun release(platformId: Int, pkgHash: String, postedTsMs: Long): Result
 }
 
 /** In-process fake for unit tests. Records calls without touching the platform. */
 class FakeNotificationGateway(
     private val cancelResult: NotificationGateway.Result = NotificationGateway.Result.Ok,
-    private val snoozeResult: NotificationGateway.Result = NotificationGateway.Result.Ok
+    private val snoozeResult: NotificationGateway.Result = NotificationGateway.Result.Ok,
+    private val releaseResult: NotificationGateway.Result = NotificationGateway.Result.Ok
 ) : NotificationGateway {
     data class Call(val type: String, val keyHash: String, val platformId: Int)
     val calls = mutableListOf<Call>()
@@ -47,5 +54,10 @@ class FakeNotificationGateway(
     override fun snooze(keyHash: String, platformId: Int, packageName: String, snoozeDurationMs: Long, timeoutMs: Long): NotificationGateway.Result {
         calls.add(Call("snooze", keyHash, platformId))
         return snoozeResult
+    }
+
+    override fun release(platformId: Int, pkgHash: String, postedTsMs: Long): NotificationGateway.Result {
+        calls.add(Call("release", pkgHash, platformId))
+        return releaseResult
     }
 }

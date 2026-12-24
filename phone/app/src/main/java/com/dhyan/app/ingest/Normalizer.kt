@@ -36,9 +36,9 @@ object Normalizer {
         senderRaw: String?,
         salt: String,
         ts: Long,
-        isMessaging: Boolean
+        isMessaging: Boolean,
+        appCat: String = AppCategorizer.categorize(pkg)
     ): NormalizedNotif {
-        val appCat = AppCategorizer.categorize(pkg)
         val notifCat = classifyAndroidCategory(notifCategory, appCat, isMessaging)
         val hash = senderRaw?.takeIf { it.isNotBlank() }?.let {
             AppCategorizer.senderHash(it, salt)
@@ -76,14 +76,11 @@ object Normalizer {
         else                                                   -> "other"
     }
 
-    /** Classification of a usage window event into a Dhyan surface type. */
+    /** Surface names from core-spec/categories.json. They must match PriorTable.destinations. */
     fun surfaceForCat(appCat: String): String = when (appCat) {
-        AppCategorizer.Cat.BROWSER      -> "browser"
-        AppCategorizer.Cat.SOCIAL       -> "feed"
-        AppCategorizer.Cat.ENTERTAINMENT -> "video"
-        AppCategorizer.Cat.COMMS        -> "chat"
-        AppCategorizer.Cat.PRODUCTIVITY -> "document"
-        AppCategorizer.Cat.SYSTEM       -> "system"
-        else                            -> "app"
+        AppCategorizer.Cat.SOCIAL, AppCategorizer.Cat.NEWS -> "feed"
+        AppCategorizer.Cat.VIDEO -> "watch"
+        AppCategorizer.Cat.COMMS -> "chat"
+        else                     -> "other"
     }
 }

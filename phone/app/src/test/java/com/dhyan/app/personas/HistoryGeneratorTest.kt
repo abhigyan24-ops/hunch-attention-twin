@@ -24,7 +24,7 @@ class HistoryGeneratorTest {
             val h=HistoryGenerator.generate(p,c); val first=encoded(h); val second=encoded(HistoryGenerator.generate(p,c))
             assertEquals(first,second)
             assertTrue(h.events.isNotEmpty()); assertEquals(h.events.size,h.events.map { it.id }.toSet().size)
-            assertTrue(h.events.all { it.synthetic && it.source=="persona" && it.schemaVersion=="1.0.0" })
+            assertTrue(h.events.all { it.synthetic && it.source=="persona" && it.schemaVersion=="1.1.0" })
             assertTrue(h.events.zipWithNext().all { (a,b)->a.ts<=b.ts })
             for(device in listOf("phone","laptop")) {
                 val seq=h.events.filter { it.device==device }.map { it.seq }

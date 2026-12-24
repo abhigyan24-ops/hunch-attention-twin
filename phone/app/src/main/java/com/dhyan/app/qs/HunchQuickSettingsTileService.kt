@@ -1,27 +1,8 @@
 package com.dhyan.app.qs
 
-import android.content.Context
 import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
-import com.dhyan.app.widget.HunchFlowWidgetProvider
-
-object CompanionPreferences {
-    const val NAME = "hunch_companion_prefs"
-    const val KEY_SHIELD_ACTIVE = "hunch_shield_active"
-    const val KEY_SHIELD_REMAINING_MINS = "hunch_shield_remaining_mins"
-    const val KEY_HELD_NOTIFICATIONS_COUNT = "hunch_held_count"
-    const val KEY_DEEP_WORK_MINUTES_TODAY = "hunch_deep_work_mins_today"
-    const val KEY_PEAK_WINDOW_LABEL = "hunch_peak_window_label"
-
-    fun get(context: Context) = context.getSharedPreferences(NAME, Context.MODE_PRIVATE)
-
-    fun toggle(context: Context) {
-        val prefs = get(context)
-        prefs.edit().putBoolean(KEY_SHIELD_ACTIVE, !prefs.getBoolean(KEY_SHIELD_ACTIVE, false)).apply()
-        HunchFlowWidgetProvider.refresh(context)
-    }
-}
 
 data class TilePresentation(val label: String, val subtitle: String, val state: Int)
 
@@ -37,16 +18,15 @@ class HunchQuickSettingsTileService : TileService() {
     }
 
     private fun toggle() {
+        val starting = !CompanionPreferences.state(this).isActive
         CompanionPreferences.toggle(this)
-        render()
+        // The session itself is recorded a moment later, so show the outcome the user just asked for.
+        render(if (starting) CompanionPreferences.QUICK_SESSION_MINUTES.toInt() else 0)
     }
 
-    private fun render() {
-        val prefs = CompanionPreferences.get(this)
+    private fun render(remainingMinutes: Int = CompanionPreferences.state(this).remainingMinutes) {
         val presentation = computeTilePresentation(
-            prefs.getBoolean(CompanionPreferences.KEY_SHIELD_ACTIVE, false),
-            prefs.getInt(CompanionPreferences.KEY_SHIELD_REMAINING_MINS, 25),
-            prefs.getInt(CompanionPreferences.KEY_HELD_NOTIFICATIONS_COUNT, 0),
+            remainingMinutes > 0, remainingMinutes, CompanionPreferences.state(this).heldCount,
         )
         qsTile?.apply {
             label = presentation.label
@@ -59,8 +39,8 @@ class HunchQuickSettingsTileService : TileService() {
     companion object {
         fun computeTilePresentation(isActive: Boolean, remainingMins: Int, heldCount: Int): TilePresentation =
             if (isActive) TilePresentation(
-                "Hunch Shield: ON", "${remainingMins.coerceAtLeast(0)}m left • ${heldCount.coerceAtLeast(0)} held",
+                "Hunch focus", "${remainingMins.coerceAtLeast(0)}m left • ${heldCount.coerceAtLeast(0)} held",
                 Tile.STATE_ACTIVE,
-            ) else TilePresentation("Hunch Shield", "Tap to start focus", Tile.STATE_INACTIVE)
+            ) else TilePresentation("Hunch focus", "Tap to start focus", Tile.STATE_INACTIVE)
     }
 }

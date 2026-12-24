@@ -9,38 +9,33 @@ import android.content.Intent
 import android.widget.RemoteViews
 import com.dhyan.app.R
 import com.dhyan.app.qs.CompanionPreferences
-import com.dhyan.app.qs.LockScreenActionsHelper
+import com.dhyan.app.MainActivity
 
-data class WidgetDisplayModel(val flow: String, val shield: String, val peak: String)
+data class WidgetDisplayModel(val flow: String, val shield: String, val button: String)
 
 class HunchFlowWidgetProvider : AppWidgetProvider() {
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
             TOGGLE -> CompanionPreferences.toggle(context)
-            LockScreenActionsHelper.ACTION_EXTEND_FLOW_10M -> LockScreenActionsHelper.applyExtension(context)
             else -> super.onReceive(context, intent)
         }
     }
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         if (ids.isEmpty()) return
-        val prefs = CompanionPreferences.get(context)
-        val model = formatWidgetState(
-            prefs.getBoolean(CompanionPreferences.KEY_SHIELD_ACTIVE, false),
-            prefs.getInt(CompanionPreferences.KEY_DEEP_WORK_MINUTES_TODAY, 0),
-            prefs.getInt(CompanionPreferences.KEY_HELD_NOTIFICATIONS_COUNT, 0),
-            prefs.getString(CompanionPreferences.KEY_PEAK_WINDOW_LABEL, "").orEmpty(),
-        )
+        val state = CompanionPreferences.state(context)
+        val model = formatWidgetState(state.remainingMinutes, state.focusMinutesToday, state.heldCount)
         val views = RemoteViews(context.packageName, R.layout.widget_hunch_flow).apply {
             setTextViewText(R.id.hunch_widget_flow, model.flow)
             setTextViewText(R.id.hunch_widget_shield, model.shield)
-            setTextViewText(R.id.hunch_widget_peak, model.peak)
+            setTextViewText(R.id.hunch_widget_toggle, model.button)
             setOnClickPendingIntent(R.id.hunch_widget_toggle, PendingIntent.getBroadcast(
                 context, 0, Intent(context, HunchFlowWidgetProvider::class.java).setAction(TOGGLE),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             ))
-            setOnClickPendingIntent(R.id.hunch_widget_park, LockScreenActionsHelper.pendingIntent(
-                context, LockScreenActionsHelper.ACTION_PARK_QUICK_NOTE,
+            setOnClickPendingIntent(R.id.hunch_widget_park, PendingIntent.getActivity(
+                context, 0, Intent(context, MainActivity::class.java),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             ))
         }
         manager.updateAppWidget(ids, views)
@@ -57,13 +52,13 @@ class HunchFlowWidgetProvider : AppWidgetProvider() {
                 .setComponent(component).putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids))
         }
 
-        fun formatWidgetState(isActive: Boolean, deepWorkMins: Int, heldCount: Int, peakWindow: String): WidgetDisplayModel {
-            val shield = if (isActive) "Shield ON" else "Shield off"
-            val held = heldCount.coerceAtLeast(0)
+        fun formatWidgetState(remainingMins: Int, focusMinsToday: Int, heldCount: Int): WidgetDisplayModel {
+            val active = remainingMins > 0
+            val status = if (active) "${remainingMins}m left" else "No session running"
             return WidgetDisplayModel(
-                "${deepWorkMins.coerceAtLeast(0)}m Flow Today",
-                if (held > 0) "$shield • $held held" else shield,
-                if (peakWindow.isBlank()) "Peak window unavailable" else "Peak Window: ${peakWindow.trim()}",
+                flow = "${focusMinsToday.coerceAtLeast(0)}m focused today",
+                shield = if (heldCount > 0) "$status \u2022 $heldCount held" else status,
+                button = if (active) "End session" else "Start 25 min",
             )
         }
     }

@@ -7,7 +7,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -18,50 +17,36 @@ import com.dhyan.app.ui.viewmodel.SimulateUiState
 import java.util.Locale
 import kotlin.math.roundToInt
 
-@Composable
-fun SimulateTab(stateHolder: DhyanStateHolder? = null, modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    val db = remember(context) { com.dhyan.app.data.DhyanDatabase.getInstance(context) }
-    val viewModel = remember(db) { SimulateViewModel(appLabelDao = db.appLabelDao()) }
-    SimulateTab(viewModel, modifier)
-}
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SimulateTab(viewModel: SimulateViewModel, modifier: Modifier = Modifier) {
     val state by viewModel.uiState.collectAsState()
+    LaunchedEffect(viewModel) { viewModel.refresh() }
     var advanced by rememberSaveable { mutableStateOf(false) }
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(24.dp)) {
-        PastelSquircleCard(tone = PastelTone.SAGE) {
-            StatusPillBadge("Twin Lab · Research Sandbox")
-            Text(androidx.compose.ui.text.buildAnnotatedString {
-                append("one. two.\n")
-                pushStyle(androidx.compose.ui.text.SpanStyle(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
-                append("focus."); pop()
-            }, style = MaterialTheme.typography.headlineLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Light))
-            Text("Interactive attention dynamics and synthetic persona simulations.", style = MaterialTheme.typography.bodyLarge)
-        }
-        SimCard("A safe place to experiment") {
-            Text("Digital Twin profile simulation. This does not change your live notifications.",
+        Text("What if this\nalert arrived?", style = MaterialTheme.typography.headlineLarge)
+        SimCard("Whose habits?") {
+            Text("A simulation only. Nothing here changes your real alerts.",
                 style = MaterialTheme.typography.bodyMedium)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(PersonaCatalog.REAL_USER, PersonaCatalog.RAHUL, PersonaCatalog.ANIKA, PersonaCatalog.KABIR).forEach { persona ->
                     ContextChip(persona.name.substringBefore(" "), state.selectedPersona.id == persona.id,
                         { viewModel.selectPersona(persona) })
                 }
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Column(Modifier.weight(1f)) {
-                    Text("Learn from a replay", style = MaterialTheme.typography.titleMedium)
-                    Text("Synthetic or historical trace", style = MaterialTheme.typography.bodySmall)
+            if (state.selectedPersona.id != PersonaCatalog.REAL_USER.id) {
+                Text("${state.selectedPersona.name} is a made-up example: ${state.selectedPersona.role.lowercase()}.",
+                    style = MaterialTheme.typography.bodySmall)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Train on 14 simulated days", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                    Switch(state.isTrained, { viewModel.setTrained(it) })
                 }
-                Switch(state.isTrained, { viewModel.setTrained(it) })
             }
             if (state.isReplaying) {
                 LinearProgressIndicator(progress = { state.replayProgress.coerceIn(0f, 1f) },
                     modifier = Modifier.fillMaxWidth())
-                Text("Preparing trace replay…", style = MaterialTheme.typography.bodySmall)
+                Text("Training…", style = MaterialTheme.typography.bodySmall)
             }
         }
         SimCard("Your context") {
@@ -86,12 +71,10 @@ fun SimulateTab(viewModel: SimulateViewModel, modifier: Modifier = Modifier) {
                 String.format(Locale.US, "%.1f", state.hoursWorked), "hours worked today",
                 onValueChange = { viewModel.setHoursWorked(it.toDouble()) })
             Slider(state.hoursWorked.toFloat(), { viewModel.setHoursWorked(it.toDouble()) }, valueRange = 0f..10f)
-            Text("Fatigue uses neutral switch-rate and stall inputs in this sandbox.",
+            Text("More hours worked means more tired, and easier to interrupt.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        SimCard("The interruption (Real Apps)") {
-            Text("Observed apps from phone & laptop", style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        SimCard("The alert") {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 state.availableApps.forEach { appOption ->
                     ContextChip(
@@ -104,18 +87,18 @@ fun SimulateTab(viewModel: SimulateViewModel, modifier: Modifier = Modifier) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Column(Modifier.weight(1f)) {
                     Text("Trusted sender", style = MaterialTheme.typography.titleMedium)
-                    Text("Never-hold safety rule", style = MaterialTheme.typography.bodySmall)
+                    Text("Always shown", style = MaterialTheme.typography.bodySmall)
                 }
                 Switch(state.simIsVip, { viewModel.setIsVip(it) })
             }
         }
         TextButton(onClick = { advanced = !advanced }) {
-            Text(if (advanced) "Hide context details −" else "More context options +")
+            Text(if (advanced) "Fewer options" else "More options")
         }
-        if (advanced) SimCard("Context details") {
-            Text("Attention label · display context only; it does not affect the verdict.",
+        if (advanced) SimCard("More options") {
+            Text("How focused you are",
                 style = MaterialTheme.typography.bodySmall)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(AttentionState.DEEP_FOCUS, AttentionState.WORKING, AttentionState.DRIFTING,
                     AttentionState.DISTRACTED).forEach { attention ->
                     ContextChip(attention.label, state.attentionState == attention, { viewModel.setAttentionState(attention) })
@@ -132,129 +115,29 @@ fun SimulateTab(viewModel: SimulateViewModel, modifier: Modifier = Modifier) {
                 { viewModel.setRepeatCount(it.roundToInt()) }, valueRange = 0f..10f, steps = 9)
         }
         if (state.isFailOpen) {
-            SimCard("No reliable comparison yet") {
-                Text("The policy is allowing this interruption. Reason: ${state.reasonCode}",
+            SimCard("Shown") {
+                Text("Hunch would show this alert. When it is not sure, it never holds.",
                     style = MaterialTheme.typography.bodyLarge)
-                Text("A not-ready model is not a zero-loss prediction.", style = MaterialTheme.typography.bodySmall)
             }
         } else {
-            VerdictCard(state.simulationResult.verdict, state.simulationResult.explanation)
-            CounterfactualComparisonCard(state)
-            PearlAbductionCard(state, onToggle = { viewModel.toggleAbductionDrawer(!state.abductionReplay.isExpanded) })
+            VerdictCard(state.simulationResult.verdict, state.simulationResult.verdict.summary)
             TimelineBars(state.simulationResult)
         }
-        SimCard("Model evidence") {
+        SimCard("Where this comes from") {
             Text(state.provenance, style = MaterialTheme.typography.bodyMedium)
-            Text(String.format(Locale.US, "Effective evidence %.1f · model v%d", state.nEff, state.modelVersion),
+            Text(String.format(Locale.US, "Similar alerts seen: %.0f", state.nEff),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             TextButton(onClick = { viewModel.toggleTwinLab(!state.isTwinLabExpanded) }) {
-                Text(if (state.isTwinLabExpanded) "Close Twin Lab −" else "Open Twin Lab +")
+                Text(if (state.isTwinLabExpanded) "Hide the maths" else "Show the maths")
             }
             if (state.isTwinLabExpanded) {
-                if (state.isFailOpen) Text("Posterior comparison is unavailable until the model is ready.")
+                if (state.isFailOpen) Text("Not available until the model has loaded.")
                 else BayesianCurveCard(state.simulationResult.betaAlpha, state.simulationResult.betaBeta,
                     state.simulationResult.lognormMu, state.simulationResult.lognormSigma,
-                    state.simulationResult.updateCount, state.nEff, state.modelVersion, state.priorAlpha, state.priorBeta)
+                    state.nEff, state.modelVersion, state.priorAlpha, state.priorBeta)
             }
         }
         Spacer(Modifier.height(84.dp))
-    }
-}
-
-@Composable
-private fun CounterfactualComparisonCard(state: SimulateUiState) {
-    PastelSquircleCard(tone = PastelTone.SAGE) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text("Counterfactual Arm Comparison", style = MaterialTheme.typography.titleMedium)
-                Text("Paired Monte Carlo under Common Random Numbers (CRN)", style = MaterialTheme.typography.bodySmall)
-            }
-            StatusPillBadge(
-                text = String.format(Locale.US, "Δ = +%.1f min", state.netFocusSavedMin),
-                active = true
-            )
-        }
-
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            // Arm Y(1) - Interrupted
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Arm Y(1) · Interrupted", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error)
-                Text(
-                    text = String.format(Locale.US, "%.1f min lost", state.y1TotalLostMin),
-                    style = MaterialTheme.typography.titleLarge
-                )
-                Text(
-                    text = String.format(Locale.US, "• Excursion: %.1f m\n• Resume: %.1f m", state.y1ExcursionMin, state.y1ResumeMin),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            // Arm Y(0) - Held in Silence
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Arm Y(0) · Held", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                Text(
-                    text = String.format(Locale.US, "%.1f min lost", state.y0TotalLostMin),
-                    style = MaterialTheme.typography.titleLarge
-                )
-                Text(
-                    text = "• Zero excursion\n• Continuous focus",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        Text(
-            text = String.format(Locale.US, "80%% Simulation Interval: [%.1f min, %.1f min] (CRN SE ±%.2f)",
-                state.ciLowMin, state.ciHighMin, state.simulationResult.expectedLostShowMin * 0.08),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
-}
-
-@Composable
-private fun PearlAbductionCard(state: SimulateUiState, onToggle: () -> Unit) {
-    PastelSquircleCard(tone = PastelTone.LAVENDER) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text("Pearl's Abduction Replay (SCM)", style = MaterialTheme.typography.titleMedium)
-                Text("Structural Causal Model counterfactual inference", style = MaterialTheme.typography.bodySmall)
-            }
-            TextButton(onClick = onToggle) {
-                Text(if (state.abductionReplay.isExpanded) "Hide −" else "View +")
-            }
-        }
-
-        if (state.abductionReplay.isExpanded) {
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Step 1: Abduction (Exogenous Background Shock)", style = MaterialTheme.typography.labelMedium)
-                Text(state.abductionReplay.abductedShockU, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
-
-                Text("Step 2: Action (Counterfactual Intervention)", style = MaterialTheme.typography.labelMedium)
-                Text("Do(T = HOLD) replaces original delivery under identical state.", style = MaterialTheme.typography.bodySmall)
-
-                Text("Step 3: Prediction (Modified Structural Equation)", style = MaterialTheme.typography.labelMedium)
-                Text(
-                    String.format(Locale.US, "Net Attention Preserved: +%.1f focus minutes recovered", state.netFocusSavedMin),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            }
-        }
     }
 }
 

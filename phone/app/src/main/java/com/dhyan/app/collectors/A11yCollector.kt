@@ -5,23 +5,27 @@ import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.os.PowerManager
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import android.view.accessibility.AccessibilityEvent
-import android.widget.Toast
 import com.dhyan.app.DhyanApplication
+import com.dhyan.app.doomscroll.DoomscrollStage
+import com.dhyan.app.doomscroll.DoomscrollVelocityBreaker
 import com.dhyan.app.ingest.AppCategorizer
 import com.dhyan.app.ingest.ClockOffset
 import com.dhyan.app.ingest.EpisodeRuntime
 import com.dhyan.app.ingest.Normalizer
+import com.dhyan.app.privacy.LedgerCount
+import com.dhyan.app.privacy.PrivacyLedgerManager
+import com.dhyan.app.safety.HoldPolicy
 import com.dhyan.app.twin.model.DeclaredSession
 import com.dhyan.app.twin.model.PhoneState
 import com.dhyan.app.ui.model.LiveContextHolder
 import com.dhyan.app.ui.shield.FocusShieldActivity
-import java.util.concurrent.ConcurrentLinkedQueue
-import java.util.concurrent.atomic.AtomicInteger
-import java.util.concurrent.atomic.AtomicLong
+import com.dhyan.app.wellbeing.BedtimeManager
+import com.dhyan.app.wellbeing.BedtimeSchedule
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -31,32 +35,19 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
- * Accessibility Service — scroll burst, surface-change collector, and Focus Shield Interceptor.
+ * Optional accessibility service. It is told which app comes to the front and nothing else:
+ * canRetrieveWindowContent is false, and scrolling, text and input events are never requested.
  *
- * PRIVACY CONTRACT — CRITICAL:
- * - canRetrieveWindowContent = FALSE (declared in accessibility_service_config.xml)
- * - This service NEVER reads window content, text nodes, or input fields.
- * - It counts [AccessibilityEvent.TYPE_VIEW_SCROLLED] events to measure engagement intensity.
- * - It reads only the SOURCE PACKAGE NAME from [AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED]
- *   to track app switches — immediately resolved to a canonical category, never storing raw text.
- *
- * REAL-TIME ATTENTION PROCESSING & FOCUS RESTRICTION:
- * - When in an active Focus Session, monitors and restricts distracting apps (social media,
- *   reels, shorts, gaming) and compulsive doomscrolling.
- * - Immediately intercepts with [FocusShieldActivity] and returns user to focus.
- * - Supports a 1-minute mindful pause grace period.
+ * From that it blocks distracting apps during a focus session and, by measuring how long a feed
+ * stays open, interrupts long scrolling.
  */
 class A11yCollector : AccessibilityService() {
 
     private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
-    private var burstJob: Job? = null
-
-    private val scrollCount = AtomicInteger(0)
-    private val burstStartMs = AtomicLong(0L)
-    private val recentScrollTimestamps = ConcurrentLinkedQueue<Long>()
-
-    /** Emits (appCat, surface, scrollCount, durationMs, ts) for scroll bursts. */
-    var onScrollBurst: ((appCat: String, surface: String, scrollCount: Int, durationMs: Long, ts: Long) -> Unit)? = null
+    private var dwellJob: Job? = null
+    private var lastBrakeStage = DoomscrollStage.NONE
+    private var bedtime: BedtimeSchedule? = null
+    private var bedtimeReadMs = 0L
 
     /** Emits (appCat, surface, ts) on surface/app changes. */
     var onSurfaceChange: ((appCat: String, surface: String, ts: Long) -> Unit)? = null
@@ -66,7 +57,11 @@ class A11yCollector : AccessibilityService() {
     @Volatile private var currentSurface: String = "other"
 
     companion object {
-        const val BURST_INTERVAL_MS = 15_000L // 15 seconds
+        private const val DWELL_SAMPLE_MS = 15_000L
+        private const val BEDTIME_REFRESH_MS = 60 * 60_000L
+
+        /** Measures time spent in feeds. The Study pass card switches its study window on and off. */
+        val feedTimer = DoomscrollVelocityBreaker()
 
         var instance: A11yCollector? = null
             private set
@@ -81,15 +76,11 @@ class A11yCollector : AccessibilityService() {
         /** User toggle for Focus Shield blocking */
         @Volatile var focusShieldEnabled: Boolean = true
 
-        /** User toggle for Doomscroll Brake haptic warnings */
+        /** User toggle for the doomscroll brake */
         @Volatile var doomscrollBrakeEnabled: Boolean = true
 
-        /** User toggle for Late-Night Bedtime Guardian (11 PM - 6 AM) */
+        /** User toggle for the shorter limit during the bedtime schedule */
         @Volatile var bedtimeGuardianEnabled: Boolean = true
-
-        /** Running count of blocked distractions and doomscroll loops today */
-        val distractionsShieldedCount = AtomicInteger(0)
-        val doomscrollsPreventedCount = AtomicInteger(0)
 
         val ALLOWED_BROWSER_PACKAGES = setOf(
             "com.android.chrome",
@@ -124,8 +115,8 @@ class A11yCollector : AccessibilityService() {
 
         val RESTRICTED_APP_CATEGORIES = setOf(
             AppCategorizer.Cat.SOCIAL,
-            AppCategorizer.Cat.ENTERTAINMENT,
-            "gaming"
+            AppCategorizer.Cat.VIDEO,
+            AppCategorizer.Cat.GAMES
         )
 
         val RESTRICTED_PACKAGES = setOf(
@@ -155,8 +146,7 @@ class A11yCollector : AccessibilityService() {
             flags = 0
             notificationTimeout = 50L
         }
-        burstStartMs.set(ClockOffset.adjustedNow())
-        startBurstFlusher()
+        startFeedTimer()
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -165,13 +155,17 @@ class A11yCollector : AccessibilityService() {
         when (event.eventType) {
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
                 val pkg = event.packageName?.toString() ?: return
+                // While Hunch itself is open, the app behind it is not being used.
+                if (pkg == packageName) currentPkg = ""
                 if (pkg != currentPkg && pkg != packageName) {
                     currentPkg = pkg
-                    val appCat = AppCategorizer.categorize(pkg)
+                    val appCat = AppCategorizer.categorize(pkg, packageManager)
                     val surface = Normalizer.surfaceForCat(appCat)
                     currentAppCat = appCat
                     currentSurface = surface
                     val now = ClockOffset.adjustedNow()
+
+                    ledger.add(LedgerCount.APP_TRANSITION)
 
                     // 1. Real-time context feed to ContextFuser
                     val sync = runCatching { DhyanApplication.syncManager }.getOrNull()
@@ -190,62 +184,6 @@ class A11yCollector : AccessibilityService() {
                     checkAndEnforceFocusShield(pkg, appCat, surface, now)
                 }
             }
-
-            AccessibilityEvent.TYPE_VIEW_SCROLLED -> {
-                scrollCount.incrementAndGet()
-                val now = ClockOffset.adjustedNow()
-                recentScrollTimestamps.add(now)
-
-                // Prune scrolls older than 10 seconds
-                while (true) {
-                    val first = recentScrollTimestamps.peek() ?: break
-                    if (now - first > 10_000L) {
-                        recentScrollTimestamps.poll()
-                    } else {
-                        break
-                    }
-                }
-
-                val recentScrollCount = recentScrollTimestamps.size
-                val sync = runCatching { DhyanApplication.syncManager }.getOrNull()
-
-                // If scrolling rapidly (>8 scrolls in 10s), mark phone state as SCROLLING
-                if (recentScrollCount >= 8) {
-                    sync?.contextFuser?.updatePhoneState(
-                        phoneState = PhoneState.SCROLLING,
-                        phoneAppCat = currentAppCat
-                    )
-
-                    // Check for Doomscroll in distracting surfaces
-                    val activeSession = getActiveFocusSession(now)
-                    val isDistractingSurface = currentAppCat in RESTRICTED_APP_CATEGORIES ||
-                        currentPkg in RESTRICTED_PACKAGES || currentSurface in setOf("feed", "shorts")
-
-                    if (activeSession != null && isDistractingSurface && focusShieldEnabled) {
-                        if (now > mindfulPauseUntilMs) {
-                            recentScrollTimestamps.clear()
-                            doomscrollsPreventedCount.incrementAndGet()
-                            interceptDistraction(currentPkg, currentAppCat, activeSession, "doomscroll_detected")
-                        }
-                    } else {
-                        // Bedtime Guardian Check (11 PM - 6 AM)
-                        val cal = java.util.Calendar.getInstance()
-                        val hour = cal.get(java.util.Calendar.HOUR_OF_DAY)
-                        val isLateNight = hour >= 23 || hour < 6
-
-                        if (bedtimeGuardianEnabled && isLateNight && isDistractingSurface && recentScrollCount >= 10) {
-                            if (now > mindfulPauseUntilMs) {
-                                recentScrollTimestamps.clear()
-                                doomscrollsPreventedCount.incrementAndGet()
-                                triggerBedtimeInterception(currentPkg, currentAppCat)
-                            }
-                        } else if (doomscrollBrakeEnabled && isDistractingSurface && recentScrollCount >= 12) {
-                            // Gentle Doomscroll Brake haptic pulse when scrolling without active session
-                            triggerDoomscrollHaptic()
-                        }
-                    }
-                }
-            }
         }
     }
 
@@ -257,27 +195,75 @@ class A11yCollector : AccessibilityService() {
             return
         }
 
+        // A study pass opens YouTube and Reddit for the time the user asked for.
+        if (feedTimer.isStudyPassActive(nowMs) && pkg in DoomscrollVelocityBreaker.DUAL_USE_STUDY_PACKAGES) return
+
         val activeSession = getActiveFocusSession(nowMs) ?: return
         val isRestricted = pkg in RESTRICTED_PACKAGES || appCat in RESTRICTED_APP_CATEGORIES
 
         if (isRestricted) {
-            if (nowMs > mindfulPauseUntilMs) {
-                distractionsShieldedCount.incrementAndGet()
+            if (System.currentTimeMillis() > mindfulPauseUntilMs) {
+                ledger.add(LedgerCount.APP_BLOCKED)
                 interceptDistraction(pkg, appCat, activeSession, "app_restricted")
             }
         }
     }
 
+    private val ledger by lazy { PrivacyLedgerManager.getInstance(applicationContext) }
+
     private fun getActiveFocusSession(nowMs: Long): DeclaredSession? {
         val sync = runCatching { DhyanApplication.syncManager }.getOrNull()
         val snapshot = sync?.contextFuser?.currentSnapshot() ?: LiveContextHolder.currentSnapshot()
-        val session = snapshot?.declaredSession ?: return null
-        val durationMs = (session.plannedMin * 60_000L).toLong()
-        return if (nowMs >= session.startedTs && nowMs < session.startedTs + durationMs) {
-            session
-        } else {
-            null
+        return snapshot?.declaredSession?.takeIf { HoldPolicy.activeSessionEndMs(it, nowMs) != null }
+    }
+
+    private fun startFeedTimer() {
+        dwellJob?.cancel()
+        dwellJob = scope.launch {
+            while (isActive) {
+                delay(DWELL_SAMPLE_MS)
+                runCatching { enforceOpenApp(ClockOffset.adjustedNow()) }
+                runCatching { sampleFeedTime(System.currentTimeMillis()) }
+            }
         }
+    }
+
+    /** Covers an app that was already open when the session began, or when its extra minute ran out. */
+    private fun enforceOpenApp(nowMs: Long) {
+        val screenOn = (getSystemService(Context.POWER_SERVICE) as? PowerManager)?.isInteractive == true
+        if (screenOn && currentPkg.isNotBlank()) checkAndEnforceFocusShield(currentPkg, currentAppCat, currentSurface, nowMs)
+    }
+
+    private fun sampleFeedTime(nowMs: Long) {
+        val screenOn = (getSystemService(Context.POWER_SERVICE) as? PowerManager)?.isInteractive == true
+        if (!screenOn || currentPkg.isBlank()) {
+            feedTimer.reset()
+            lastBrakeStage = DoomscrollStage.NONE
+            return
+        }
+        val nightLimit = bedtimeGuardianEnabled && isBedtime(nowMs)
+        val status = feedTimer.evaluateForegroundSample(currentPkg, nowMs, isHighRiskContext = nightLimit)
+        val entered = status.stage != lastBrakeStage
+        lastBrakeStage = status.stage
+        if (!entered || nowMs <= mindfulPauseUntilMs || !(nightLimit || doomscrollBrakeEnabled)) return
+
+        when (status.stage) {
+            DoomscrollStage.GENTLE_NUDGE, DoomscrollStage.ASK_IF_STUDYING -> triggerDoomscrollHaptic()
+            DoomscrollStage.FIRM_BREAKER -> {
+                feedTimer.reset()
+                lastBrakeStage = DoomscrollStage.NONE
+                ledger.add(LedgerCount.SCROLL_INTERRUPTED)
+                interruptScrolling(currentAppCat, if (nightLimit) "bedtime_guardian" else "doomscroll_detected")
+            }
+            else -> Unit
+        }
+    }
+
+    /** Reading the schedule looks through a week of usage history, so it is refreshed hourly. */
+    private fun isBedtime(nowMs: Long): Boolean {
+        val known = bedtime?.takeIf { nowMs - bedtimeReadMs in 0 until BEDTIME_REFRESH_MS }
+            ?: BedtimeManager(applicationContext).getBedtimeSchedule().also { bedtime = it; bedtimeReadMs = nowMs }
+        return known.isCurrentlyBedtime(nowMs)
     }
 
     private fun interceptDistraction(
@@ -286,20 +272,18 @@ class A11yCollector : AccessibilityService() {
         activeSession: DeclaredSession,
         reason: String
     ) {
-        // 1. Immediately exit the distracting app via Home action
-        performGlobalAction(GLOBAL_ACTION_HOME)
-
-        // 2. Gentle haptic alert
+        // The pause screen covers the app and goes home when it closes. Going home first could hide the pause screen.
+        // 1. Gentle haptic alert
         triggerDoomscrollHaptic()
 
-        // 3. Mark state as DISTRACTED and sync across to laptop & VS Code
+        // 2. Mark state as DISTRACTED and sync across to laptop & VS Code
         val sync = runCatching { DhyanApplication.syncManager }.getOrNull()
         sync?.contextFuser?.updatePhoneState(
             phoneState = PhoneState.SCROLLING,
             phoneAppCat = appCat
         )
 
-        // 4. Launch Daylight Focus Shield Activity
+        // 3. Show the pause screen
         val remainingMin = maxOf(
             1,
             ((activeSession.startedTs + (activeSession.plannedMin * 60_000L) - System.currentTimeMillis()) / 60_000L).toInt()
@@ -315,8 +299,7 @@ class A11yCollector : AccessibilityService() {
         startActivity(shieldIntent)
     }
 
-    private fun triggerBedtimeInterception(pkg: String, appCat: String) {
-        performGlobalAction(GLOBAL_ACTION_HOME)
+    private fun interruptScrolling(appCat: String, reason: String) {
         triggerDoomscrollHaptic()
 
         val sync = runCatching { DhyanApplication.syncManager }.getOrNull()
@@ -328,8 +311,8 @@ class A11yCollector : AccessibilityService() {
         val shieldIntent = Intent(this, FocusShieldActivity::class.java).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             putExtra(FocusShieldActivity.EXTRA_BLOCKED_APP, appCat)
-            putExtra(FocusShieldActivity.EXTRA_REASON, "bedtime_guardian")
-            putExtra(FocusShieldActivity.EXTRA_TASK_NAME, "Sleep")
+            putExtra(FocusShieldActivity.EXTRA_REASON, reason)
+            putExtra(FocusShieldActivity.EXTRA_TASK_NAME, "")
             putExtra(FocusShieldActivity.EXTRA_REMAINING_MIN, 0)
         }
         startActivity(shieldIntent)
@@ -355,57 +338,23 @@ class A11yCollector : AccessibilityService() {
         } catch (_: Exception) {}
     }
 
-    override fun onInterrupt() {
-        burstJob?.cancel()
-        instance = null
-        isServiceConnected = false
-    }
+    /** Android asks for spoken or vibrating feedback to stop. The service itself keeps running. */
+    override fun onInterrupt() = Unit
 
     override fun onUnbind(intent: Intent?): Boolean {
-        burstJob?.cancel()
-        instance = null
-        isServiceConnected = false
+        stop()
         return super.onUnbind(intent)
     }
 
     override fun onDestroy() {
-        burstJob?.cancel()
-        instance = null
-        isServiceConnected = false
+        stop()
         super.onDestroy()
     }
 
-    private fun startBurstFlusher() {
-        burstJob?.cancel()
-        burstJob = scope.launch {
-            while (isActive) {
-                delay(BURST_INTERVAL_MS)
-                flushBurst()
-            }
-        }
-    }
-
-    private fun flushBurst() {
-        val count = scrollCount.getAndSet(0)
-        if (count <= 0) return
-
-        val now = ClockOffset.adjustedNow()
-        val start = burstStartMs.getAndSet(now)
-        val durationMs = maxOf(1000L, now - start)
-        val pkg = currentPkg.ifBlank { "unknown" }
-        val appCat = currentAppCat
-        val surface = currentSurface
-
-        onScrollBurst?.invoke(appCat, surface, count, durationMs, now)
-
-        val sync = runCatching { DhyanApplication.syncManager }.getOrNull()
-        val windowSec = durationMs / 1000.0
-        val payload = mapOf(
-            "pkg" to pkg,
-            "count" to count,
-            "windowSec" to windowSec,
-            "surface" to surface
-        )
-        sync?.recordLocalEvent("scroll_burst", "a11y", payload, now)
+    private fun stop() {
+        dwellJob?.cancel()
+        feedTimer.reset()
+        instance = null
+        isServiceConnected = false
     }
 }

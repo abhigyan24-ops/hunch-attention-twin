@@ -28,7 +28,7 @@ class RuleBasedFocusStateInferrer {
         if (declaredSession != null) {
             if (phoneState != PhoneState.SCREEN_OFF) {
                 // Active phone scrolling or distraction during focus session is immediately marked DISTRACTED
-                if (phoneAppCat in listOf("social", "entertainment", "gaming") || phoneState == PhoneState.SCROLLING) {
+                if (phoneAppCat in DISTRACTING || phoneState == PhoneState.SCROLLING) {
                     return FocusState.DISTRACTED
                 }
                 return if (declaredSession.strict) {
@@ -48,7 +48,7 @@ class RuleBasedFocusStateInferrer {
 
         // 3. Phone activity without declared session
         if (phoneState != PhoneState.SCREEN_OFF) {
-            if (phoneAppCat in listOf("social", "entertainment", "gaming") || phoneState == PhoneState.SCROLLING) {
+            if (phoneAppCat in DISTRACTING || phoneState == PhoneState.SCROLLING) {
                 return FocusState.DISTRACTED
             }
             return FocusState.WORKING
@@ -64,5 +64,10 @@ class RuleBasedFocusStateInferrer {
             LaptopState.AWAY -> FocusState.RECOVERING
             LaptopState.OFFLINE -> FocusState.RECOVERING
         }
+    }
+
+    private companion object {
+        /** Categories from core-spec/categories.json that pull attention away from work. */
+        val DISTRACTING = setOf("social", "video", "short_video", "games")
     }
 }
