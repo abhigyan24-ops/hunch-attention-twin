@@ -99,7 +99,7 @@ class DistractionPredictor:
             worst_hour = sorted_by_risk[0]["hour_of_day"]
             next_high_risk = _format_hour_window(worst_hour, (worst_hour + 1) % 24)
         else:
-            next_high_risk = "3:00 PM – 4:00 PM" if is_calibrated else "Calibrating (30m activity required)"
+            next_high_risk = "Not enough history yet" if is_calibrated else "Calibrating (30m activity required)"
 
         if in_call:
             human_headline = "Focus countdown paused during active call or meeting."
@@ -136,8 +136,8 @@ class DistractionPredictor:
             peak_headline = f"Your deepest focus usually happens between {peak_window_label}."
         else:
             if is_calibrated:
-                peak_window_label = "10:30 AM – 12:30 PM"
-                peak_headline = "Your deepest focus usually happens between 10:30 AM and 12:30 PM."
+                peak_window_label = "Not enough history yet"
+                peak_headline = "Your peak focus window will appear after a few days of activity."
             else:
                 peak_window_label = "Calibrating"
                 peak_headline = "Your peak focus window will appear after 30 mins of real activity."
@@ -204,6 +204,13 @@ class DistractionPredictor:
             "peakFocusWindow": peak_focus,
             "todayImpact": today_impact,
         }
+
+    def _longest_streak_insight(self, start_ts: int) -> str:
+        streaks = [s for s in self.db.get_focus_streaks() if s["started_at_ts"] >= start_ts]
+        if not streaks:
+            return "No focus streaks recorded this week."
+        best = max(streaks, key=lambda s: s["duration_minutes"])
+        return f"Your longest streak was {best['duration_minutes']} minutes, starting around {_format_hour_12h(best['hour_of_day'])}."
 
     def compute_weekly_wrapped(self, days: int = 7) -> Dict[str, Any]:
         real_minutes = self.db.get_total_real_activity_minutes()
@@ -273,7 +280,7 @@ class DistractionPredictor:
             sleep_insight = "Continue recording sessions to unlock your sleep-focus correlation."
         else:
             human_headline = f"Protected {total_hours} hours of deep flow this week."
-            sleep_insight = "Your longest unbroken focus blocks occurred during morning sessions."
+            sleep_insight = self._longest_streak_insight(start_ts)
 
         return {
             "isCalibrated": is_calibrated,

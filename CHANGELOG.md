@@ -6,6 +6,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [Unreleased]
+
+### Fixed
+- The focus model now trains on real laptop activity. Earlier versions never sent it any outcomes, so it stayed on its starting weights.
+- "Reset" clears every table and the trained model. "Forget today" deletes today's records.
+- The insights and the phone's live tab no longer show fixed example times as if they were personal.
+- The phone no longer posts held-notification details to a local port without encryption.
+- SciPy is pinned, because newer versions break the engine on a fresh install.
+
+### Removed
+- Planning documents, audit reports and prompts.
+
 ## [2.0.0] - 2026-11-15 — Generational Production Release
 
 `v2.0.0` is the production milestone release of **Hunch** (formerly Dhyan). It unifies cross-device attention modeling, on-device machine learning, zero-knowledge encrypted backup vaults, dual-use study mode, and seamless in-place APK upgrade capabilities.

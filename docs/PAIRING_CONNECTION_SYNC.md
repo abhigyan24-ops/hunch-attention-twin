@@ -101,4 +101,4 @@ Every frame on both TCP and Relay WebSocket uses a unified length-prefixed forma
 - Handshake frames: UTF-8 JSON.
 - Session frames: encrypted by `SecureChannel`.
 
-When phone batches are committed on Desktop, `forwardBatchToTwinSidecar()` (`laptop/src/main/link/twin-bridge.ts`) immediately delivers the events and nudge telemetry to `http://127.0.0.1:8765/ingest/batch`.
+Phone events are stored on the laptop but are not passed to the Python engine yet.

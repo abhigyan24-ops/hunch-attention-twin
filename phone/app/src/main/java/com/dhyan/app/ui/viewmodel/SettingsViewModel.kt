@@ -235,20 +235,17 @@ class SettingsViewModel(
         )
     }
 
-    /**
-     * Clears phone Room tables (held_notifs, decisions, feedback, events, etc.),
-     * resets persistent UUID device ID, and triggers laptop reset (POST /reset).
-     */
+    /** Clears every table on the phone, the learned parameters in memory, and the device ID. */
     fun wipeAndResetMyData(context: Context) {
         scope.launch(Dispatchers.IO) {
             db?.let { database ->
                 runCatching { database.clearAllTables() }
             }
+            com.dhyan.app.DhyanApplication.episodeRuntime?.store?.clear()
 
             SimulateViewModel.personaStoreCache.clear()
             DeviceIdProvider.resetDeviceId(context)
 
-            syncManager?.triggerLaptopReset()
             loadVips()
         }
     }

@@ -89,6 +89,16 @@ class InMemoryParamStore(
         flushDirty()
     }
 
+    /** Forgets everything learned. The caller clears the persisted copy. */
+    fun clear() {
+        dirtyKeys.clear()
+        betaMap.clear()
+        lognormMap.clear()
+        dirichletMap.clear()
+        gammaMap.clear()
+        bumpVersion()
+    }
+
     // ── Learning API (called by EpisodeBuilder/EpisodeCloser in Stage 4) ──
 
     /** Records a pickup observation in all levels of the pickup hierarchy. */

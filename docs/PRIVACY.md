@@ -1,6 +1,6 @@
 # Hunch Privacy Architecture & Data Specification
 
-Hunch is architected from the ground up around **zero content collection** and **mathematical privacy guarantees**.
+Hunch records counts, categories and durations. It does not store what you type, read or receive.
 
 ```json:privacy-manifest
 {
@@ -29,4 +29,4 @@ Hunch is architected from the ground up around **zero content collection** and *
 
 ## 2. Retention and Data Deletion
 - **Local Storage:** Phone records are persisted in on-device Room SQLite databases (`dhyan.db`).
-- **One-Tap Reset:** Settings features a "Wipe & Reset My Data" action that deletes all historical decisions, held notifications, and telemetry from both the phone and the connected workstation companion.
+- **One-Tap Reset:** Settings features a "Wipe & Reset My Data" action that deletes decisions, held notifications, events and learned parameters from the phone. The laptop keeps its own data.

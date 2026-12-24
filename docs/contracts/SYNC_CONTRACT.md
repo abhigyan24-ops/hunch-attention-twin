@@ -322,7 +322,7 @@ If no `ext_heartbeat` for 15 s the laptop marks that extension feed `offline`. O
 
 ## 15. Owner-signed W3 reconciliation (DD-1–DD-9, 2026-10-29)
 
-This section overrides older conflicting wording above; the signed owner record is docs/OWNER_DECISIONS.md. Sync contract1.1.0 retains wire v=1, P-256/HKDF/GCM byte formulas and public fixed vector inputs. The schema revision is not a security audit or a claim of completed cross-platform deployment.
+This section overrides older conflicting wording above. Sync contract1.1.0 retains wire v=1, P-256/HKDF/GCM byte formulas and public fixed vector inputs. The schema revision is not a security audit or a claim of completed cross-platform deployment.
 
 - The core event envelope is schemaVersion1.1.0. tab_category.videoState is optional, and when present is exactly playing, paused or none. Field absence remains valid. Reject unknown values and extra properties; do not silently drop a supplied signal.
 - Commands are a closed union: declare_session args task from canonical taskType enum, integer plannedMin5..480 and strict boolean; end_session args empty; show_now args heldId (opaque nonempty id) OR all:true; kill_switch args on boolean. Never expose notifKey to the laptop. cmd_ack stays independent from telemetry ack. The existing direction, expiry and idempotency rules in section8 remain mandatory; schema validation alone is not authorization. Laptop kill_switch.on=false remains forbidden.

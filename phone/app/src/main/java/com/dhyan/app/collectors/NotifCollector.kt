@@ -257,9 +257,8 @@ class NotifCollector : NotificationListenerService() {
             logStore.updateStatus(keyHash, sbn.postTime, ActuationStatus.HELD.name)
 
             // Step C: Send URGENT sync event to laptop
-            val tauMean = computedDecision.deltaLMean ?: 4.5
             runCatching {
-                com.dhyan.app.DhyanApplication.syncManager.sendUrgentHeldNotification(heldEntity, tauMean)
+                com.dhyan.app.DhyanApplication.syncManager.sendUrgentHeldNotification()
             }
         }
     }

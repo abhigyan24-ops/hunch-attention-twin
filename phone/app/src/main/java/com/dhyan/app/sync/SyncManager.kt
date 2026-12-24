@@ -54,11 +54,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
-import java.util.concurrent.TimeUnit
 
 /**
  * Top-level coordinator for cross-device synchronization (Milestones M1-M4).
@@ -455,64 +450,11 @@ class SyncManager(
         }
     }
 
-    /**
-     * Sends an urgent sync event to the laptop so intercepted notifications appear immediately
-     * on both Laptop Dashboard and Phone Live screen under "Held Notifications Digest".
-     */
-    fun sendUrgentHeldNotification(entity: HeldNotifEntity, tauMeanMin: Double = 4.5) {
+    /** Sends a newly held notification to the laptop straight away, over the encrypted link. */
+    fun sendUrgentHeldNotification() {
         scope.launch {
             runCatching { commandDispatcher?.sendHeldList() }
             runCatching { dataEngine?.exportOutboundBatch(outgoingAck) }
-
-            val jsonPayload = """{"keyHash":"${entity.keyHash}","appCat":"${entity.appCat}","notifCat":"${entity.notifCat}","heldAt":${entity.heldSinceMs},"holdUntil":${entity.holdUntilMs},"tauMean":$tauMeanMin}"""
-            val urlCandidates = listOf(
-                "http://127.0.0.1:8080/ingest/batch",
-                "http://10.0.2.2:8080/ingest/batch"
-            )
-            val mediaType = "application/json; charset=utf-8".toMediaType()
-            for (url in urlCandidates) {
-                runCatching {
-                    val client = OkHttpClient.Builder()
-                        .connectTimeout(500, TimeUnit.MILLISECONDS)
-                        .readTimeout(500, TimeUnit.MILLISECONDS)
-                        .build()
-                    val req = Request.Builder()
-                        .url(url)
-                        .post(jsonPayload.toRequestBody(mediaType))
-                        .build()
-                    client.newCall(req).execute().close()
-                }
-            }
-        }
-    }
-
-    /**
-     * Triggers the laptop data reset (POST /reset).
-     */
-    fun triggerLaptopReset() {
-        scope.launch {
-            val cmdId = "reset_${System.currentTimeMillis()}"
-            val resetCmd = """{"cmdId":"$cmdId","cmd":"reset","args":{},"issuedTs":${System.currentTimeMillis()},"exp":${System.currentTimeMillis() + 30_000L}}"""
-            runCatching { relayClient?.sendEncrypted("command", resetCmd) }
-
-            val urlCandidates = listOf(
-                "http://127.0.0.1:8080/reset",
-                "http://10.0.2.2:8080/reset"
-            )
-            val mediaType = "application/json; charset=utf-8".toMediaType()
-            for (url in urlCandidates) {
-                runCatching {
-                    val client = OkHttpClient.Builder()
-                        .connectTimeout(1, TimeUnit.SECONDS)
-                        .readTimeout(1, TimeUnit.SECONDS)
-                        .build()
-                    val req = Request.Builder()
-                        .url(url)
-                        .post("{}".toRequestBody(mediaType))
-                        .build()
-                    client.newCall(req).execute().close()
-                }
-            }
         }
     }
 }

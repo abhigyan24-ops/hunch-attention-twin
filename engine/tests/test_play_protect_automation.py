@@ -98,8 +98,9 @@ class TestUploadApkToVirusTotal:
     @pytest.fixture
     def mock_apk_large(self, tmp_path):
         f = tmp_path / "test-large.apk"
-        # Create a sparse file or small dummy that we can mock stat for
-        f.write_bytes(b"PK\x03\x04" + b"x" * 1024)
+        with f.open("wb") as out:
+            out.write(b"PK\x03\x04")
+            out.truncate(40 * 1024 * 1024)
         return f
 
     def test_already_indexed_returns_200_no_upload(self, mock_apk_small):
@@ -196,12 +197,7 @@ class TestUploadApkToVirusTotal:
             "virusTotalUrl": f"https://www.virustotal.com/gui/file/{'c' * 64}/detection",
         }
 
-        # Mock stat size to simulate >= 32 MB
-        with patch.object(Path, "stat") as mock_stat, patch("time.sleep", return_value=None):
-            stat_obj = MagicMock()
-            stat_obj.st_size = 40 * 1024 * 1024  # 40 MB
-            mock_stat.return_value = stat_obj
-
+        with patch("time.sleep", return_value=None):
             vt_url = auto_appeal.upload_apk_to_virustotal(
                 payload=payload,
                 vt_api_key="test_api_key_123",

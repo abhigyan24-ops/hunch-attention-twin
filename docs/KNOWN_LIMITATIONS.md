@@ -1,17 +1,22 @@
-# Known Limitations & Beta Notice
+# Known limitations
 
-Hunch is currently distributed as a **public beta (`v1.0.0-beta.1`)**. Please review these known limitations:
+Hunch is a public beta. These are the gaps that matter most.
 
-1. **Operating System Constraints:**
-   - Supported on Windows (10/11) and Android (14/15/16).
-   - macOS and Linux builds are experimental and not bundled in the automated beta pipeline.
-   - iOS is not supported due to platform sandboxing restrictions that prohibit background notification inspection.
+## Learning
 
-2. **Unsigned Desktop Installer:**
-   - Windows installer binaries are not yet code-signed with an EV certificate. Windows SmartScreen will display an unrecognized publisher warning upon execution. Users should verify installers against `SHA256SUMS.txt`.
+- **Nudge selection is not learned yet.** A contextual bandit (LinUCB) is implemented and tested in `engine/twin/ml_model.py`, but nothing in the apps rewards it, so its suggestion is only a default.
+- **The phone and laptop learn separately.** The phone learns how you react to alerts. The laptop learns how long you focus. Phone activity does not reach the laptop's model, and the Kotlin copies of the hazard model and bandit are not used by the app.
+- **The laptop forecast needs about two hours of recorded focus** before it counts as personal. Until then it uses fixed starting weights.
+- **No accuracy study has been done with real users.** The tests check the maths and use simulated people.
 
-3. **Google Play Store Policy:**
-   - The Android app requires the Accessibility Service to detect scrolling activity and provide app restriction features. Because Google Play restricts accessibility service usage, Hunch is distributed as a direct APK download.
+## Security
 
-4. **Independent Cryptographic Audit:**
-   - The custom device-pairing protocol and sync encryption layer have not yet undergone an independent third-party security audit.
+- The local engine accepts requests from any program on the same computer while it uses its default token.
+- The pairing protocol and sync encryption have not had an independent security audit.
+
+## Platforms
+
+- Windows 10 and 11, and Android 10 or later. macOS and Linux builds are not published. iOS does not allow an app to read other apps' notifications.
+- The Windows installer is not code-signed, so SmartScreen shows a warning. Check downloads against `SHA256SUMS.txt`.
+- The Android app is installed as an APK. Google Play restricts the Accessibility access that the scroll detection needs.
+- "Wipe & Reset My Data" on the phone clears the phone only. The laptop keeps its own data.

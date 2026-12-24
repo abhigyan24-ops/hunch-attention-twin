@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field
 from ..causal.abduction import AbductionEngine
 from ..causal.cate import CausalForestDML
 from ..causal.conformal import SplitConformal
+from ..activity_learner import current_activity, learn_from_activity
 from ..distraction_predictor import DistractionPredictor
 from ..ingest.db import Database, get_db
 from ..learners.fatigue import FatigueLearner
@@ -31,7 +32,7 @@ from ..policy.gatekeeper import GatekeeperPolicy
 from ..policy.nudge_backoff import NudgeBackoffEngine
 from ..simulator.simulate import AttentionSimulator
 from ..simulator.stages import SimulatorStages
-from ..ml_model import MLManager, extract_features
+from ..ml_model import MIN_TRAINING_STEPS, MLManager, extract_features
 from ..lan_resolver import get_reachable_lan_ips
 from ..logical_day import get_logical_day_key, get_logical_day_start_ts
 
@@ -364,6 +365,16 @@ def system_update_check(force: bool = False) -> Dict[str, Any]:
         }
 
 
+def _last_night_sleep_minutes() -> float:
+    with _circadian_lock:
+        state = _circadian_state
+    if state is None:
+        return 480.0
+    if isinstance(state, dict):
+        return float(state.get("lastNightSleepMinutes", 480.0))
+    return float(getattr(state, "lastNightSleepMinutes", 480.0))
+
+
 @app.post("/ingest/batch")
 def ingest_batch(
     req: BatchIngestRequest, authorized: bool = Depends(verify_token)
@@ -379,9 +390,16 @@ def ingest_batch(
 
     # 2. Ingest events and summaries
     ev_count = db.insert_events(req.events)
+    if req.device_id == "laptop" and req.events:
+        learn_from_activity(
+            db,
+            get_ml_manager(),
+            batch_start_ts=min(int(e.get("ts", server_recv_ts)) for e in req.events),
+            sleep_minutes=_last_night_sleep_minutes(),
+        )
     inp_count = db.insert_input_summaries(req.input_summaries)
 
-    # Automatically aggregate input summaries into authentic real_activity_buckets
+    # Turn input summaries into activity buckets
     for s in req.input_summaries:
         w_start = s.get("window_start", 0)
         if w_start > 0:
@@ -413,6 +431,7 @@ def ingest_batch(
 @app.post("/reset")
 def reset_database(authorized: bool = Depends(verify_token)) -> Dict[str, Any]:
     db.clear_all_data()
+    get_ml_manager().reset()
     refresh_learners()
     global active_focus_lease
     active_focus_lease = {"focus": "normal", "leaseMs": 0, "expires_at": 0}
@@ -852,14 +871,20 @@ _telemetry_lock = threading.Lock()
 
 @app.post("/v1/privacy/forget-today")
 def forget_today(_: bool = Depends(verify_token)) -> Dict[str, Any]:
-    """Wipe today's in-memory telemetry state from the engine."""
+    """Deletes today's records. The day starts at 4 AM."""
     global _today_telemetry_wiped, _circadian_state
     with _telemetry_lock:
         _today_telemetry_wiped = True
     # Also clear circadian state since it may contain sleep data
     with _circadian_lock:
         _circadian_state = None
-    return {"success": True, "message": "Today's engine telemetry wiped. No data was persisted to disk."}
+    deleted = db.clear_since(get_logical_day_start_ts())
+    refresh_learners()
+    return {
+        "success": True,
+        "deletedRows": deleted,
+        "message": "Today's records were wiped. What the model already learned stays until a full reset.",
+    }
 
 
 @app.get("/v1/privacy/status")
@@ -1098,6 +1123,8 @@ def get_human_summary(
     _: bool = Depends(verify_token),
 ) -> Dict[str, Any]:
     """Returns human-ready predictions and recommendations backed by real SQLite telemetry."""
+    activity = current_activity(db)
+    current_streak_minutes = current_streak_minutes or activity["streak_minutes"]
     with _circadian_lock:
         circ_state = _circadian_state
     with _call_state_lock:
@@ -1109,19 +1136,14 @@ def get_human_summary(
     )
 
     # ML on-device enhancement
-    sleep_mins = 480.0
-    if circ_state:
-        if isinstance(circ_state, dict):
-            sleep_mins = float(circ_state.get("lastNightSleepMinutes", circ_state.get("sleep_minutes", 480.0)))
-        else:
-            sleep_mins = float(getattr(circ_state, "lastNightSleepMinutes", 480.0))
-
     mgr = get_ml_manager()
     eval_ctx = {
         "hour_of_day": datetime.datetime.now().hour,
         "minute_of_hour": datetime.datetime.now().minute,
         "session_elapsed_mins": current_streak_minutes,
-        "last_night_sleep_mins": sleep_mins,
+        "mins_since_last_break": current_streak_minutes,
+        "switches_last_15m": activity["switches_last_15m"],
+        "last_night_sleep_mins": _last_night_sleep_minutes(),
     }
     ml_status = mgr.get_status(eval_ctx)
 
@@ -1661,7 +1683,7 @@ def sync_handshake(
             "rolling_brier_loss": round(mgr.hazard_model.rolling_brier_loss, 4),
             "thetas": mgr.bandit.thetas,
             "counts": mgr.bandit.counts,
-            "is_calibrated": mgr.hazard_model.trained_samples_count >= 6,
+            "is_calibrated": mgr.hazard_model.trained_samples_count >= MIN_TRAINING_STEPS,
         },
         "vault_available": vault_env is not None,
         "vault_envelope": vault_env,

@@ -134,7 +134,7 @@ test('all three checks pass on repository and reject violations in isolated scra
     assert.equal(bad.status,1,script);
   }
 });
-test('root hygiene and governance preserve stage boundaries and complete spec inventory', () => {
+test('root config files keep the expected ignore rules, versions and scripts', () => {
   const text = p => fs.readFileSync(path.join(root,p),'utf8');
   const ignore = text('.gitignore').split(/\r?\n/);
   for (const pattern of ['node_modules/','dist/','out/','build/','.gradle/','.kotlin/','.idea/','local.properties','*.apk','.env','.env.*','!.env.example','*.log','tools/dataset/out/*.raw']) assert.ok(ignore.includes(pattern));
@@ -144,9 +144,6 @@ test('root hygiene and governance preserve stage boundaries and complete spec in
   assert.equal(pkg.scripts.test,'node --test tools/test/*.test.mjs');
   assert.deepEqual(Object.keys(pkg.devDependencies).sort(),['ajv','ajv-formats']);
   for (const name of ['vscode-ext/.gitkeep','browser-ext/.gitkeep']) assert.equal(text(name),'');
-  assert.match(text('README.md'),/ActivityWatch/);
-  for (let section=1;section<=25;section++) assert.match(text('TRACEABILITY.md'),new RegExp(`S${section}(?:-|\\.)`));
-  assert.match(text('STAGE_GATES.md'),/Stage 1 is pending/);
 });
 test('validator CLI returns failure without leaking input values', () => {
   const cli=path.join(root,'tools/validate-events.mjs');

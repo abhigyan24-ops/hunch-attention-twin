@@ -257,23 +257,16 @@ fun LiveDigestContent(
             }
         }
 
-        // Today's Distraction Forecast & Focus Shield
+        // Focus Shield
         PastelSquircleCard(tone = PastelTone.SAND) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                StatusPillBadge("Distraction Forecast · Today", active = true)
-                Text("~28m cycle", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-            }
+            StatusPillBadge("Focus Shield", active = true)
             Text(
-                "Next Vulnerable Window\n3:00 PM – 4:00 PM",
+                "Hold distracting alerts for 25 minutes",
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
             )
             Text(
-                "You usually unlock your phone every ~28 mins in the afternoon. Quiet Shield keeps social media and distracting notifications held so you stay in flow.",
+                "Calls, one-time passwords and VIP contacts still come through.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

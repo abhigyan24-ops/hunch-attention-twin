@@ -1,3 +1,4 @@
+import json
 import os
 import re
 import secrets
@@ -108,6 +109,12 @@ def ensure_schema_migrations(conn: sqlite3.Connection) -> None:
                 except sqlite3.OperationalError:
                     pass
     conn.commit()
+
+
+def _payload_text(payload: Any) -> str:
+    if payload is None:
+        return "{}"
+    return payload if isinstance(payload, str) else json.dumps(payload)
 
 
 class Database:
@@ -310,7 +317,7 @@ class Database:
                         ev.get("device_id", "unknown"),
                         ev.get("ts", now_ms),
                         ev.get("event_type", "generic"),
-                        ev.get("payload", "{}"),
+                        _payload_text(ev.get("payload")),
                         now_ms,
                     ),
                 )
@@ -416,19 +423,43 @@ class Database:
     def clear_all_data(self) -> None:
         """Wipes all data tables to completely reset the twin database to 0 events."""
         with self.get_connection() as conn:
-            conn.execute("DELETE FROM events;")
-            conn.execute("DELETE FROM input_summary;")
-            conn.execute("DELETE FROM notifications;")
-            conn.execute("DELETE FROM focus_blocks;")
-            conn.execute("DELETE FROM notif_outcomes;")
-            conn.execute("DELETE FROM self_reports;")
-            conn.execute("DELETE FROM nudge_telemetry;")
-            conn.execute("DELETE FROM device_sync;")
+            tables = conn.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"
+            ).fetchall()
+            for table in tables:
+                conn.execute(f'DELETE FROM "{table["name"]}";')
             try:
                 conn.execute("DELETE FROM sqlite_sequence;")
             except Exception:
                 pass
             conn.commit()
+
+    def clear_since(self, start_ts: int) -> int:
+        """Deletes every timed record from start_ts onwards. Returns how many rows went."""
+        time_columns = {
+            "events": "ts",
+            "input_summary": "window_start",
+            "notifications": "post_time",
+            "focus_blocks": "start_ts",
+            "self_reports": "ts",
+            "nudge_telemetry": "ts",
+            "real_activity_buckets": "bucket_start_ts",
+            "focus_streaks": "ended_at_ts",
+            "context_snapshots": "created_at_ts",
+            "held_notifications": "arrived_at_ts",
+            "parked_tabs": "parked_at_ts",
+            "compile_shield_events": "ts",
+            "file_attention_logs": "logged_at_ts",
+            "shared_desk_items": "created_at_ts",
+            "walk_away_events": "ts",
+        }
+        with self.get_connection() as conn:
+            deleted = sum(
+                conn.execute(f"DELETE FROM {table} WHERE {column} >= ?", (start_ts,)).rowcount
+                for table, column in time_columns.items()
+            )
+            conn.commit()
+        return deleted
 
     def get_distinct_apps(self) -> List[str]:
         """
@@ -500,11 +531,13 @@ class Database:
             )
             conn.commit()
 
-    def record_focus_streak(self, streak: Dict[str, Any]) -> None:
+    def record_focus_streak(self, streak: Dict[str, Any], only_if_new: bool = False) -> bool:
+        """Stores a streak. Returns False if only_if_new is set and it was already there."""
+        verb = "INSERT OR IGNORE" if only_if_new else "INSERT OR REPLACE"
         with self.get_connection() as conn:
-            conn.execute(
-                """
-                INSERT OR REPLACE INTO focus_streaks (
+            cur = conn.execute(
+                f"""
+                {verb} INTO focus_streaks (
                     streak_id, started_at_ts, ended_at_ts, duration_minutes,
                     hour_of_day, broke_by_source
                 ) VALUES (?, ?, ?, ?, ?, ?)
@@ -519,6 +552,21 @@ class Database:
                 ),
             )
             conn.commit()
+            return cur.rowcount > 0
+
+    def last_streak_end_ts(self) -> int:
+        with self.get_connection() as conn:
+            row = conn.execute("SELECT MAX(ended_at_ts) AS ts FROM focus_streaks").fetchone()
+            return int(row["ts"] or 0)
+
+    def get_laptop_events(self, since_ts: int) -> List[Dict[str, Any]]:
+        with self.get_connection() as conn:
+            rows = conn.execute(
+                "SELECT ts, event_type, payload FROM events"
+                " WHERE ts >= ? AND device_id = 'laptop' ORDER BY ts, id",
+                (since_ts,),
+            ).fetchall()
+            return [dict(r) for r in rows]
 
     def record_context_snapshot(self, snapshot: Dict[str, Any]) -> None:
         with self.get_connection() as conn:

@@ -34,6 +34,16 @@ class MockPeerIntegrationTest {
         ServerSocket(0).use { return it.localPort }
     }
 
+    /** The relay is a separate process and can take several seconds to start on a busy machine. */
+    private suspend fun waitForPort(port: Int) {
+        repeat(150) {
+            val open = runCatching { java.net.Socket("127.0.0.1", port).close() }.isSuccess
+            if (open) return
+            delay(100L)
+        }
+        throw AssertionError("Relay did not start on port $port")
+    }
+
     private class MemorySettingsDao : SettingsDao {
         val map = mutableMapOf<String, String>()
         override suspend fun get(key: String): String? = map[key]
@@ -86,7 +96,7 @@ class MockPeerIntegrationTest {
 
             // 1. Start mock relay server
             val relayProcess = runNodeProcess("RELAY-1", relayScript.absolutePath, "--port", port.toString())
-            delay(1000L) // Wait for relay to bind
+            waitForPort(port)
 
             try {
                 val relayUrl = "ws://127.0.0.1:$port/ws"
@@ -210,7 +220,7 @@ class MockPeerIntegrationTest {
             Assume.assumeTrue("mock-relay and mock-peer tools must exist", relayScript.exists() && peerScript.exists())
 
             val relayProcess = runNodeProcess("RELAY-2", relayScript.absolutePath, "--port", port.toString())
-            delay(1000L)
+            waitForPort(port)
 
             try {
                 val relayUrl = "ws://127.0.0.1:$port/ws"
@@ -287,7 +297,7 @@ class MockPeerIntegrationTest {
             Assume.assumeTrue("mock-relay and mock-peer tools must exist", relayScript.exists() && peerScript.exists())
 
             val relayProcess = runNodeProcess("RELAY-3", relayScript.absolutePath, "--port", port.toString())
-            delay(1000L)
+            waitForPort(port)
 
             try {
                 val relayUrl = "ws://127.0.0.1:$port/ws"

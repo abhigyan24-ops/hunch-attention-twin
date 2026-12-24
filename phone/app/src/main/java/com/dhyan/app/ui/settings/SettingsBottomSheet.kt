@@ -64,7 +64,7 @@ fun SettingsBottomSheet(viewModel: SettingsViewModel, onDismiss: () -> Unit) {
     if (showResetDialog) AlertDialog(
         onDismissRequest = { showResetDialog = false },
         title = { Text("Wipe & Reset My Data?") },
-        text = { Text("This will permanently delete all held notifications, decisions, feedback, local telemetry events, generate a fresh unique device ID, and trigger a data reset on your laptop companion.") },
+        text = { Text("This will permanently delete all held notifications, decisions, feedback, local telemetry events and what Hunch has learned on this phone, and create a new device ID. Your laptop keeps its own data. Reset that from the laptop.") },
         confirmButton = {
             Button(
                 onClick = {

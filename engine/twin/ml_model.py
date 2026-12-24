@@ -7,13 +7,19 @@ Mirrors identical 12-dimensional normalized feature vector and math as Android's
 from __future__ import annotations
 
 import json
+import logging
 import math
 from pathlib import Path
 import sqlite3
 import time
 from typing import Any, Dict, List, Optional, Tuple
 
+logger = logging.getLogger(__name__)
+
 NUM_FEATURES = 12
+
+# Five-minute steps to learn from before the forecast counts as personal: two hours of focus.
+MIN_TRAINING_STEPS = 24
 
 DEFAULT_PRIOR_WEIGHTS = [
     -2.2,  # x[0]: Bias (baseline ~10% 5-min hazard)
@@ -159,7 +165,7 @@ class OnlineHazardModel:
                 max_idx = i
 
         primary_driver = driver_map.get(max_idx, "Natural attention cycle")
-        is_calibrated = self.trained_samples_count >= 6
+        is_calibrated = self.trained_samples_count >= MIN_TRAINING_STEPS
 
         if predicted_minutes <= 20:
             headline = f"Likely distraction around minute {predicted_minutes} — {primary_driver}"
@@ -359,8 +365,12 @@ class MLManager:
                         self.hazard_model = OnlineHazardModel.from_dict(data["hazard_model"])
                     if "bandit" in data:
                         self.bandit = ContextualBandit.from_dict(data["bandit"])
-        except Exception:
-            pass
+        except (sqlite3.Error, ValueError, TypeError, KeyError):
+            logger.exception("Could not load the saved model, starting from the defaults")
+
+    def reset(self) -> None:
+        self.hazard_model = OnlineHazardModel()
+        self.bandit = ContextualBandit()
 
     def save(self) -> None:
         try:
@@ -380,8 +390,8 @@ class MLManager:
                     """,
                     (payload, now_ms),
                 )
-        except Exception:
-            pass
+        except sqlite3.Error:
+            logger.exception("Could not save the model")
 
     def get_status(self, ctx: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         eval_ctx = ctx or {

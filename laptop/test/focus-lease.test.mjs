@@ -25,6 +25,12 @@ test.after(() => {
   }
 });
 
+/** Waits for a condition instead of a fixed time, which is too short on a busy machine. */
+async function until(done, timeoutMs = 10000) {
+  const deadline = Date.now() + timeoutMs;
+  while (!done() && Date.now() < deadline) await new Promise(r => setTimeout(r, 20));
+}
+
 test('SidecarManager handles focus lease broadcast and state transitions', async () => {
   const receivedBodies = [];
   const server = http.createServer((req, res) => {
@@ -53,7 +59,7 @@ test('SidecarManager handles focus lease broadcast and state transitions', async
   try {
     // 1. Transition to deep focus
     manager.updateFocusState(true);
-    await new Promise(r => setTimeout(r, 100));
+    await until(() => phoneBroadcasts.length === 1 && receivedBodies.length === 1);
 
     assert.equal(phoneBroadcasts.length, 1);
     assert.equal(phoneBroadcasts[0].focus, 'deep');
@@ -65,7 +71,7 @@ test('SidecarManager handles focus lease broadcast and state transitions', async
 
     // 2. Transition back to normal (pause or distraction)
     manager.updateFocusState(false);
-    await new Promise(r => setTimeout(r, 100));
+    await until(() => phoneBroadcasts.length === 2 && receivedBodies.length === 2);
 
     assert.equal(phoneBroadcasts.length, 2);
     assert.equal(phoneBroadcasts[1].focus, 'normal');

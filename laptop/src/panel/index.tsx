@@ -281,7 +281,7 @@ function App() {
           if (active) {
             setHumanSummary(hJson);
             if (hJson?.distractionForecast?.preDistractionShieldTrigger) {
-              setBubble("You usually hit a distraction wall in ~3 mins — stay in flow!");
+              setBubble("You usually lose focus around now. Stay with it!");
             }
           }
         }
