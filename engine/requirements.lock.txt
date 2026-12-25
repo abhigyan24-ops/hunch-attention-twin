@@ -7,7 +7,7 @@ pydantic==2.10.4
 numpy==1.26.4
 # statsmodels 0.14.4 imports a private SciPy function that 1.16 removed.
 scipy==1.15.3
-pandas==2.2.3
+pandas==3.1.2
 scikit-learn==1.5.2
 lightgbm==4.5.0
 lifelines==0.30.0
