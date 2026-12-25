@@ -32,7 +32,8 @@ Thank you for helping. Hunch sits next to very personal activity, so a few priva
 ## Local Development & Testing
 
 ```bash
-# Root contract & tool checks
+# Root contract & tool checks (the laptop tests also need these packages)
+npm ci
 npm test
 npm run check:contracts
 node tools/rename-guard.mjs

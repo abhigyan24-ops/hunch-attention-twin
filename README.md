@@ -69,7 +69,7 @@ cd phone
 ```bash
 python -m pytest engine/tests                  # engine
 npm ci && npm test                             # schemas, contracts and browser extension
-cd laptop && npm ci && npm test                # Windows app
+cd laptop && npm ci && npm test                # Windows app (run the line above first)
 cd vscode-ext && npm ci && npm run test:unit   # VS Code extension
 cd phone && ./gradlew testDebugUnitTest        # phone app
 ```

@@ -44,7 +44,11 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: laptop/package-lock.json
+          cache-dependency-path: |
+            package-lock.json
+            laptop/package-lock.json
+      # The laptop tests start helper programs from tools/, which use the root packages.
+      - run: npm ci
       - run: npm ci
         working-directory: laptop
       - run: npm run typecheck

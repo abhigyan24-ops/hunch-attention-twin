@@ -19,9 +19,12 @@ test('installer adapter rejects relative paths', {skip:process.platform!=='win32
 test('Windows installer adapter extracts a real archive with literal spaced paths', {skip:process.platform!=='win32'}, async t=>{
   const scratch=await fs.mkdtemp(path.join(os.tmpdir(),'dhyan extractor '));
   t.after(()=>fs.rm(scratch,{recursive:true,force:true}));
-  const source=path.join(scratch,"counts' fixture.json"),zip=path.join(scratch,'sample.zip'),destination=path.join(scratch,'output');
+  const source=path.join(scratch,"counts' fixture.json"),zip=path.join(scratch,'sample.zip'),destination=path.join(scratch,'output हिन्दी');
   await fs.writeFile(source,'{"count":3}');
   await promisify(execFile)(path.join(process.env.SystemRoot,'System32/WindowsPowerShell/v1.0/powershell.exe'),['-NoLogo','-NoProfile','-NonInteractive','-Command',"$ErrorActionPreference='Stop'; Compress-Archive -LiteralPath $env:DHYAN_SOURCE -DestinationPath $env:DHYAN_ZIP"],{windowsHide:true,env:{...process.env,DHYAN_SOURCE:source,DHYAN_ZIP:zip}});
   await extract(zip,{dir:destination});
   assert.equal(await fs.readFile(path.join(destination,path.basename(source)),'utf8'),'{"count":3}');
+  await extract(zip,{dir:destination});
+  await fs.writeFile(zip,'not a zip');
+  await assert.rejects(extract(zip,{dir:destination}),/extraction failed: \S/);
 });
