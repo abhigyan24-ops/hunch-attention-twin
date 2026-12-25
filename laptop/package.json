@@ -23,19 +23,19 @@
     "electron-updater": "^6.8.11",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
-    "ws": "^8.18.3",
+    "ws": "^8.23.4",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@electron-internal/extract-zip": "file:vendor/electron-extractor",
     "@types/node": "^22.18.12",
-    "@types/react": "^19.2.2",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.2.2",
     "@types/ws": "^8.18.1",
-    "electron": "^45.0.0",
+    "electron": "^45.8.2",
     "electron-builder": "26.18.0",
     "electron-vite": "^4.0.1",
-    "esbuild": "^0.25.11",
+    "esbuild": "^0.28.2",
     "typescript": "^5.9.3",
     "vite": "^7.1.12"
   },
