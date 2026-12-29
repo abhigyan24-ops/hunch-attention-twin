@@ -82,7 +82,7 @@ npm ci
 npm run dist:win                   # writes laptop/dist-installer/Hunch-Setup-<version>.exe
 ```
 
-**macOS app.** Run the same engine and extension steps on a Mac, after `brew install libomp` (the learning library needs it), then `npm run dist:mac` in `laptop/`. The `.dmg` and `.zip` land in `laptop/dist-installer/`, built for the kind of Mac you ran it on. The [Mac app workflow](.github/workflows/mac.yml) builds both Apple Silicon and Intel.
+**macOS app.** Run the same engine and extension steps on a Mac, after `brew install libomp` (the learning library needs it; on an Intel Mac also set `OPENSSL_STATIC=1` and `OPENSSL_DIR="$(brew --prefix openssl@3)"` while installing the Python packages), then `npm run dist:mac` in `laptop/`. The `.dmg` and `.zip` land in `laptop/dist-installer/`, built for the kind of Mac you ran it on. The [Mac app workflow](.github/workflows/mac.yml) builds both Apple Silicon and Intel.
 
 **Android APK.** Set the four `ANDROID_*` signing variables from [.env.example](.env.example), then run `./gradlew assembleRelease` in `phone/`. The APK is in `phone/app/build/outputs/apk/release/`. Without the variables it is unsigned and will not install. Keep the keystore safe and out of git: updates must be signed with the same key.
 
