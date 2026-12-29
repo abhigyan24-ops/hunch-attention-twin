@@ -12,6 +12,12 @@
   <meta property="og:title" content="Hunch — Your Attention Digital Twin">
   <meta property="og:description" content="Estimates what a notification would cost your focus and can hold it until your session ends. Runs on your own devices. Open source.">
   <meta property="og:url" content="https://abhigyan24-ops.github.io/hunch-attention-twin/">
+  <meta property="og:image" content="https://abhigyan24-ops.github.io/hunch-attention-twin/assets/social-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Hunch: can that notification wait?">
+  <meta name="twitter:image" content="https://abhigyan24-ops.github.io/hunch-attention-twin/assets/social-card.png">
+  <link rel="canonical" href="https://abhigyan24-ops.github.io/hunch-attention-twin/">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Hunch — Your Attention Digital Twin">
   <meta name="twitter:description" content="Estimates what a notification would cost your focus. Runs on your own devices. Open source.">
@@ -24,74 +30,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-  <!-- Tailwind CSS via CDN -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Lucide Icons via CDN -->
-  <script src="https://unpkg.com/lucide@1.96.0/dist/umd/lucide.min.js"></script>
+  <!-- Only the Lucide icons this page uses, built by tools/site/build.mjs -->
+  <script src="assets/icons.js"></script>
 
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Inter', 'sans-serif'],
-            display: ['"Plus Jakarta Sans"', 'sans-serif'],
-            mono: ['"JetBrains Mono"', 'monospace'],
-          },
-          colors: {
-            brand: {
-              50: '#F0FDF4',
-              100: '#DCFCE7',
-              400: '#34D399',
-              500: '#10B981',
-              600: '#059669',
-              emerald: '#10B981',
-              cyan: '#06B6D4',
-              purple: '#8B5CF6',
-              amber: '#F59E0B',
-              rose: '#F43F5E',
-              dark: '#07090E',
-              darker: '#040508',
-              card: '#0D1117',
-              cardborder: 'rgba(255, 255, 255, 0.08)',
-            }
-          },
-          animation: {
-            'blob': 'blob 16s infinite cubic-bezier(0.4, 0, 0.2, 1)',
-            'float': 'float 6s ease-in-out infinite',
-            'float-fast': 'float 3.5s ease-in-out infinite',
-            'pulse-glow': 'pulseGlow 3s ease-in-out infinite',
-            'shimmer': 'shimmer 2.5s linear infinite',
-            'radar': 'radar 4s linear infinite',
-          },
-          keyframes: {
-            blob: {
-              '0%, 100%': { transform: 'translateZ(0) translate(0px, 0px) scale(1)' },
-              '33%': { transform: 'translateZ(0) translate(40px, -50px) scale(1.12)' },
-              '66%': { transform: 'translateZ(0) translate(-30px, 30px) scale(0.92)' },
-            },
-            float: {
-              '0%, 100%': { transform: 'translateY(0px)' },
-              '50%': { transform: 'translateY(-12px)' },
-            },
-            pulseGlow: {
-              '0%, 100%': { opacity: '0.8', transform: 'scale(1)' },
-              '50%': { opacity: '0.4', transform: 'scale(0.97)' },
-            },
-            shimmer: {
-              'from': { backgroundPosition: '0 0' },
-              'to': { backgroundPosition: '-200% 0' },
-            },
-            radar: {
-              '0%': { transform: 'rotate(0deg)' },
-              '100%': { transform: 'rotate(360deg)' }
-            }
-          }
-        }
-      }
-    }
-  </script>
 
   <style>
     /* Grain Overlay for Tactile Film Feel */
@@ -362,13 +303,13 @@
       .device-boundary { padding: 16px; }
     }
     @media (max-width: 767px) {
-      #hero { grid-template-columns: 1fr; padding-top: 108px; text-align: center; gap: 20px; }
+      #hero { grid-template-columns: minmax(0, 1fr); padding-top: 108px; text-align: center; gap: 20px; }
       #hero h1 { font-size: clamp(28px, 8vw, 38px); margin-bottom: 12px; }
       .hero-copy > a { margin-bottom: 14px; font-size: 11px; padding: 6px 12px; }
       .hero-copy > p { font-size: 14px; line-height: 1.6; margin-bottom: 16px; }
       .hero-copy > .flex { justify-content: center; gap: 12px; }
       .hero-copy > .flex a { font-size: 12px; padding: 10px 14px; }
-      #pipHeroStageContainer { margin: auto; }
+      #pipHeroStageContainer { margin: auto; min-width: 0; }
       #pipHeroStageContainer > .glass-card { padding: 14px; }
       #pipHeroInteractiveArea { min-height: 0; }
       #pipHeroCanvas { width: 280px !important; }
@@ -1082,6 +1023,9 @@
     .changelog-inner .cl-tag.fix { background: rgba(239,68,68,0.15); color: #f87171; }
     .changelog-inner .cl-tag.imp { background: rgba(99,102,241,0.2); color: #a5b4fc; }
   </style>
+
+  <!-- Compiled utility classes: npm run build:site -->
+  <link rel="stylesheet" href="assets/site.css">
 </head>
 <body class="bg-brand-dark text-slate-200 antialiased font-sans selection:bg-brand-emerald selection:text-black overflow-x-hidden min-h-screen relative noise-bg">
 
@@ -2634,6 +2578,12 @@
         }
       };
       const c = cfg[os] || cfg.windows;
+      // Most shared links are opened on a phone, so offer the APK first there.
+      const primary = document.querySelector('.hero-copy a.cta-primary');
+      if (os === 'android' && primary) {
+        primary.href = cfg.android.href;
+        primary.querySelector('span').textContent = 'Download for Android (Beta)';
+      }
       if (nameEl) nameEl.textContent = c.name;
       if (specEl) specEl.textContent = c.spec;
       if (dlBtn)  dlBtn.href = c.href;
