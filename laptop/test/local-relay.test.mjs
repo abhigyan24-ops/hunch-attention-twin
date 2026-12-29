@@ -73,3 +73,14 @@ test('discovery answers over the network',async t=>{
  const got=once(socket,'message');socket.send(JSON.stringify({hunch:1,find:'pair'}),finder.port,'127.0.0.1');
  assert.deepEqual(JSON.parse((await got)[0]),{hunch:1,here:47823});
 });
+
+test('the built-in relay drops floods, oversize and binary frames, and caps rooms',async t=>{
+ const relay=await c.startLocalRelay({port:0,host:'127.0.0.1'});t.after(()=>relay.close());
+ const closed=async send=>{const ws=await open(relay.port,'laptop');const gone=once(ws,'close');send(ws);const [code]=await gone;await new Promise(r=>setTimeout(r,20));return code;};
+ assert.equal(await closed(ws=>{for(let i=0;i<51;i++)ws.send('x');}),1008);
+ assert.equal(await closed(ws=>ws.send('x'.repeat(65537))),1009);
+ assert.equal(await closed(ws=>ws.send(Buffer.from('x'))),1008);
+ const host=id=>new Promise(resolve=>{const ws=new WebSocket(`ws://127.0.0.1:${relay.port}/ws?room=${id.repeat(64)}&device=laptop`);ws.once('open',()=>resolve(101));ws.once('unexpected-response',(_q,res)=>resolve(res.statusCode));ws.once('error',()=>resolve('error'));});
+ for(const id of ['1','2','3','4'])assert.equal(await host(id),101);
+ assert.equal(await host('5'),404);
+});

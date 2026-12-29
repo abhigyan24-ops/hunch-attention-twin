@@ -16,7 +16,9 @@ import kotlinx.coroutines.withContext
 /**
  * Finds the laptop on the Wi-Fi by asking the local network, so nobody types an address.
  * A new phone only learns where to try: pairing still needs the code and the matching digits.
- * A paired phone believes an answer only if it is signed with the pairing key, so nobody else can redirect it.
+ * A paired phone believes an answer only if it is signed with the pairing key. The signature does not cover the
+ * laptop's address, so a device on the same Wi-Fi could pass an answer on and sit in the middle. It still cannot
+ * read or forge frames.
  */
 object LaptopFinder {
     fun findHash(sid: String, nonce: String): String = MessageDigest.getInstance("SHA-256")

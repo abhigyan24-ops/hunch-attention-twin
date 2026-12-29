@@ -8,7 +8,7 @@ import {WebSocket,WebSocketServer} from 'ws';
  * Only this computer can open a room. Other devices can join a room that is already open, and nothing else.
  */
 export const LOCAL_RELAY_PORT=47823;
-const MAX_ROOMS=4,MAX_SOCKETS=12,MAX_FRAME=65536,FRAMES_PER_SEC=50;
+const MAX_ROOMS=4,MAX_SOCKETS=12,MAX_TCP=64,MAX_FRAME=65536,FRAMES_PER_SEC=50;
 
 export function isLoopbackAddress(ip:string){return ip==='::1'||/^(::ffff:)?127\./.test(ip);}
 /** Private IPv4 ranges: the addresses a home or office network hands out. */
@@ -27,6 +27,8 @@ export function startLocalRelay(options:{port?:number;host?:string;heartbeatMs?:
  const rooms=new Map<string,{peers:Map<string,WebSocket>;offer:string|null}>();
  const server=http.createServer((_req,res)=>{res.writeHead(404);res.end();});
  const wss=new WebSocketServer({noServer:true,maxPayload:MAX_FRAME,perMessageDeflate:false});
+ // Caps connections that never become a WebSocket, so another device cannot use up the app's handles.
+ server.maxConnections=MAX_TCP;
  const alive=new WeakSet<WebSocket>();
  const refuse=(socket:import('node:stream').Duplex,status:string)=>socket.end(`HTTP/1.1 ${status}\r\nConnection: close\r\n\r\n`);
  server.on('upgrade',(req,socket,head)=>{
