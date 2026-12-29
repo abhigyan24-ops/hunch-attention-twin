@@ -249,7 +249,7 @@
     .pipeline-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; }
     .pipeline-card { position: relative; }
     .pipeline-card::after {
-      content: '→'; position: absolute; right: -24px; top: 42px; width: 24px; text-align: center; color: #5eead4;
+      content: '→'; position: absolute; right: -24px; top: 42px; width: 24px; text-align: center; color: #6FD3FF;
     }
     .pipeline-grid > :last-child .pipeline-card::after, .pipeline-grid > .pipeline-card:last-child::after { display: none; }
     .stage-number { transition: box-shadow var(--motion-state); }
@@ -454,7 +454,7 @@
     /* Lab control panel — matte */
     #simulator .glass-card { backdrop-filter: none; -webkit-backdrop-filter: none; background: #181C22; }
     /* Lab verdict panel — slightly brighter */
-    #lab-result-column > .glass-card { background: #1A2E25; border-color: rgba(255,255,255,0.14); }
+    #lab-result-column > .glass-card { background: #13161B; border-color: rgba(255,255,255,0.14); }
     /* Decision badge — ensure min-width so crossfade never reflows (#40) */
     #decision-badge { min-width: 240px; justify-content: center; }
 
@@ -1032,7 +1032,7 @@
         radial-gradient(1.5px 1.5px at 83% 11%, #ffffff90 99%, transparent), radial-gradient(1px 1px at 94% 36%, #ffffff70 99%, transparent),
         radial-gradient(1px 1px at 4% 52%, #ffffff60 99%, transparent),
         radial-gradient(110% 45% at 50% 100%, #2F7D5566 0 30%, transparent 70%),
-        linear-gradient(180deg, #0B0D10 0%, #12392C 62%, transparent 100%);
+        linear-gradient(180deg, #0B0D10 0%, #122430 62%, transparent 100%);
     }
   
     /* Developer tool look. Last in the sheet so it wins over the earlier rounded styles. */
