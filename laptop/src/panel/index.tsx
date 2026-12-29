@@ -56,31 +56,49 @@ function useSnapshot() {
 function PetWindow() {
   const { data, unavailable, bubble } = useSnapshot();
   const hitbox = useRef<HTMLDivElement>(null);
+  const [nearTop, setNearTop] = useState(false);
   useEffect(() => {
     const element = hitbox.current;
     if (!element) return;
-    let dragging = false, lastX = 0, lastY = 0;
-    const down = (event: PointerEvent) => { if((event.target as Element).closest('.pip-actions'))return; dragging = true; lastX = event.screenX; lastY = event.screenY; element.setPointerCapture(event.pointerId); window.dhyan.dragPetActive(true); };
-    const move = (event: PointerEvent) => { if (!dragging) return; window.dhyan.movePet(event.screenX-lastX,event.screenY-lastY);lastX=event.screenX; lastY=event.screenY; };
-    const up = () => { dragging = false; window.dhyan.dragPetActive(false); window.dhyan.setIgnoreMouseEvents(true); };
-    element.addEventListener('pointerdown',down);
-    element.addEventListener('pointermove',move);
-    element.addEventListener('pointerup',up);
+    let start: { x: number; y: number } | null = null;
+    let dragged = false;
+    const down = (event: PointerEvent) => {
+      if (event.button !== 0 || (event.target as Element).closest('.pip-actions')) return;
+      start = { x: event.screenX, y: event.screenY };
+      dragged = false;
+      (event.target as Element).setPointerCapture(event.pointerId);
+      window.dhyan.dragPetActive(true);
+    };
+    const move = (event: PointerEvent) => { if (start && Math.hypot(event.screenX - start.x, event.screenY - start.y) > 4) dragged = true; };
+    const up = () => { if (!start) return; start = null; window.dhyan.dragPetActive(false); };
+    // A drag ends on the button under the pointer, which must not count as a click that opens Hunch.
+    const click = (event: MouseEvent) => { if (!dragged) return; dragged = false; event.stopPropagation(); event.preventDefault(); };
     const enter = () => window.dhyan.setIgnoreMouseEvents(false);
     const leave = () => window.dhyan.setIgnoreMouseEvents(true);
-    element.addEventListener('mouseenter', enter);
+    const over = (event: PointerEvent) => ((event.target as Element).closest('.pet-note') ? enter() : leave());
+    element.addEventListener('pointerdown', down);
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+    element.addEventListener('click', click, true);
+    element.addEventListener('pointerover', over);
     element.addEventListener('mouseleave', leave);
+    // Near the top of a screen the room above Pip is off it, so the bubble moves underneath.
+    const timer = setInterval(() => setNearTop(window.screenY < ((window.screen as Screen & { availTop?: number }).availTop ?? 0)), 300);
     return () => {
-      element.removeEventListener('mouseenter', enter);
-      element.removeEventListener('pointerdown',down);
-      element.removeEventListener('pointermove',move);
-      element.removeEventListener('pointerup',up);
+      clearInterval(timer);
+      element.removeEventListener('pointerdown', down);
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+      element.removeEventListener('click', click, true);
+      element.removeEventListener('pointerover', over);
       element.removeEventListener('mouseleave', leave);
     };
   }, []);
 
   return (
-      <div id="pip-hitbox" ref={hitbox}>
+      <div id="pip-hitbox" ref={hitbox} className={nearTop ? 'note-below' : undefined}>
         <PipCompanion
           behavior={unavailable ? null : data?.pet.behavior ?? null}
           speechBubble={unavailable ? 'I lost touch with Hunch' : data?.reaction?.message ?? bubble}
@@ -89,10 +107,11 @@ function PetWindow() {
           celebrating={data?.reaction?.celebrate === true}
           gaze={data?.reaction?.gaze}
           onClick={() => window.dhyan.openPanel()}
-        />
+        >
         {data?.reaction?.level === 2 && data.reaction.message && <div className="pip-actions"><button onClick={() => void window.dhyan.petAction('back')}>Back to task</button><button aria-label="Dismiss nudge" onClick={() => void window.dhyan.petAction('dismiss')}>✕</button></div>}
         {data?.reaction?.level === 4 && data.reaction.message && <div className="pip-actions"><button onClick={() => void window.dhyan.petAction('back')}>Back to task</button><button onClick={() => void window.dhyan.petAction('break15')}>Break 15 min</button><button onClick={() => void window.dhyan.petAction('dismiss')}>Not distracted</button><button onClick={() => void window.dhyan.petAction('focus25')}>Focus 25 min</button></div>}
         {data?.reaction?.level === 3 && data.reaction.message && <div className="pip-actions"><button onClick={() => void window.dhyan.petAction('back')}>Refocus now</button><button onClick={() => void window.dhyan.petAction('break15')}>Break 15 min</button><button onClick={() => void window.dhyan.petAction('dismiss')}>Not distracted</button></div>}
+        </PipCompanion>
         {data?.demo && <small style={{ display: 'block', textAlign: 'center', fontSize: '9px' }}>DEV SIMULATION</small>}
       </div>
   );

@@ -28,3 +28,11 @@ export function dragVelocity(samples:readonly {x:number;y:number;ts:number}[]){
  const seconds=(end.ts-start.ts)/1000;return {vx:clamp((end.x-start.x)/seconds,-2000,2000),vy:clamp((end.y-start.y)/seconds,-2000,2000)};
 }
 export function decayVelocity(v:number,dt:number,friction=6){return v*Math.exp(-Math.max(0,friction)*clamp(dt,0,.033));}
+/** Keeps a box fully on the display that holds its centre, so a drag can cross from one monitor to the next. */
+export function clampToDisplays(x:number,y:number,displays:readonly WorkArea[],size:{width:number;height:number}):{x:number;y:number;display:WorkArea}|null {
+ const cx=x+size.width/2,cy=y+size.height/2;
+ const away=(d:WorkArea)=>Math.hypot(cx-clamp(cx,d.x,d.x+d.width),cy-clamp(cy,d.y,d.y+d.height));
+ const display=[...displays].sort((a,b)=>away(a)-away(b))[0];
+ if(!display||!finite(x)||!finite(y))return null;
+ return {x:Math.round(clamp(x,display.x,display.x+display.width-size.width)),y:Math.round(clamp(y,display.y,display.y+display.height-size.height)),display};
+}

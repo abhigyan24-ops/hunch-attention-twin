@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed: Windows pet
+- Pip can be dragged to any part of the screen and onto other monitors, and a drag no longer opens Hunch by mistake.
+
 ### Changed: new look everywhere
 - A new logo: Pip the cloud in a night sky, with an amber dot for a held alert. It is used on the phone, Windows, the browser extension and the VS Code extension. The rules are in `brand/BRAND.md`.
 - The phone app has a redesigned home and running screen, a welcome screen, a daily focus goal and new colors.
