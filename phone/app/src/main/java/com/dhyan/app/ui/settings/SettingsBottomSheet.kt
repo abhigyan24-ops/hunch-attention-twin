@@ -4,6 +4,7 @@ import androidx.compose.material3.MaterialTheme
 import com.dhyan.app.helpers.Helper
 import com.dhyan.app.helpers.SmartHelpers
 import com.dhyan.app.BuildConfig
+import com.dhyan.app.sync.LaptopFinder
 import com.dhyan.app.sync.RelayEndpoint
 import com.dhyan.app.vault.RecoveryVaultControls
 import androidx.compose.foundation.layout.*
@@ -248,9 +249,17 @@ fun CrossDeviceSyncSection(viewModel: SettingsViewModel) {
                 Text(if (showPairingSheet) "Hide" else "Pair a laptop")
             }
             if (showPairingSheet) {
+                // Nobody has to type an address: ask the Wi-Fi until the laptop that is waiting answers.
+                LaunchedEffect(Unit) {
+                    while (url.isBlank()) {
+                        LaptopFinder.findForPairing()?.let { if (url.isBlank()) url = RelayEndpoint.forDisplay(it) }
+                        kotlinx.coroutines.delay(2_000)
+                    }
+                }
+                Text(if (url.isBlank()) "Looking for your laptop..." else "Found the laptop. Enter the code it shows.")
                 Text("On the laptop, open Connect and choose Pair a phone. Both must be on the same Wi-Fi.",
                     style = MaterialTheme.typography.bodyMedium)
-                OutlinedTextField(url, { url = it }, label = { Text("Laptop address shown on screen") },
+                OutlinedTextField(url, { url = it }, label = { Text("Laptop address, filled in when found") },
                     modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(code, { if (it.length <= 6) code = it.uppercase(Locale.ROOT) },
                     label = { Text("Six-character pairing code") }, modifier = Modifier.fillMaxWidth(), singleLine = true)

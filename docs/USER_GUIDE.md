@@ -26,16 +26,17 @@ Check a download against `SHA256SUMS.txt` on the same page. In PowerShell: `Get-
 **Browser.**
 1. Unzip the file into a folder you will keep.
 2. Open `chrome://extensions` or `edge://extensions`, turn on **Developer mode**, and choose **Load unpacked** on that folder.
-3. In the Windows app, open **Connect**. Paste the extension's ID there and save.
-4. Copy the token from the same screen into the extension's settings page.
+3. With the Windows app open, the extension's page shows a four-digit code and the app asks to connect. Check that the codes match and choose **Allow**. You do this once.
 
 ## Pair your phone with your laptop
 
-Pairing needs a relay, a small server that passes encrypted messages between the two. Hunch does not provide one. To run your own, see [`relay/README.md`](../relay/README.md). It must use a `wss://` address.
+Both must be on the same Wi-Fi.
 
-1. In the Windows app, open **Connect**, enter the relay address and choose **Pair a phone**.
-2. On the phone, open **Settings**, choose **Pair a laptop**, and enter the same address and the code.
-3. Both screens show digits. Confirm only if they match.
+1. In the Windows app, open **Connect** and choose **Pair a phone**. Allow Hunch if Windows asks about the network.
+2. On the phone, open **Settings** and choose **Pair a laptop**. It finds the laptop by itself. Enter the code.
+3. Check that both show the same digits and confirm on both.
+
+After that they reconnect by themselves, also when the laptop's address changes. Some guest and campus networks stop devices from finding each other; then type the address the laptop shows, or use your own relay ([`relay/README.md`](../relay/README.md), `wss://` only).
 
 To stop, choose **Unpair** on either device.
 
@@ -65,7 +66,7 @@ The Windows app has no delete button yet. To remove its data, quit Hunch and del
 |---|---|
 | An alert did not arrive | Check the held list in the app, then **Bring all back** |
 | Hunch stops in the background | Allow it to ignore battery optimisation. Some phone brands need more |
-| Browser extension says not connected | Check that the Windows app is open and has the extension ID |
-| Phone will not pair | Check that both use the same `wss://` address, then start again for a new code |
+| Browser extension says not connected | Check that the Windows app is open, then press Connect on the extension's page |
+| Phone will not pair | Check that both are on the same Wi-Fi and that Windows allowed Hunch on it, then start again for a new code |
 
 For more help, see [Support](../SUPPORT.md). Report security problems as [SECURITY.md](../SECURITY.md) describes.

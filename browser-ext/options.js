@@ -21,11 +21,21 @@ $('form').addEventListener('submit', async (event) => {
 
 async function refresh() {
   const { connected } = (await chrome.runtime.sendMessage({ type: 'status' }).catch(() => null)) || {};
-  const { ingestToken } = await chrome.storage.local.get('ingestToken');
+  const { pairCode, pairDenied } = await chrome.storage.local.get(['pairCode', 'pairDenied']);
   $('status').textContent = connected ? 'Connected to the desktop app.'
-    : ingestToken ? 'Not connected. Check that Hunch is open and has this extension ID.'
-    : 'Not connected yet. Follow the two steps below.';
+    : pairCode ? `Click Allow in Hunch on this computer. It should show the code ${pairCode}.`
+    : pairDenied ? 'Blocked in the desktop app. Press Connect to ask again.'
+    : 'Not connected. Open Hunch on this computer and this connects by itself.';
+  $('retry').hidden = Boolean(connected || pairCode);
   $('status').className = connected ? 'on' : '';
 }
+$('retry').addEventListener('click', async () => {
+  await chrome.runtime.sendMessage({ type: 'connect' }).catch(() => null);
+  setTimeout(refresh, 1000);
+});
+
+// Opening this page is asking to connect, unless it was refused before.
+const { pairDenied } = await chrome.storage.local.get('pairDenied');
+if (!pairDenied) chrome.runtime.sendMessage({ type: 'status' }).catch(() => null);
 await refresh();
 setInterval(refresh, 3000);

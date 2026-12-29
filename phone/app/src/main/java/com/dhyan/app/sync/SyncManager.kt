@@ -316,6 +316,27 @@ class SyncManager(
         startActuationMirroring(dispatcher)
 
         client.connect()
+        mirrorJobs.add(scope.launch { followLaptop(client, pk, sidHex, url) })
+    }
+
+    /** The laptop's address changes now and then. While the link is down, look for it and move over by itself. */
+    private suspend fun followLaptop(client: RelayClient, pk: ByteArray, sidHex: String, url: String) {
+        if (!url.startsWith("ws://") || !RelayEndpoint.isPrivateLan(java.net.URI(url).host.orEmpty())) return
+        var wait = 10_000L
+        while (true) {
+            delay(wait)
+            if (client.state.value is SessionState.Connected) {
+                wait = 10_000L
+                continue
+            }
+            val found = LaptopFinder.findPaired(sidHex, pk)
+            if (found != null && found != url) {
+                changeRelayUrl(found)
+                return
+            }
+            // Away from home there is nothing to find, so ask less and less often.
+            wait = (wait * 2).coerceAtMost(300_000L)
+        }
     }
 
     private fun sendNextDeskItem(client: RelayClient) {

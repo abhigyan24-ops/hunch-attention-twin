@@ -160,6 +160,13 @@ ipcMain.handle('storage-health',event=>trusted(event)?core?.diagnostics??null:nu
 ipcMain.handle('ingest-config',event=>{if(!trusted(event))throw Error('unauthorized');return {available:Boolean(ingest),token:ingestToken,port:core?.settings.ingest.port??47821,allowedExtensionIds:[...(core?.settings.ingest.allowedExtensionIds??[])],message:ingestMessage};});
 ipcMain.handle('ingest-copy-token',event=>{if(!trusted(event)||!ingestToken)return false;clipboard.writeText(ingestToken);return true;});
 let settingsWrite=Promise.resolve();
+/** One question, the first time a browser extension asks. After that it connects by itself. */
+async function allowExtension(id:string,code:string){
+ const {response}=await dialog.showMessageBox({type:'question',title:'Connect your browser',message:`Connect the browser extension showing code ${code}?`,detail:'Allow it only if you just installed the Hunch extension and it shows the same code. You will not be asked again.',buttons:['Allow','Block'],defaultId:1,cancelId:1,noLink:true});
+ if(response!==0||!core)return false;
+ const operation=settingsWrite.then(()=>saveAllowedExtensionIds(app.getPath('userData'),core!.settings,[...core!.settings.ingest.allowedExtensionIds,id]).then(()=>true)).catch(()=>false);
+ settingsWrite=operation.then(()=>{});return operation;
+}
 ipcMain.handle('ingest-save-ids',(event,ids:unknown)=>{if(!trusted(event)||!core||!Array.isArray(ids)||!ids.every(id=>typeof id==='string'&&/^[a-p]{32}$/.test(id)))return false;const operation=settingsWrite.then(async()=>{await saveAllowedExtensionIds(app.getPath('userData'),core!.settings,ids);ingest?.setAllowedExtensionIds(ids);return true;}).catch(()=>false);settingsWrite=operation.then(()=>{});return operation;});
 ipcMain.handle('sync-pair',async(event,relay:unknown)=>{if(!trusted(event)||!sync||typeof relay!=='string')return false;return sync.begin(relay).catch(()=>false);});
 ipcMain.handle('sync-confirm',(event,matches:unknown,confirmationId:unknown)=>trusted(event)&&sync&&typeof matches==='boolean'&&typeof confirmationId==='string'?sync.confirm(matches,confirmationId):false);
@@ -250,7 +257,7 @@ app.whenReady().then(async()=>{
    bridge.bus.subscribe(()=>checkFocusState());
   try{
    if(!ingestToken)throw Error('secure_storage_unavailable');
-   ingest=await IngestServer.start({port:core.settings.ingest.port,token:ingestToken,allowedExtensionIds:core.settings.ingest.allowedExtensionIds,onMessage:(client,message)=>{feeds!.accept(client,message);},onConnection:(client,connected)=>feeds!.connection(client,connected)});
+   ingest=await IngestServer.start({port:core.settings.ingest.port,token:ingestToken,allowedExtensionIds:core.settings.ingest.allowedExtensionIds,onMessage:(client,message)=>{feeds!.accept(client,message);},onConnection:(client,connected)=>feeds!.connection(client,connected),onPairRequest:allowExtension});
    ingestMessage='Ready for the VS Code and browser extensions';
    await writeEndpoint(ingest.port,ingestToken).catch(e=>console.warn('[Dhyan] VS Code cannot find the app automatically:',e));
    bridge.bus.subscribe(inputs=>shareHeldItems(inputs));

@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added: devices connect by themselves
+- The browser extension asks the Windows app to connect. You compare a code and allow it once.
+- The phone finds the laptop on the Wi-Fi, so there is no address to type, and reconnects when the laptop's address changes.
+
 ### Changed: Windows pet
 - The floating pet is now a small chip, about a quarter of the area of the old one. It shows the time left in a session, a warning when you drift and how many alerts are held.
 
