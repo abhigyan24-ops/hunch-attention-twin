@@ -120,7 +120,7 @@ async def lifespan(app: FastAPI):
     yield
 
 
-ENGINE_VERSION = "2.0.0"
+ENGINE_VERSION = "2.1.0"
 
 app = FastAPI(
     title="Hunch Attention Digital Twin Sidecar API",
