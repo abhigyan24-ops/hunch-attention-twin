@@ -33,3 +33,15 @@ test('what could not be deleted is retried at the next start, and nothing made s
  assert.equal(fs.existsSync(locked),false);assert.equal(fs.readFileSync(other,'utf8'),'new');
  assert.equal(wipeIfRequested(userData,home),false);
 });
+
+test("the running app's own lock is left alone and is not reported",t=>{
+ const userData=temp(t),home=temp(t),lock=path.join(userData,'lockfile'),marker=path.join(userData,'delete-all-data');
+ fs.writeFileSync(lock,'');fs.writeFileSync(path.join(userData,'events.jsonl'),'old');
+ // What a build without this rule left behind after failing on the lock.
+ fs.writeFileSync(marker,JSON.stringify([lock]));
+ const told=[],held=target=>{if(target===lock)throw Error('EBUSY');fs.rmSync(target,{recursive:true,force:true});};
+ assert.equal(wipeIfRequested(userData,home,names=>told.push(...names),held),true);
+ assert.deepEqual(told,[]);assert.equal(fs.existsSync(marker),false);
+ requestWipe(userData);wipeIfRequested(userData,home,names=>told.push(...names),held);
+ assert.deepEqual(told,[]);assert.equal(fs.existsSync(path.join(userData,'events.jsonl')),false);assert.ok(fs.existsSync(lock));
+});
