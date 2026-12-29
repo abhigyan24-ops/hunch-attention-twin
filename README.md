@@ -108,7 +108,7 @@ On Render, Railway or a similar host, deploy the whole repository (the relay rea
 
 The host provides `PORT` and TLS. Then enter `wss://<your-host>/ws` as the relay address in the Windows app (Connect tab) and in the phone app (Settings). Hosted deployment has not been tried yet. Restarting the relay clears its rooms, and behind a host's proxy all users share one pairing rate limit.
 
-For your own Linux server with Caddy and systemd, see [relay/README.md](relay/README.md).
+For AWS, [relay/aws/README.md](relay/aws/README.md) sets it up with one command. For your own Linux server with Caddy and systemd, see [relay/README.md](relay/README.md).
 
 ### Website
 

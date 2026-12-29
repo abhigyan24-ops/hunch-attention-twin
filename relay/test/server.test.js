@@ -33,3 +33,13 @@ test('rooms and connections are capped', async t => {
  assert.equal(await attempt('a', 'phone'), 'open');
  assert.equal(await attempt('a', 'phone'), 429);
 });
+test('a socket that stops answering pings is dropped and its place can be taken again',async t=>{
+  const relay=createRelayServer({port:0,logger:()=>{},heartbeatMs:50});await relay.ready;t.after(()=>relay.close());
+  const url=`ws://127.0.0.1:${relay.address().port}/ws?room=${'c'.repeat(64)}&device=phone`;
+  const hello=ws=>new Promise((resolve,reject)=>{ws.once('open',resolve);ws.once('error',reject);});
+  const silent=new WebSocket(url,{autoPong:false}),closed=new Promise(resolve=>silent.once('close',resolve));await hello(silent);
+  await closed;
+  const back=new WebSocket(url);await hello(back);
+  await new Promise(resolve=>setTimeout(resolve,200));
+  assert.equal(back.readyState,WebSocket.OPEN);back.close();
+});

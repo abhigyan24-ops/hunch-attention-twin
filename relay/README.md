@@ -16,6 +16,8 @@ The smoke exchanges authenticated hello and encrypted ping/pong/state in both di
 
 Rooms classify from the first laptop pair_offer or a session frame. Rendezvous keeps only the first immutable offer for a late phone, checks join/reveal/confirm order and clears on cancel/expiry. A duplicate/third role in rendezvous aborts the existing pairing with a controlled pair_cancel; in session it rejects only the newcomer. No role is silently replaced. Rendezvous joins are limited to10/min/IP. X-Forwarded-For is trusted only when the actual TCP peer is127.0.0.1 (or IPv4-mapped equivalent), for the Caddy proxy. Logs contain only eight-character room prefix, role, approved type/controlled rejection token and byte count.
 
+For a one-command AWS Lightsail setup with a budget alert and teardown, see [aws/README.md](aws/README.md). The manual steps below are for a server you manage yourself.
+
 ## AWS Option A
 
 Install the full repository at /opt/dhyan on the owner-reviewed Node20 host. Replace `<ELASTIC-IP-with-dashes>.sslip.io` in relay/Caddyfile. Caddy terminates TLS and proxies127.0.0.1:8080; keep that port private. The supplied systemd unit uses an unprivileged user. Review relay/deploy.sh, which checks the layout, installs root test dependencies and relay dependencies, runs tests and configures systemd/Caddy. Do not enable access logging of query strings or pairing secrets. No deployment was run here. Cloud WSS/TLS: not verified on target.

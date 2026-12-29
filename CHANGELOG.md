@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added: relay on AWS
+- `relay/aws/` sets up the relay on Amazon Lightsail with one command, with TLS, a budget alert and a teardown script.
+- The relay drops connections that stop answering, so a phone that changed networks can rejoin.
+
 ### Added: devices connect by themselves
 - The browser extension asks the Windows app to connect. You compare a code and allow it once.
 - The phone finds the laptop on the Wi-Fi, so there is no address to type, and reconnects when the laptop's address changes.
