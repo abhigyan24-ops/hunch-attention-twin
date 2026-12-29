@@ -3,7 +3,7 @@
 Hunch is a developer tool. It should look like one: a small piece of hardware and a terminal, not a toy.
 
 ## Mark
-- `hunch-mark.svg`: a processor with an H in lit lamps, silver pins and circuit traces. Small sizes drop the traces.
+- `hunch-mark.svg`: a chip outline with three pins a side and an H of large lamps. At 32 px and below, the tray and browser icons use a solid H without pins.
 - `hunch-mark-mono.svg`: the chip in one colour, for places that tint icons.
 
 ## Widget and display
