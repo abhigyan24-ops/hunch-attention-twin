@@ -10,6 +10,11 @@ on:
 permissions:
   contents: read
 
+# A newer push makes the older build pointless, and Mac machines are scarce.
+concurrency:
+  group: mac-app-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     strategy:
@@ -35,9 +40,14 @@ jobs:
           python-version: '3.11'
           cache: pip
           cache-dependency-path: engine/requirements.lock.txt
-      # LightGBM loads the OpenMP library, which macOS does not include. PyInstaller copies it into the app.
-      - run: brew install libomp
       - run: pip install -r engine/requirements.lock.txt
+      # LightGBM loads the OpenMP library, which macOS does not include, and PyInstaller copies it into the app.
+      # Homebrew builds it from source on Intel, which takes too long, so use the copy scikit-learn ships.
+      - name: OpenMP for LightGBM
+        run: |
+          lib="$(brew --prefix)/opt/libomp/lib"
+          mkdir -p "$lib"
+          cp "$(python -c 'import os, sklearn; print(os.path.dirname(sklearn.__file__))')/.dylibs/libomp.dylib" "$lib/"
       - run: python -m pytest -q engine/tests
       - name: Freeze engine
         working-directory: engine
