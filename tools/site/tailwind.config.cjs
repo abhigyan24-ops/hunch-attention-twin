@@ -4,9 +4,9 @@ module.exports = Object.assign({
       theme: {
         extend: {
           fontFamily: {
-            sans: ['"JetBrains Mono"', 'monospace'],
-            display: ['"JetBrains Mono"', 'monospace'],
-            mono: ['"JetBrains Mono"', 'monospace'],
+            sans: ['"Geist Mono"', 'monospace'],
+            display: ['"Geist Mono"', 'monospace'],
+            mono: ['"Geist Mono"', 'monospace'],
           },
           colors: {
             // The stock palettes used in the page, retuned to the Hunch brand.

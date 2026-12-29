@@ -9,7 +9,7 @@ const out = fileURLToPath(new URL('../../docs/assets/social-card.png', import.me
 const mark = readFileSync(new URL('../../brand/hunch-mark.svg', import.meta.url), 'utf8');
 const card = `<style>
   body{margin:0;width:1200px;height:630px;background:radial-gradient(circle at 85% 20%,#0f3e35,#0B0D10 60%);
-       color:#fff;font-family:'JetBrains Mono','DejaVu Sans Mono',monospace;position:relative}
+       color:#fff;font-family:'Geist Mono','DejaVu Sans Mono',monospace;position:relative}
   main{position:absolute;left:80px;top:90px}
   .name{font-size:34px;font-weight:800;color:#93FBE6}
   h1{font-size:68px;line-height:1.08;margin:36px 0;letter-spacing:-2px;width:760px}
