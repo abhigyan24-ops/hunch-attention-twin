@@ -424,7 +424,7 @@ fun FocusShieldContent(
                                 modifier = Modifier
                                     .fillMaxHeight()
                                     .fillMaxWidth(holdProgress)
-                                    .background(Color(0xFF6FD3FF).copy(alpha = 0.35f))
+                                    .background(Color(0xFF75F9DF).copy(alpha = 0.35f))
                             )
                         }
                         Text(

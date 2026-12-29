@@ -4,25 +4,25 @@ module.exports = Object.assign({
       theme: {
         extend: {
           fontFamily: {
-            sans: ['"JetBrains Mono"', 'monospace'],
-            display: ['"JetBrains Mono"', 'monospace'],
-            mono: ['"JetBrains Mono"', 'monospace'],
+            sans: ['"Geist Mono"', 'monospace'],
+            display: ['"Geist Mono"', 'monospace'],
+            mono: ['"Geist Mono"', 'monospace'],
           },
           colors: {
             // The stock palettes used in the page, retuned to the Hunch brand.
-            emerald: { 300: '#A9E4FF', 400: '#8FDCFF', 500: '#5CC8FF', 600: '#0A84C1' },
-            cyan: { 400: '#9BDCFF', 500: '#6FD3FF' },
+            emerald: { 300: '#ACFCEC', 400: '#93FBE6', 500: '#63F8DA', 600: '#08A283' },
+            cyan: { 400: '#9FFBE9', 500: '#75F9DF' },
             purple: { 300: '#CFD0FB', 400: '#BFC1FF', 500: '#8B86E0', 600: '#6560C4' },
             amber: { 300: '#F2D5A6', 400: '#EDBB62', 500: '#E0A43A' },
             slate: { 200: '#E2E8EF', 300: '#C3CCD6', 400: '#9AA5B1', 600: '#4A5561' },
             brand: {
               50: '#F0FDF4',
               100: '#DCFCE7',
-              400: '#8FDCFF',
-              500: '#5CC8FF',
+              400: '#93FBE6',
+              500: '#63F8DA',
               600: '#059669',
-              emerald: '#5CC8FF',
-              cyan: '#6FD3FF',
+              emerald: '#63F8DA',
+              cyan: '#75F9DF',
               purple: '#8B86E0',
               amber: '#F59E0B',
               rose: '#F43F5E',

@@ -66,8 +66,8 @@ fun matrixFrame(emotion: PetEmotion, time: Float, progress: Float?): FloatArray 
 internal fun DrawScope.drawMatrix(frame: FloatArray, topLeft: Offset, area: Size, alert: Boolean) {
     val pitch = min(area.width / MATRIX_COLS, area.height / MATRIX_ROWS)
     val origin = topLeft + Offset((area.width - pitch * MATRIX_COLS) / 2f, (area.height - pitch * MATRIX_ROWS) / 2f)
-    val glow = if (alert) Color(0xFFFF9A3D) else Color(0xFF6FD3FF)
-    val core = if (alert) Color(0xFFFFE2BD) else Color(0xFFF2FBFF)
+    val glow = if (alert) Color(0xFFFF9A3D) else Color(0xFF75F9DF)
+    val core = if (alert) Color(0xFFFFE2BD) else Color(0xFFF3FEFC)
     frame.forEachIndexed { i, level ->
         val centre = origin + Offset((i % MATRIX_COLS + .5f) * pitch, (i / MATRIX_COLS + .5f) * pitch)
         drawCircle(Color(0xFF171C22), pitch * .36f, centre)

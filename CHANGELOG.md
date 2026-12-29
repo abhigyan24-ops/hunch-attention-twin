@@ -9,13 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed: Windows pet
-- The floating pet is now a small dot matrix display. It shows the time left in a session, a live trace when idle, a warning when you drift and how many alerts are held.
+- The floating pet is now a small chip, about a quarter of the area of the old one. It shows the time left in a session, a warning when you drift and how many alerts are held.
 
 ### Fixed: Windows pet
 - Pip can be dragged to any part of the screen and onto other monitors, and a drag no longer opens Hunch by mistake.
 
 ### Changed: new look everywhere
-- A developer-tool look on the phone, Windows, website and extensions: a dot matrix display, a new icon, one monospace face, flat panels and a dark theme by default. The rules are in `brand/BRAND.md`.
+- A developer-tool look on the phone, Windows, website and extensions: a processor-chip icon, a dot matrix display, new fonts (Doto and Geist Mono), a mint accent, flat panels and a dark theme by default. The rules are in `brand/BRAND.md`.
 - The Windows app has a status line for connections, numbered navigation, tasks shown as a menu and session length as a level meter.
 - The phone app has the display on its home and running screens, a welcome screen and a daily focus goal.
 

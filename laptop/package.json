@@ -28,6 +28,8 @@
   },
   "devDependencies": {
     "@electron-internal/extract-zip": "file:vendor/electron-extractor",
+    "@fontsource/doto": "^6.0.0",
+    "@fontsource/geist-mono": "^6.0.1",
     "@types/node": "^22.18.12",
     "@types/react": "^19.2.2",
     "@types/react-dom": "^19.2.2",

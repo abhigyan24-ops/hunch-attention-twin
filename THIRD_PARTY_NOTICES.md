@@ -88,3 +88,10 @@ Hunch incorporates third-party open-source software under their respective licen
 |---|---|---|---|
 | Pip Mascot Sprite | Digital attention companion character | Original creation for Hunch | Apache-2.0 |
 | Application Icons & SVGs | App icon, status bar, tray icons | Original project vector assets | Apache-2.0 |
+
+## Fonts
+
+- **Doto**, Copyright 2024 The Doto Project Authors. SIL Open Font License 1.1.
+- **Geist Mono**, Copyright 2024 The Geist Project Authors. SIL Open Font License 1.1.
+
+The licence text is in `third_party/fonts/`.
