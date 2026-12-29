@@ -105,7 +105,7 @@ function PetWindow() {
           heldCount={unavailable ? null : data?.pet.heldCount ?? null}
           reactionLevel={data?.reaction?.level ?? 0}
           celebrating={data?.reaction?.celebrate === true}
-          gaze={data?.reaction?.gaze}
+          session={data?.inputs.declaredSession ?? null}
           onClick={() => window.dhyan.openPanel()}
         >
         {data?.reaction?.level === 2 && data.reaction.message && <div className="pip-actions"><button onClick={() => void window.dhyan.petAction('back')}>Back to task</button><button aria-label="Dismiss nudge" onClick={() => void window.dhyan.petAction('dismiss')}>✕</button></div>}

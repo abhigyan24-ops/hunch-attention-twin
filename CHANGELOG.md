@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed: Windows pet
+- Pip is now a small dot matrix display. It shows the time left in a session, a live trace when idle, a warning when you drift and how many alerts are held.
+
 ### Fixed: Windows pet
 - Pip can be dragged to any part of the screen and onto other monitors, and a drag no longer opens Hunch by mistake.
 

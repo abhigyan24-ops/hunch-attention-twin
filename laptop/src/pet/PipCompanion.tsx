@@ -1,6 +1,7 @@
 import React from 'react';
 import type { PipBehavior } from './petStateMachine';
-import { CloudSpiritCanvas, type SpiritEmotion } from './CloudSpiritCanvas';
+import type { SpiritEmotion } from './CloudSpiritCanvas';
+import { MatrixCore } from './MatrixCore';
 
 export function PipCompanion({
   behavior,
@@ -8,7 +9,7 @@ export function PipCompanion({
   heldCount,
   reactionLevel = 0,
   celebrating = false,
-  gaze,
+  session,
   onClick,
   children
 }: {
@@ -17,7 +18,7 @@ export function PipCompanion({
   heldCount: number | null;
   reactionLevel?: number;
   celebrating?: boolean;
-  gaze?: {x:number;y:number};
+  session: { startedTs: number; plannedMin: number } | null;
   onClick: () => void;
   children?: React.ReactNode;
 }) {
@@ -50,7 +51,7 @@ export function PipCompanion({
         onClick={onClick}
         style={{ background: 'transparent', border: 'none', padding: 0 }}
       >
-        <CloudSpiritCanvas emotion={emotion} gaze={gaze} width={130} height={105} />
+        <MatrixCore emotion={emotion} session={session} held={heldCount} />
       </button>
       <div className="pet-note">
         {speechBubble && (
@@ -58,7 +59,6 @@ export function PipCompanion({
             {speechBubble}
           </p>
         )}
-        {heldCount !== null && heldCount > 0 && <span className="held-badge">{heldCount} held</span>}
         {children}
       </div>
     </div>

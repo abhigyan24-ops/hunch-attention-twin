@@ -82,7 +82,22 @@ button:disabled { opacity: 0.55; cursor: default; }
 /* Pip window */
 /* The window is bigger than Pip (see shared/petGeometry.ts): Pip stays put and notes sit above, or below near the top of a screen. */
 #pip-hitbox { position: relative; width: 220px; height: 340px; overflow: hidden; user-select: none; }
-.pip-avatar { position: absolute; left: 40px; top: 110px; width: 140px; height: 120px; display: grid; place-items: center; }
+.pip-avatar { position: absolute; left: 20px; top: 112px; width: 180px; height: 114px; display: grid; place-items: center; }
+
+/* The hardware module: brushed metal shell, a glass screen, printed labels. */
+.core { display: flex; flex-direction: column; gap: 6px; width: 176px; padding: 8px 8px 7px; border-radius: 14px; text-align: left;
+  background: linear-gradient(160deg, #3a4048 0%, #1b1f25 22%, #0e1014 70%, #23272e 100%);
+  box-shadow: inset 0 1px 0 #ffffff38, inset 0 -1px 0 #000, 0 0 0 1px #050607, 0 8px 16px -6px #000c;
+  font: 700 8px/1 "Cascadia Mono", "JetBrains Mono", Consolas, monospace; letter-spacing: .16em; color: #8b949e; }
+.core-bar { display: flex; align-items: center; gap: 5px; padding: 0 2px; }
+.core-bar b { margin-left: auto; color: #6fd3ff; }
+.core-bar i { width: 5px; height: 5px; border-radius: 50%; background: #5cf08a; box-shadow: 0 0 6px #5cf08a; }
+.core-screen { position: relative; display: grid; place-items: center; padding: 3px 0; border-radius: 7px; background: #05070a; box-shadow: inset 0 2px 6px #000, 0 0 0 1px #000, 0 1px 0 1px #ffffff14; }
+.core-screen::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(115deg, #ffffff16 0%, #ffffff06 34%, transparent 34.5%); }
+.core-foot b { color: #5d646d; }
+.core-foot b.core-held { color: #ffab57; text-shadow: 0 0 6px #ff9a3d88; }
+.core-alert .core-bar b, .core-alert .core-bar i { color: #ffab57; }
+.core-alert .core-bar i { background: #ffab57; box-shadow: 0 0 6px #ffab57; }
 .pet-note { position: absolute; left: 0; right: 0; bottom: 232px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .note-below .pet-note { bottom: auto; top: 232px; }
 
