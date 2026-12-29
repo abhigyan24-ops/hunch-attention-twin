@@ -246,7 +246,7 @@
     #pipHeroStageContainer[data-visible="false"] .animate-spin-slow { animation-play-state: paused; }
     #pipHeroStageContainer[data-emotion="SLEEPY"] .animate-spin-slow { opacity: .35; }
     .pip-hero-btn { min-height: 34px; transition: background-color var(--motion-fast), border-color var(--motion-fast); }
-    .hero-secondary { grid-column: 1 / -1; min-width: 0; width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+    .hero-secondary { grid-column: 1 / -1; width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 20px; }
     .secondary-actions { display: flex; flex-wrap: wrap; gap: 12px; }
     .secondary-actions a { padding: 10px 14px; font-size: 12px; box-shadow: none; }
     .terminal-shimmer { position: relative; overflow: hidden; margin: 0; max-width: 480px; }
@@ -362,7 +362,7 @@
       .device-boundary { padding: 16px; }
     }
     @media (max-width: 767px) {
-      #hero { grid-template-columns: minmax(0, 1fr); padding-top: 108px; text-align: center; gap: 20px; }
+      #hero { grid-template-columns: 1fr; padding-top: 108px; text-align: center; gap: 20px; }
       #hero h1 { font-size: clamp(28px, 8vw, 38px); margin-bottom: 12px; }
       .hero-copy > a { margin-bottom: 14px; font-size: 11px; padding: 6px 12px; }
       .hero-copy > p { font-size: 14px; line-height: 1.6; margin-bottom: 16px; }
