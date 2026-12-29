@@ -1,7 +1,6 @@
 import React from 'react';
 import type { PipBehavior } from './petStateMachine';
-import type { SpiritEmotion } from './CloudSpiritCanvas';
-import { MatrixCore } from './MatrixCore';
+import { MatrixCore, type SpiritEmotion } from './MatrixCore';
 
 export function PipCompanion({
   behavior,

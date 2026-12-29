@@ -5,13 +5,13 @@ export interface Prefs { theme: Theme; goalMin: number; welcomed: boolean; seenS
 
 export const GOALS = [60, 120, 180, 240] as const;
 const KEY = 'hunch.prefs';
-const DEFAULTS: Prefs = { theme: 'system', goalMin: 120, welcomed: false, seenSession: 0 };
+const DEFAULTS: Prefs = { theme: 'dark', goalMin: 120, welcomed: false, seenSession: 0 };
 
 export function parsePrefs(raw: string | null): Prefs {
   try {
     const saved = JSON.parse(raw ?? '{}') as Partial<Prefs>;
     return {
-      theme: saved.theme === 'light' || saved.theme === 'dark' ? saved.theme : 'system',
+      theme: saved.theme === 'light' || saved.theme === 'system' ? saved.theme : 'dark',
       goalMin: (GOALS as readonly number[]).includes(saved.goalMin ?? 0) ? (saved.goalMin as number) : DEFAULTS.goalMin,
       welcomed: saved.welcomed === true,
       seenSession: Number.isFinite(saved.seenSession) ? (saved.seenSession as number) : 0,

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import type { SpiritEmotion } from './CloudSpiritCanvas';
+export type SpiritEmotion = 'CURIOUS' | 'FOCUSED' | 'HAPPY' | 'SLEEPY' | 'DISTRACTED' | 'SURPRISED' | 'POUTING';
 
 /** Pip as a small piece of hardware: a dot matrix display that shows the timer, or a live signal when idle. */
 export const COLS = 31;
@@ -108,15 +108,12 @@ function draw(ctx: CanvasRenderingContext2D, state: MatrixState, t: number, widt
   ctx.globalAlpha = 1;
 }
 
-const TASKS: Record<string, string> = { coding: 'CODE', docs: 'WRITE', learning: 'STUDY' };
+type Session = { task?: string; startedTs: number; plannedMin: number };
 
-export function MatrixCore({ emotion, session, held }: {
-  emotion: SpiritEmotion;
-  session: { task?: string; startedTs: number; plannedMin: number } | null;
-  held: number | null;
-}) {
+/** The lamps on their own, at any width. */
+export function MatrixScreen({ emotion, session, width = 155 }: { emotion: SpiritEmotion; session: Session | null; width?: number }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const width = 155, height = Math.round((width / COLS) * ROWS);
+  const height = Math.round((width / COLS) * ROWS);
   useEffect(() => {
     const el = canvas.current;
     const ctx = el?.getContext('2d');
@@ -135,14 +132,19 @@ export function MatrixCore({ emotion, session, held }: {
     // Twelve frames a second looks like a hardware display and costs little on a laptop battery.
     const timer = setInterval(paint, still ? 1000 : 83);
     return () => clearInterval(timer);
-  }, [emotion, session?.startedTs, session?.plannedMin, height]);
+  }, [emotion, session?.startedTs, session?.plannedMin, width, height]);
+  return <canvas ref={canvas} aria-hidden="true" style={{ width, maxWidth: '100%', height: 'auto', aspectRatio: `${COLS} / ${ROWS}`, display: 'block' }} />;
+}
 
+const TASKS: Record<string, string> = { coding: 'CODE', docs: 'WRITE', learning: 'STUDY' };
+
+export function MatrixCore({ emotion, session, held }: { emotion: SpiritEmotion; session: Session | null; held: number | null }) {
   const alert = emotion === 'DISTRACTED' || emotion === 'POUTING' || emotion === 'SURPRISED';
   const mode = alert ? 'DRIFT' : session ? 'FOCUS' : emotion === 'SLEEPY' ? 'SLEEP' : emotion === 'HAPPY' ? 'DONE' : 'READY';
   return (
     <span className={alert ? 'core core-alert' : 'core'} aria-hidden="true">
       <span className="core-bar"><i />HUNCH<b>{mode}</b></span>
-      <span className="core-screen"><canvas ref={canvas} style={{ width, height, display: 'block' }} /></span>
+      <span className="core-screen"><MatrixScreen emotion={emotion} session={session} /></span>
       <span className="core-bar core-foot">
         <span>{session ? TASKS[session.task ?? ''] ?? 'FOCUS' : new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })}</span>
         <b className={held ? 'core-held' : undefined}>HELD {String(Math.min(held ?? 0, 99)).padStart(2, '0')}</b>

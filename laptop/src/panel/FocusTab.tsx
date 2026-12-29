@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { CloudSpiritCanvas, type SpiritEmotion } from '../pet/CloudSpiritCanvas';
+import { MatrixScreen, type SpiritEmotion } from '../pet/MatrixCore';
 import type { UiSnapshot } from '../shared/ui';
 import type { PetView } from '../pet/petStateMachine';
 import { FocusSound } from './FocusSound';
@@ -105,32 +105,27 @@ function useTimeLeft(session: Session | null) {
   };
 }
 
-/** Pip's sky: the status at a glance, and the countdown while a session runs. */
-function Sky({ data, unavailable, bubble, session, onEnd }: {
+/** The display: status at a glance, and the countdown while a session runs. */
+function Display({ data, unavailable, bubble, session, onEnd }: {
   data: UiSnapshot | null; unavailable: boolean; bubble: string | null; session: Session | null; onEnd: () => void;
 }) {
   const time = useTimeLeft(session);
   return (
-    <section className={session ? 'sky-stage running' : 'sky-stage'}>
-      <div className="orbit">
-        {time && (
-          <svg viewBox="0 0 200 200" role="progressbar" aria-label="Session progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(time.percent)}>
-            <circle cx="100" cy="100" r="94" pathLength="100" />
-            <circle className="fill" cx="100" cy="100" r="94" pathLength="100" strokeDasharray={`${Math.max(0.5, time.percent)} 100`} />
-          </svg>
-        )}
-        <CloudSpiritCanvas emotion={(data?.pet.behavior && EMOTION[data.pet.behavior]) || 'CURIOUS'} width={180} height={128} interactive />
+    <section className={session ? 'display running' : 'display'}>
+      <div className="led-screen">
+        <MatrixScreen emotion={(data?.pet.behavior && EMOTION[data.pet.behavior]) || 'CURIOUS'} session={session} width={341} />
       </div>
       {time && session ? (
         <>
-          <p className="session-clock" role="timer">{time.clock}</p>
+          <p className="sr-only" role="timer">{time.clock}</p>
+          <span className="sr-only" role="progressbar" aria-label="Session progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(time.percent)} />
           <h1>{session.task === 'unknown' ? 'Focus session' : `${taskLabel(session.task)} session`}</h1>
           <p aria-live="polite">{bubble ?? petStatus(data?.pet, unavailable)}</p>
           <button className="button on-sky" onClick={onEnd}>End session</button>
         </>
       ) : (
         <>
-          <h1>Pip</h1>
+          <h1>Ready</h1>
           <p aria-live="polite">{bubble ?? petStatus(data?.pet, unavailable)}</p>
         </>
       )}
@@ -210,7 +205,7 @@ export function FocusTab({ data, unavailable, bubble, summary, onConnect, goalMi
   return (
     <div className="columns">
       <div className="stack">
-        <Sky data={data} unavailable={unavailable} bubble={bubble} session={session} onEnd={() => void end()} />
+        <Display data={data} unavailable={unavailable} bubble={bubble} session={session} onEnd={() => void end()} />
 
         {finished && !session && (
           <SessionDone record={finished} onClose={onFinishedSeen} onBreak={() => { void window.dhyan.petAction('break15'); setNotice('Break started. Pip will not nudge you for 15 minutes.'); onFinishedSeen(); }} />
