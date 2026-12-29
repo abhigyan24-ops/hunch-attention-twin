@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed: found on Windows
+- The widget and the dot display showed 99 minutes for any session longer than that.
+- Routine engine start-up lines were written to the error log as warnings.
+
 ### Fixed: engine left running
 - If the desktop app crashed or was forced to close, the engine stayed running and the next start said the port was in use. The engine now stops when the app is gone.
 

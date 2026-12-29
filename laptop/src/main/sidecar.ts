@@ -35,6 +35,11 @@ export interface TwinState {
  ts: number;
 }
 
+/** What the engine wrote that is worth a warning: everything except its routine lines, which arrive in colour. */
+export function engineProblems(output: string): string {
+ return output.replace(/\x1b\[[0-9;]*m/g, '').split(/\r?\n/).filter(line => line.trim() && !/^\s*INFO\b/.test(line)).join('\n').trim();
+}
+
 /** Events kept while the engine is down. At one event every few seconds this covers a couple of hours. */
 const MAX_BUFFERED = 5000;
 const BATCH = 200;
@@ -164,8 +169,8 @@ export class SidecarManager {
      {cwd: this.projectRoot, env: this.engineEnv(false), stdio: ['ignore', 'ignore', 'pipe'], detached: ownGroup});
   this.process = child;
   child.stderr?.on('data', (d: Buffer) => {
-   const text = d.toString().trim();
-   if (text && !text.includes('INFO:')) console.warn('[Engine]', text);
+   const text = engineProblems(d.toString());
+   if (text) console.warn('[Engine]', text);
   });
   child.on('error', error => {
    console.warn('[Engine] Could not start:', error.message);

@@ -18,3 +18,11 @@ test('the progress row follows the session',()=>{
  const row=done=>matrixFrame({emotion:'FOCUSED',timer:{secondsLeft:60,done}},0).slice((ROWS-1)*COLS).filter(v=>v>.5).length;
  assert.equal(row(0),0);assert.equal(row(1),COLS);assert.ok(row(.5)>13&&row(.5)<18);
 });
+test('a session over 99 minutes shows all three digits',()=>{
+ const at=minutes=>matrixFrame({emotion:'FOCUSED',timer:{secondsLeft:minutes*60,done:0}},0);
+ assert.notDeepEqual(at(119),at(99));
+ // The last column is only lit when the sixth character is drawn.
+ const last=frame=>Array.from({length:ROWS-1},(_,y)=>frame[y*COLS+COLS-1]).some(v=>v>0);
+ assert.ok(last(at(120))||last(matrixFrame({emotion:'FOCUSED',timer:{secondsLeft:119*60+52,done:0}},0)));
+ assert.equal(last(at(25)),false);
+});

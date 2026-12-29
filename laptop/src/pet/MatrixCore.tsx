@@ -44,9 +44,10 @@ export function matrixFrame({ emotion, timer }: MatrixState, t: number): number[
   }
   if (timer) {
     const s = Math.max(0, Math.ceil(timer.secondsLeft));
-    const minutes = Math.min(99, Math.floor(s / 60));
+    const minutes = Math.min(999, Math.floor(s / 60));
     const text = `${String(minutes).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
-    let x = 2;
+    // A session of 100 minutes or more needs a sixth character, which fills the display edge to edge.
+    let x = text.length > 5 ? 0 : 2;
     for (const ch of text) {
       const glyph = GLYPHS[ch];
       const dim = ch === ':' && Math.floor(t) % 2 ? 0.35 : 1;
@@ -174,7 +175,7 @@ export function ChipPet({ emotion, session, held }: { emotion: SpiritEmotion; se
         <rect className="chip-track" x="13" y="13" width="46" height="46" rx="6" pathLength="100" />
         {done > 0 && <rect className="chip-progress" x="13" y="13" width="46" height="46" rx="6" pathLength="100" strokeDasharray={`${done * 100} 100`} />}
         {state === 'focus' && <>
-          <text className="chip-big" x="36" y="39">{String(Math.min(99, Math.floor(left / 60))).padStart(2, '0')}</text>
+          <text className="chip-big" x="36" y="39" {...(left >= 6000 && { textLength: 40, lengthAdjust: 'spacingAndGlyphs' })}>{String(Math.floor(left / 60)).padStart(2, '0')}</text>
           <text className="chip-small" x="36" y="52">:{String(left % 60).padStart(2, '0')}</text>
         </>}
         {state === 'alert' && <><text className="chip-big" x="36" y="39">!</text><text className="chip-small" x="36" y="52">DRIFT</text></>}
