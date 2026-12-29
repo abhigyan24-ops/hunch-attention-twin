@@ -82,8 +82,12 @@ export function renderCloudSpirit(
 
   ctx.fillStyle = bodyGrad;
   ctx.beginPath();
+  // moveTo starts each circle on its own, so no straight edge is drawn between them.
+  ctx.moveTo(2, 6);
   ctx.arc(-20, 6, 22, 0, Math.PI * 2); // Left puff
+  ctx.moveTo(42, 6);
   ctx.arc(20, 6, 22, 0, Math.PI * 2);  // Right puff
+  ctx.moveTo(26, -11);
   ctx.arc(0, -11, 26, 0, Math.PI * 2); // Top center dome
   if (ctx.roundRect) {
     ctx.roundRect(-30, -5, 60, 30, 15);  // Base bridge

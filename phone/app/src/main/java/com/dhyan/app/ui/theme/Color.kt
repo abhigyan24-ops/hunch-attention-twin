@@ -16,30 +16,30 @@ data class DhyanPalette(
 )
 
 val LightPalette = DhyanPalette(
-    background = Color(0xFFF7F8FA), surface = Color.White, low = Color(0xFFF1F3F7),
-    high = Color(0xFFE9EEF4), variant = Color(0xFFEAEEF4), text = Color(0xFF121417),
-    muted = Color(0xFF56606E), primary = Color(0xFF121417), onPrimary = Color.White,
-    primaryContainer = Color(0xFFE8F3E8), onPrimaryContainer = Color(0xFF2E6F40),
-    secondary = Color(0xFF8D6E63), onSecondary = Color.White,
-    secondaryContainer = Color(0xFFEFEBE4), onSecondaryContainer = Color(0xFF59473F),
-    tertiary = Color(0xFF5558D6), onTertiary = Color.White,
-    tertiaryContainer = Color(0xFFE9EAF8), onTertiaryContainer = Color(0xFF3B3D88),
-    error = Color(0xFFBA1A1A), onError = Color.White,
-    errorContainer = Color(0xFFFFDAD6), onErrorContainer = Color(0xFF410002),
-    outline = Color(0xFF7B8491), outlineVariant = Color(0xFFEAEEF4)
+    background = Color(0xFFF3F5F2), surface = Color.White, low = Color(0xFFECF0EB),
+    high = Color(0xFFE5EAE4), variant = Color(0xFFE1E7E0), text = Color(0xFF15201A),
+    muted = Color(0xFF4C5A52), primary = Color(0xFF1E5631), onPrimary = Color.White,
+    primaryContainer = Color(0xFFE2F1DE), onPrimaryContainer = Color(0xFF1E5631),
+    secondary = Color(0xFF7A4A12), onSecondary = Color.White,
+    secondaryContainer = Color(0xFFF3EBDC), onSecondaryContainer = Color(0xFF6B330B),
+    tertiary = Color(0xFF453FA8), onTertiary = Color.White,
+    tertiaryContainer = Color(0xFFE6E7F8), onTertiaryContainer = Color(0xFF312E81),
+    error = Color(0xFFB3261E), onError = Color.White,
+    errorContainer = Color(0xFFFBE9E7), onErrorContainer = Color(0xFF410002),
+    outline = Color(0xFF6F7D74), outlineVariant = Color(0xFFDDE3DD)
 )
 val DarkPalette = DhyanPalette(
-    background = Color(0xFF11151B), surface = Color(0xFF1B2028), low = Color(0xFF212832),
-    high = Color(0xFF2B3440), variant = Color(0xFF303C4B), text = Color(0xFFF1F4F8),
-    muted = Color(0xFFC1CBD7), primary = Color(0xFFF1F4F8), onPrimary = Color(0xFF121417),
-    primaryContainer = Color(0xFF243F2D), onPrimaryContainer = Color(0xFFB9E9BE),
-    secondary = Color(0xFFD9C2B5), onSecondary = Color(0xFF31231D),
-    secondaryContainer = Color(0xFF42362E), onSecondaryContainer = Color(0xFFF1DFCF),
+    background = Color(0xFF0E1512), surface = Color(0xFF19211C), low = Color(0xFF1E2722),
+    high = Color(0xFF26312B), variant = Color(0xFF2F3B34), text = Color(0xFFEEF3EF),
+    muted = Color(0xFFB3C0B8), primary = Color(0xFFA5E08D), onPrimary = Color(0xFF10240F),
+    primaryContainer = Color(0xFF21381F), onPrimaryContainer = Color(0xFFBDEBA9),
+    secondary = Color(0xFFE5C28E), onSecondary = Color(0xFF33230D),
+    secondaryContainer = Color(0xFF3B2F1D), onSecondaryContainer = Color(0xFFF2D5A6),
     tertiary = Color(0xFFBFC1FF), onTertiary = Color(0xFF28295F),
-    tertiaryContainer = Color(0xFF313359), onTertiaryContainer = Color(0xFFE5E4FF),
+    tertiaryContainer = Color(0xFF2A2B4A), onTertiaryContainer = Color(0xFFCFD0FB),
     error = Color(0xFFFFB4AB), onError = Color(0xFF690005),
-    errorContainer = Color(0xFF542420), onErrorContainer = Color(0xFFFFDAD6),
-    outline = Color(0xFF8B98AA), outlineVariant = Color(0xFF364151)
+    errorContainer = Color(0xFF43201D), onErrorContainer = Color(0xFFFFDAD6),
+    outline = Color(0xFF8A9A90), outlineVariant = Color(0xFF2F3B34)
 )
 
 

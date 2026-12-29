@@ -125,11 +125,14 @@ button:disabled { opacity: 0.55; cursor: default; }
 }
 
 
+.wordmark { display: flex; align-items: center; gap: 8px; }
+.wordmark img { width: 32px; height: 32px; }
+
 /* Layout */
 .app { min-height: 100vh; background: var(--bg); display: grid; grid-template-columns: 168px minmax(0, 1fr); }
 .wind-down { --mint-accent: #d9902f; }
 .rail { position: sticky; top: 0; height: 100vh; padding: 24px 12px; display: flex; flex-direction: column; gap: 4px; border-right: 1px solid var(--border); user-select: none; }
-.wordmark { font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; padding: 0 12px 20px; }
+.wordmark { font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; padding: 0 8px 20px; }
 .rail button { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 0; border-radius: 10px; background: transparent; color: var(--text-muted); font-weight: 600; text-align: left; }
 .rail button:hover { background: var(--sunken); color: var(--text-main); }
 .rail button[aria-current] { background: var(--mint-bg); color: var(--mint-text); }

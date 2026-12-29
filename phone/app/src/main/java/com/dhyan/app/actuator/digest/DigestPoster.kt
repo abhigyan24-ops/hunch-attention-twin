@@ -48,7 +48,7 @@ class AndroidDigestPoster(private val context: Context) : DigestPoster {
 
         // Public version shown on lock screen — count only, no details
         val publicVersion = NotificationCompat.Builder(context, ActuatorConfig.CHANNEL_DIGEST)
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setSmallIcon(com.dhyan.app.R.drawable.ic_stat_hunch)
             .setContentTitle(content.title)
             .setContentText("Unlock to see details")
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
@@ -56,7 +56,7 @@ class AndroidDigestPoster(private val context: Context) : DigestPoster {
 
         // Main notification (VISIBILITY_PRIVATE)
         val builder = NotificationCompat.Builder(context, ActuatorConfig.CHANNEL_DIGEST)
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setSmallIcon(com.dhyan.app.R.drawable.ic_stat_hunch)
             .setContentTitle(content.title)
             .setContentText(content.summaryLine)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)

@@ -17,6 +17,7 @@ import { SimulateTab } from './SimulateTab';
 import { useEngine, type Circadian, type HumanSummary } from './engine';
 import type { DhyanUi, UiSnapshot } from '../shared/ui';
 import './style.css';
+import mark from '../../../brand/hunch-mark.svg?no-inline';
 
 declare global {
   interface Window {
@@ -159,7 +160,7 @@ function Panel() {
   return (
     <div className={windDown ? 'app wind-down' : 'app'}>
       <nav className="rail" aria-label="Main">
-        <span className="wordmark">Hunch</span>
+        <span className="wordmark"><img src={mark} alt="" />Hunch</span>
         {TABS.map(([key, label]) => (
           <button key={key} aria-current={tab === key ? 'page' : undefined} onClick={() => setTab(key)}>
             <svg viewBox="0 0 24 24" aria-hidden="true">{ICONS[key]}</svg>

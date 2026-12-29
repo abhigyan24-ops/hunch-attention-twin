@@ -190,7 +190,7 @@ class DhyanForegroundService : Service() {
         return builder
             .setContentTitle(getString(R.string.notif_title))
             .setContentText(getString(R.string.notif_text))
-            .setSmallIcon(android.R.drawable.ic_menu_info_details)
+            .setSmallIcon(com.dhyan.app.R.drawable.ic_stat_hunch)
             .setOngoing(true)
             .build()
     }

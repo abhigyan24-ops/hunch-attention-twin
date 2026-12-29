@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed: new look everywhere
+- A new logo: Pip the cloud in a night sky, with an amber dot for a held alert. It is used on the phone, Windows, the browser extension and the VS Code extension. The rules are in `brand/BRAND.md`.
+- The phone app has a redesigned home and running screen, a welcome screen, a daily focus goal and new colors.
+- The website uses the same colors and logo, with a new share picture.
+
 ### Added: desktop app
 - A redesigned Focus screen. Pip has a night-sky stage that shows the countdown as a ring during a session.
 - A daily focus goal with a progress ring, and a count of the days you reached it in the past week.

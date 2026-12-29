@@ -6,7 +6,20 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Process
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.ui.semantics.Role
+import com.dhyan.app.ui.components.DailyGoalCard
+import com.dhyan.app.ui.components.PipSky
+import com.dhyan.app.ui.components.Sky
+import com.dhyan.app.ui.components.pastelSurface
+import com.dhyan.app.ui.pet.PetEmotion
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -174,12 +187,17 @@ fun LiveDigestContent(
             RunningSessionCard(
                 task = session.task.wire,
                 secondsLeft = (sessionEndMs - nowMs) / 1000L,
+                progress = ((nowMs - session.startedTs) / (session.plannedMin * 60_000.0)).toFloat(),
                 blockerOn = blockerOn,
                 canHold = trustStatus.notificationAccess && !uiState.killSwitchActive,
                 onTurnOnBlocking = { trustPrompt = TrustCapability.ADVANCED_CONTEXT },
                 onEnd = onEndFocusSession
             )
         } else {
+            PipSky(PetEmotion.CURIOUS) {
+                Text("Ready when you are", style = MaterialTheme.typography.titleLarge)
+                Text("Pip is waiting for your next session.", style = MaterialTheme.typography.bodyMedium, color = Sky.Muted)
+            }
             StartSessionCard(onStartFocusSession)
         }
 
@@ -205,16 +223,12 @@ fun LiveDigestContent(
             }
         }
 
-        PastelSquircleCard(tone = PastelTone.SAND) {
-            Text("Today", style = MaterialTheme.typography.titleMedium)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                TodayNumber("${today.focusMinutes}", if (today.focusMinutes == 1) "minute focused" else "minutes focused", Modifier.weight(1f))
-                TodayNumber("${today.notificationsHeld}", if (today.notificationsHeld == 1) "alert held" else "alerts held", Modifier.weight(1f))
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                TodayNumber("${today.appsBlocked}", "apps blocked", Modifier.weight(1f))
-                TodayNumber("${today.scrollsInterrupted}", "long scrolls stopped", Modifier.weight(1f))
-            }
+        DailyGoalCard(today.focusMinutes)
+
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            TodayNumber("${today.notificationsHeld}", if (today.notificationsHeld == 1) "alert held" else "alerts held", PastelTone.SKY, Modifier.weight(1f))
+            TodayNumber("${today.appsBlocked}", "apps blocked", PastelTone.LAVENDER, Modifier.weight(1f))
+            TodayNumber("${today.scrollsInterrupted}", "scrolls stopped", PastelTone.SAND, Modifier.weight(1f))
         }
 
         PocketParkCard()
@@ -230,45 +244,67 @@ fun LiveDigestContent(
 
 @Composable
 private fun RunningSessionCard(
-    task: String, secondsLeft: Long, blockerOn: Boolean, canHold: Boolean,
+    task: String, secondsLeft: Long, progress: Float, blockerOn: Boolean, canHold: Boolean,
     onTurnOnBlocking: () -> Unit, onEnd: () -> Unit
 ) {
-    PastelSquircleCard(tone = PastelTone.SAGE) {
-        StatusPillBadge(task.replaceFirstChar { it.uppercase() }, active = true)
+    PipSky(PetEmotion.FOCUSED, progress = progress) {
         Text(String.format(java.util.Locale.US, "%d:%02d", secondsLeft / 60, secondsLeft % 60),
-            style = MaterialTheme.typography.displayMedium)
+            style = MaterialTheme.typography.displayLarge)
+        Text("${task.replaceFirstChar { it.uppercase() }} session", style = MaterialTheme.typography.titleLarge)
         Text(
             if (canHold) "Alerts wait until the session ends. Calls, codes and trusted senders still come through."
             else "The timer is running, but alerts are not being held.",
-            style = MaterialTheme.typography.bodyMedium
+            style = MaterialTheme.typography.bodyMedium, color = Sky.Muted
         )
-        if (!blockerOn) TextButton(onClick = onTurnOnBlocking) { Text("Also block distracting apps") }
-        OutlinedButton(onClick = onEnd, modifier = Modifier.fillMaxWidth()) { Text("End session") }
+        if (!blockerOn) TextButton(onClick = onTurnOnBlocking,
+            colors = ButtonDefaults.textButtonColors(contentColor = Sky.Leaf)) { Text("Also block distracting apps") }
+        OutlinedButton(onClick = onEnd, modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = Sky.Text),
+            border = BorderStroke(1.dp, Sky.Text.copy(alpha = .35f))) { Text("End session") }
     }
 }
+
+private val TASKS = listOf(
+    Triple("coding", "Coding", PastelTone.SAGE),
+    Triple("studying", "Studying", PastelTone.LAVENDER),
+    Triple("writing", "Writing", PastelTone.SAND)
+)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun StartSessionCard(onStart: (Double, String) -> Unit) {
     var minutes by rememberSaveable { mutableIntStateOf(25) }
     var task by rememberSaveable { mutableStateOf("coding") }
-    PastelSquircleCard(tone = PastelTone.LAVENDER) {
-        Text("What are you\nworking on?", style = MaterialTheme.typography.headlineLarge)
-        FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-            listOf("coding" to "Coding", "studying" to "Studying", "writing" to "Writing").forEach { (wire, label) ->
-                ContextChip(label, task == wire, { task = wire })
+    PastelSquircleCard {
+        Text("What are you working on?", style = MaterialTheme.typography.titleLarge)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TASKS.forEach { (wire, label, tone) ->
+                val selected = task == wire
+                Surface(
+                    Modifier.weight(1f).heightIn(min = 64.dp)
+                        .selectable(selected, role = Role.RadioButton, onClick = { task = wire }),
+                    shape = RoundedCornerShape(16.dp), color = pastelSurface(tone),
+                    border = if (selected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null
+                ) {
+                    Box(contentAlignment = Alignment.Center) { Text(label, style = MaterialTheme.typography.titleSmall) }
+                }
             }
         }
-        FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-            listOf(15, 25, 45, 60).forEach { ContextChip("$it min", minutes == it, { minutes = it }) }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(15, 25, 45, 60).forEach { option ->
+                val selected = minutes == option
+                Surface(
+                    Modifier.weight(1f).heightIn(min = 48.dp)
+                        .selectable(selected, role = Role.RadioButton, onClick = { minutes = option }),
+                    shape = RoundedCornerShape(50),
+                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
+                    contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                ) {
+                    Box(contentAlignment = Alignment.Center) { Text("$option min", style = MaterialTheme.typography.labelLarge) }
+                }
+            }
         }
-        Button(onClick = { onStart(minutes.toDouble(), task) }, modifier = Modifier.fillMaxWidth()) {
+        Button(onClick = { onStart(minutes.toDouble(), task) }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
             Text("Start $minutes minutes")
         }
     }
@@ -280,10 +316,12 @@ private fun SetupChip(label: String, done: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun TodayNumber(value: String, label: String, modifier: Modifier) {
-    Column(modifier) {
-        Text(value, style = MaterialTheme.typography.headlineLarge)
-        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun TodayNumber(value: String, label: String, tone: PastelTone, modifier: Modifier) {
+    Surface(modifier, shape = RoundedCornerShape(20.dp), color = pastelSurface(tone)) {
+        Column(Modifier.padding(14.dp)) {
+            Text(value, style = MaterialTheme.typography.headlineMedium)
+            Text(label, style = MaterialTheme.typography.bodySmall)
+        }
     }
 }
 

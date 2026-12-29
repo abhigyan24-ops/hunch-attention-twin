@@ -42,7 +42,7 @@ fun PastelSquircleCard(
     modifier: Modifier = Modifier, tone: PastelTone = PastelTone.WHITE,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    Surface(modifier, shape = RoundedCornerShape(28.dp), color = pastelSurface(tone),
+    Surface(modifier, shape = RoundedCornerShape(24.dp), color = pastelSurface(tone),
         contentColor = MaterialTheme.colorScheme.onSurface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
         Column(Modifier.fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -217,26 +217,27 @@ fun FloatingCapsuleNavBar(selected: Int, onSelect: (Int) -> Unit, modifier: Modi
     Surface(modifier.widthIn(max = 480.dp).fillMaxWidth(), shape = RoundedCornerShape(36.dp),
         color = colors.surface, shadowElevation = 10.dp, border = BorderStroke(1.dp, colors.outlineVariant)) {
         Row(Modifier.padding(7.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            listOf("Focus", "Insights", "Lab").forEachIndexed { index, label ->
+            listOf("Focus", "Insights", "What-if").forEachIndexed { index, label ->
                 Column(Modifier.weight(1f).heightIn(min = 62.dp)
                     .background(if (selected == index) colors.primaryContainer else Color.Transparent, CircleShape)
                     .selectable(selected == index, role = Role.Tab, onClick = { onSelect(index) })
-                    .testTag("nav-${label.lowercase()}").padding(vertical = 9.dp),
+                    .testTag("nav-${listOf("live", "insights", "simulate")[index]}").padding(vertical = 9.dp),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    val tint = if (selected == index) colors.onPrimaryContainer else colors.onSurfaceVariant
                     Canvas(Modifier.size(22.dp)) {
                         val stroke = 1.8.dp.toPx()
                         when (index) {
-                            0 -> { drawCircle(colors.onSurface, size.width * .38f, style = Stroke(stroke))
-                                drawCircle(colors.onSurface, size.width * .1f) }
-                            2 -> { drawRoundRect(colors.onSurface, cornerRadius = androidx.compose.ui.geometry.CornerRadius(5.dp.toPx()), style = Stroke(stroke))
-                                drawLine(colors.onSurface, Offset(size.width * .25f, size.height * .5f), Offset(size.width * .75f, size.height * .5f), stroke) }
+                            0 -> { drawCircle(tint, size.width * .38f, style = Stroke(stroke))
+                                drawCircle(tint, size.width * .1f) }
+                            2 -> { drawRoundRect(tint, cornerRadius = androidx.compose.ui.geometry.CornerRadius(5.dp.toPx()), style = Stroke(stroke))
+                                drawLine(tint, Offset(size.width * .25f, size.height * .5f), Offset(size.width * .75f, size.height * .5f), stroke) }
                             1 -> repeat(3) { i ->
-                                drawLine(colors.onSurface, Offset(size.width * (i+1) / 4, size.height * .85f),
+                                drawLine(tint, Offset(size.width * (i+1) / 4, size.height * .85f),
                                     Offset(size.width * (i+1) / 4, size.height * (.65f - i * .2f)), stroke, StrokeCap.Round)
                             }
                         }
                     }
-                    Text(label, style = MaterialTheme.typography.labelMedium)
+                    Text(label, style = MaterialTheme.typography.labelMedium, color = tint)
                 }
             }
         }
