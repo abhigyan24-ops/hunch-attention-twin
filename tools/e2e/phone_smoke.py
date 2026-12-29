@@ -12,6 +12,8 @@ import sys
 import time
 import xml.etree.ElementTree as ET
 
+from PIL import Image
+
 PKG = "com.dhyan.app"
 OUT = pathlib.Path("e2e-phone")
 problems = []
@@ -98,10 +100,12 @@ if tap(r"Start \d+ minutes"):
     if tap(r"End session"):
         show("05-end-dialog")
         tap(r"End session", scrolls=0, required=False)
-        show("06-after-session")
+        labels = show("06-after-session")
+        if any(re.search(r"alerts? waiting$", label) and not label.startswith("No ") for label in labels):
+            problems.append("alerts were still waiting after the session ended")
 
 top()
-for name, pattern in (("07-insights", r"Insights.*"), ("08-simulate", r"(Simulate|What if).*")):
+for name, pattern in (("07-insights", r"Insights.*"), ("08-lab", r"Lab")):
     if tap(pattern, scrolls=0):
         show(name)
         swipe()
@@ -121,7 +125,9 @@ if PKG in crashes:
 # Small copies of the screenshots go into the log, so they can be read without downloading anything.
 for png in sorted(OUT.glob("*.png")):
     jpg = png.with_suffix(".jpg")
-    subprocess.run(["convert", str(png), "-resize", "270x", "-quality", "60", str(jpg)], check=True)
+    image = Image.open(png).convert("RGB")
+    image.thumbnail((270, 2000))
+    image.save(jpg, quality=60)
     print(f"SHOT {png.stem} {base64.b64encode(jpg.read_bytes()).decode()}")
 
 for problem in problems:
