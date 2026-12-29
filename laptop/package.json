@@ -9,6 +9,7 @@
     "dev": "electron-vite dev",
     "build": "electron-vite build",
     "dist:win": "electron-vite build && electron-builder --win --publish never",
+    "dist:mac": "electron-vite build && electron-builder --mac --publish never",
     "typecheck": "tsc --noEmit",
     "test": "node --test test/*.test.mjs",
     "check:aw": "node scripts/check-aw.mjs",

@@ -25,6 +25,7 @@ import '@fontsource/geist-mono/latin-700.css';
 import './style.css';
 import { StatusBar } from './StatusBar';
 import mark from '../../../brand/hunch-mark.svg?no-inline';
+import { IS_MAC, modKey } from '../shared/platform';
 
 declare global {
   interface Window {
@@ -149,7 +150,7 @@ function Panel() {
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (!event.ctrlKey || event.altKey || event.metaKey || document.querySelector('dialog.welcome')) return;
+      if (!(IS_MAC ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey) || event.altKey || document.querySelector('dialog.welcome')) return;
       if (event.key.toLowerCase() === 'k') { event.preventDefault(); setPalette((open) => !open); return; }
       const next = TABS[Number(event.key) - 1];
       if (next) { event.preventDefault(); setPalette(false); setTab(next[0]); }
@@ -177,7 +178,7 @@ function Panel() {
     ...(session
       ? [{ id: 'end', label: 'End the focus session', run: () => void end() }]
       : PRESETS.map((p) => ({ id: p.task, label: `Start ${p.minutes} minutes of ${p.task === 'unknown' ? 'focus' : p.label.toLowerCase()}`, run: () => void start(p.task, p.minutes) }))),
-    ...TABS.map(([key, label], i) => ({ id: `tab-${key}`, label: `Open ${label}`, hint: `Ctrl ${i + 1}`, run: () => setTab(key) })),
+    ...TABS.map(([key, label], i) => ({ id: `tab-${key}`, label: `Open ${label}`, hint: modKey(i + 1), run: () => setTab(key) })),
     ...SOUNDS.map(([mode, label]) => ({ id: `sound-${mode}`, label: mode === 'off' ? 'Turn focus sound off' : `Play ${label.toLowerCase()}`, run: () => flowAudioEngine.setMode(mode) })),
     ...MODE_IDS.map((id) => ({ id: `mode-${id}`, label: `Switch to ${MODES[id].label} mode`, run: () => void window.dhyan.petAction(`mode:${id}`) })),
     { id: 'light', label: 'Use the light theme', run: () => update({ theme: 'light' }) },
@@ -189,7 +190,7 @@ function Panel() {
       <StatusBar data={data} mark={mark} onConnect={() => setTab('connect')} onSearch={() => setPalette(true)} />
       <nav className="rail" aria-label="Main">
         {TABS.map(([key, label], i) => (
-          <button key={key} aria-current={tab === key ? 'page' : undefined} aria-keyshortcuts={`Control+${i + 1}`} onClick={() => setTab(key)}>
+          <button key={key} aria-current={tab === key ? 'page' : undefined} aria-keyshortcuts={`${IS_MAC ? 'Meta' : 'Control'}+${i + 1}`} onClick={() => setTab(key)}>
             <span className="key" aria-hidden="true">{i + 1}</span>
             {label}
           </button>

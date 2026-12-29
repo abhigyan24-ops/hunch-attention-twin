@@ -85,7 +85,7 @@ test('exact taxonomy and starter maps', () => {
   const c = read('categories.json');
   assert.deepEqual(c.categories, 'coding docs communication social video short_video games shopping news music learning utility system unknown'.split(' '));
   assert.deepEqual(c.surfaces, 'feed shorts watch chat editor other'.split(' '));
-  for (const map of ['androidPackages','windowsProcesses','domains']) { assert.ok(Object.keys(c[map]).length); for (const value of Object.values(c[map])) assert.ok(c.categories.includes(value)); }
+  for (const map of ['androidPackages','windowsProcesses','macProcesses','domains']) { assert.ok(Object.keys(c[map]).length); for (const value of Object.values(c[map])) assert.ok(c.categories.includes(value)); }
   assert.ok(c.androidPackageNotes.every(note => note.verify === true));
 });
 test('all 20 Appendix A rows, symbols, units, ranges, and priors preserved', () => {
