@@ -21,3 +21,15 @@ test('data is deleted only when asked, and then all of it',t=>{
  requestWipe(userData);assert.equal(wipeIfRequested(userData,home),true);
  assert.deepEqual(fs.readdirSync(userData),[]);assert.deepEqual(fs.readdirSync(home),['Documents']);
 });
+
+test('what could not be deleted is retried at the next start, and nothing made since',t=>{
+ const userData=temp(t),home=temp(t),locked=path.join(userData,'events.jsonl'),other=path.join(userData,'settings.json');
+ fs.writeFileSync(locked,'old');fs.writeFileSync(other,'old');requestWipe(userData);
+ const told=[];
+ wipeIfRequested(userData,home,names=>told.push(...names),target=>{if(target===locked)throw Error('EBUSY');fs.rmSync(target,{recursive:true,force:true});});
+ assert.deepEqual(told,['events.jsonl']);assert.ok(fs.existsSync(locked));assert.equal(fs.existsSync(other),false);
+ fs.writeFileSync(other,'new');
+ assert.equal(wipeIfRequested(userData,home),true);
+ assert.equal(fs.existsSync(locked),false);assert.equal(fs.readFileSync(other,'utf8'),'new');
+ assert.equal(wipeIfRequested(userData,home),false);
+});

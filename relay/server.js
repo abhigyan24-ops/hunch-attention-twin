@@ -6,7 +6,7 @@ import {WebSocket,WebSocketServer} from 'ws';
 import Ajv2020 from 'ajv/dist/2020.js';
 import addFormats from 'ajv-formats';
 const pairing=new Set(['pair_offer','pair_join','pair_reveal','pair_confirm','pair_cancel']);
-const session=new Set(['hello','ping','pong','events','ack','state','pet_event','held_list','command','cmd_ack','error']);
+const session=new Set(['hello','ping','pong','events','ack','state','pet_event','held_list','command','cmd_ack','desk_item','desk_ack','error']);
 const ajv=new Ajv2020({strict:true});addFormats(ajv);
 const validators=new Map([...pairing,'hello','encrypted_frame'].map(name=>[name,ajv.compile(JSON.parse(fs.readFileSync(new URL(`../contracts/sync/schemas/${name}.schema.json`,import.meta.url),'utf8')))]));
 function valid(frame){if(!frame||typeof frame!=='object'||Array.isArray(frame))return false;const validator=validators.get(pairing.has(frame.t)||frame.t==='hello'?frame.t:'encrypted_frame');const result=Boolean(validator?.(frame));if(validator)validator.errors=null;return result;}

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as fs from 'node:fs/promises';
 import os from 'node:os';
+import http from 'node:http';
 import path from 'node:path';
 import {pathToFileURL,fileURLToPath} from 'node:url';
 import {once} from 'node:events';
@@ -44,6 +45,9 @@ test('a browser extension is let in only after the person allows it',async t=>{
  const fresh='c'.repeat(32),origin='chrome-extension://'+fresh;let answer=false;const asked=[];
  const s=await server(t,{onPairRequest:async(extension,code)=>{asked.push([extension,code]);return answer;}});
  const request=()=>new Promise(resolve=>{const ws=new WebSocket(`ws://127.0.0.1:${s.port}/pair`,{origin}),got=[];ws.on('message',data=>got.push(JSON.parse(data)));ws.on('close',()=>resolve(got));});
+ // A broken handshake must not leave the door marked as busy.
+ await new Promise((resolve,reject)=>{const q=http.request({host:'127.0.0.1',port:s.port,path:'/pair',headers:{connection:'Upgrade',upgrade:'websocket',origin,'sec-websocket-key':'bad','sec-websocket-version':'13'}});q.on('response',res=>{res.resume();assert.equal(res.statusCode,400);resolve();});q.on('error',reject);q.end();});
+ assert.equal(asked.length,0);
  assert.equal(await rejected(s,'/pair'),403);assert.equal(await rejected(s,'/pair','https://evil.example'),403);
  const denied=await request();assert.match(denied[0].code,/^\d{4}$/);assert.equal(denied[1].kind,'denied');assert.equal(JSON.stringify(denied).includes(token),false);
  assert.equal(await rejected(s,'/ingest',origin),403);

@@ -8,7 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed: found in review
+- A hosted relay closed the link when the phone sent something to the desk.
+- A malformed request could stop browser extensions from asking to connect until a restart.
+- If some files could not be deleted, Delete all my data forgot to try again and said nothing.
+
 ### Fixed: found on Windows
+- The paired phone card said "Connected" twice, and the pairing screen did not mention that a Public network blocks phones.
 - The widget and the dot display showed 99 minutes for any session longer than that.
 - Routine engine start-up lines were written to the error log as warnings.
 

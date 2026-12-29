@@ -51,8 +51,9 @@ export class IngestServer {
   const id=/^chrome-extension:\/\/([a-p]{32})$/.exec(req.headers.origin??'')?.[1],ask=this.options.onPairRequest;
   // One question at a time, and no more after three refusals, so nothing can nag its way in.
   if(!id||!ask||this.pairing||this.refusals>=3){this.count('pair_rejected');socket.end('HTTP/1.1 403 Forbidden\r\n\r\n');return;}
-  this.pairing=true;
+  // Set inside the callback: a malformed request is turned away without ever reaching it.
   this.wss.handleUpgrade(req,socket,head,ws=>{
+   this.pairing=true;
    const code=String(randomInt(10000)).padStart(4,'0');
    const send=(message:object)=>{if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify(message));};
    ws.on('error',()=>this.count('frame_error'));

@@ -70,6 +70,6 @@ In the desktop app, **Settings** has **Delete history** for past sessions and **
 | An alert did not arrive | Check the held list in the app, then **Bring all back** |
 | Hunch stops in the background | Allow it to ignore battery optimisation. Some phone brands need more |
 | Browser extension says not connected | Check that the Windows app is open, then press Connect on the extension's page |
-| Phone will not pair | Check that both are on the same Wi-Fi and that Windows allowed Hunch on it, then start again for a new code |
+| Phone will not pair | Check that both are on the same Wi-Fi, that Windows has it set as a Private network and that it allowed Hunch, then start again for a new code |
 
 For more help, see [Support](../SUPPORT.md). Report security problems as [SECURITY.md](../SECURITY.md) describes.

@@ -48,3 +48,12 @@ test('session rooms left empty are freed, so strangers cannot use up the room ca
   const until2=async check=>{for(let i=0;i<200&&!check();i++)await new Promise(resolve=>setTimeout(resolve,5));assert.ok(check());};
   for(const id of ['1','2','3','4']){const ws=await connect(s,'laptop',id.repeat(64));ws.send(JSON.stringify(encrypted()));await until2(()=>s.rooms.get(id.repeat(64))?.type==='session');ws.close();await until2(()=>s.rooms.size===0);}
 });
+
+test('a hosted relay forwards a shared item and its acknowledgement and keeps both sockets',async t=>{
+  const s=await setup(t),a=await connect(s),b=await connect(s,'phone');
+  const frame=(type,d)=>({v:1,t:type,d,ctr:1,c:Buffer.alloc(16).toString('base64')});
+  send(a,encrypted());await once(b,'message');
+  const item=once(a,'message');send(b,frame('desk_item','p2l'));assert.equal(JSON.parse((await item)[0]).t,'desk_item');
+  const ack=once(b,'message');send(a,frame('desk_ack','l2p'));assert.equal(JSON.parse((await ack)[0]).t,'desk_ack');
+  assert.equal(a.readyState,WebSocket.OPEN);assert.equal(b.readyState,WebSocket.OPEN);
+});

@@ -186,7 +186,7 @@ ipcMain.handle('sync-confirm',(event,matches:unknown,confirmationId:unknown)=>tr
 ipcMain.handle('sync-unpair',async event=>trusted(event)&&sync?sync.unpair().catch(()=>false):false);
 ipcMain.handle('sync-command',(event,cmd:unknown,args:unknown)=>{if(!trusted(event)||!sync||typeof cmd!=='string'||!args||typeof args!=='object'||Array.isArray(args))return false;return sync.sendCommand(cmd,args as Record<string,unknown>);});
 app.on('second-instance',openPanel);
-if(ownsLock)wipeIfRequested(app.getPath('userData'),app.getPath('home'));
+if(ownsLock)wipeIfRequested(app.getPath('userData'),app.getPath('home'),names=>{void app.whenReady().then(()=>dialog.showMessageBox({type:'warning',title:'Some data is still on this computer',message:'Hunch could not delete everything.',detail:`Still here: ${names.join(', ')}. Close anything that may be using these files, then restart Hunch to try again.`}));});
 const errorLog=createErrorLog(join(app.getPath('userData'),'logs'));
 for(const level of ['warn','error'] as const){const original=console[level].bind(console);console[level]=(...parts:unknown[])=>{errorLog.write(level,...parts);original(...parts);};}
 process.on('uncaughtExceptionMonitor',error=>errorLog.write('error','Crash:',error));
