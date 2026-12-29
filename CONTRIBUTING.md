@@ -64,7 +64,7 @@ cd phone
 
 ---
 
-You need Node.js 22, Python 3.10 or 3.11, and JDK 17 or newer with the Android SDK for the phone app. You only need the tools for the part you change.
+You need Node.js 22, Python 3.11, and JDK 17 or newer with the Android SDK for the phone app. You only need the tools for the part you change.
 
 To see the phone app hold an alert without a second app, start a session and post one from a terminal:
 

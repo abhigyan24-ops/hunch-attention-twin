@@ -41,7 +41,7 @@ The full list is in [PRIVACY.md](docs/PRIVACY.md).
 
 ## Run it
 
-You need Python 3.10 or 3.11, Node.js 22, and Android Studio for the phone app.
+You need Python 3.11, Node.js 22, and Android Studio for the phone app.
 
 ```bash
 # Engine, from the repository root
