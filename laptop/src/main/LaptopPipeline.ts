@@ -78,7 +78,7 @@ export class LaptopPipeline {
   try{
    if(raw.kind==='process'){
     this.lastProcess=raw.ts;const change=this.normalizer.process(raw.process,raw.ts);
-    if(change){if(this.hasProcess)this.switches.push(raw.ts);this.hasProcess=true;this.category=String(change.payload.appCat);this.browserFocused=/^(chrome|msedge|firefox|brave)(\.exe)?$/i.test(raw.process);this.enqueue(change);}
+    if(change){if(this.hasProcess)this.switches.push(raw.ts);this.hasProcess=true;this.category=String(change.payload.appCat);this.browserFocused=/^(chrome|msedge|firefox|brave|safari|google chrome|microsoft edge|brave browser|arc)(\.exe)?$/i.test(raw.process);this.enqueue(change);}
    }else if(raw.kind==='idle'){this.lastIdle=raw.ts;this.idleSec=raw.idleSec;const change=this.normalizer.idleChange(raw.idleSec,raw.ts);if(change)this.enqueue(change);
    }else if(raw.kind==='domain'&&this.browserFocused){this.category=raw.domainCategory;
    }else if(raw.kind==='resume'){this.enqueue({type:'resume_first_edit',source:'vscode',ts:raw.ts,payload:{delayMs:raw.delayMs}});

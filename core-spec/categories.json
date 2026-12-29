@@ -40,6 +40,14 @@
     "msedge.exe": "unknown",
     "chrome.exe": "unknown"
   },
+  "macProcesses": {
+    "Code": "coding",
+    "Cursor": "coding",
+    "Xcode": "coding",
+    "Safari": "unknown",
+    "Google Chrome": "unknown",
+    "Microsoft Edge": "unknown"
+  },
   "domains": {
     "github.com": "coding",
     "youtube.com": "video",

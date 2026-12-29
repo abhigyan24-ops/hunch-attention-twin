@@ -1,4 +1,4 @@
-// Windows-only installer adapter: avoids Electron's native Rust .node extractor.
+// Installer adapter for Windows and macOS: avoids Electron's native Rust .node extractor.
 // Electron verifies the official archive checksum before calling this API.
 const { execFile } = require('node:child_process');
 const path = require('node:path');
@@ -24,9 +24,15 @@ try {
 `;
 
 async function extract(zipPath, options) {
-  if (process.platform !== 'win32') throw new Error('Dhyan laptop installer supports Windows only');
+  if (process.platform !== 'win32' && process.platform !== 'darwin') throw new Error('Hunch desktop builds on Windows and macOS only');
   if (typeof zipPath !== 'string' || !path.isAbsolute(zipPath) || !options || typeof options.dir !== 'string' || !path.isAbsolute(options.dir)) throw new Error('Absolute archive and destination paths required');
   await fs.mkdir(options.dir, { recursive: true });
+  if (process.platform === 'darwin') {
+    // ditto ships with macOS and keeps the symlinks and permissions inside Electron.app.
+    await new Promise((resolve, reject) => execFile('/usr/bin/ditto', ['-x', '-k', zipPath, options.dir], (error, _stdout, stderr) =>
+      error ? reject(new Error(`Electron archive extraction failed: ${stderr.trim() || error.message}`)) : resolve()));
+    return;
+  }
   const executable = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
   const env = { ...process.env, DHYAN_ARCHIVE: zipPath, DHYAN_DESTINATION: options.dir };
   await new Promise((resolve, reject) => execFile(executable, ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', script], { windowsHide: true, env }, (error, _stdout, stderr) =>

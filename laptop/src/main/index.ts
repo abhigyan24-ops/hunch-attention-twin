@@ -100,7 +100,11 @@ function trusted(event:Electron.IpcMainEvent|Electron.IpcMainInvokeEvent){return
 function preferences(){return {preload:fileURLToPath(new URL('../preload/index.cjs',import.meta.url)),contextIsolation:true,nodeIntegration:false,sandbox:true,additionalArguments:[`--schema-version=${SCHEMA_VERSION}`]};}
 function load(window:BrowserWindow,panel:boolean){const guard=(event:Electron.Event,url:string)=>{if(!trustedUrl(url))event.preventDefault();};window.webContents.on('will-navigate',guard);window.webContents.on('will-redirect',guard);window.webContents.setWindowOpenHandler(()=>({action:'deny'}));if(process.env.ELECTRON_RENDERER_URL){const url=new URL(process.env.ELECTRON_RENDERER_URL);if(panel)url.searchParams.set('view','panel');void window.loadURL(url.href);}else void window.loadFile(fileURLToPath(new URL('../renderer/index.html',import.meta.url)),panel?{query:{view:'panel'}}:{});}
 function openPanel(){if(panelWindow){panelWindow.show();panelWindow.focus();return;}panelWindow=new BrowserWindow({width:1180,height:860,minWidth:420,minHeight:560,show:true,autoHideMenuBar:true,title:'Hunch',backgroundColor:nativeTheme.shouldUseDarkColors?'#0B0D10':'#F1F3F5',webPreferences:preferences()});panelWindow.center();panelWindow.show();panelWindow.focus();panelWindow.on('closed',()=>{panelWindow=null;});load(panelWindow,true);}
-function createPet(){petWindow=new BrowserWindow({...PET_WINDOW,transparent:true,frame:false,alwaysOnTop:true,skipTaskbar:true,resizable:false,show:true,webPreferences:preferences()});petWindow.setAlwaysOnTop(true,'floating');petWindow.show();petWindow.on('closed',()=>{petWindow=null;});load(petWindow,false);}
+// A Mac otherwise keeps windows below the menu bar, spends the first click on focusing, and shadows the empty box.
+const MAC_PET=process.platform==='darwin'?{enableLargerThanScreen:true,acceptsFirstMouse:true,hasShadow:false}:{};
+function createPet(){petWindow=new BrowserWindow({...PET_WINDOW,transparent:true,frame:false,alwaysOnTop:true,skipTaskbar:true,resizable:false,show:true,...MAC_PET,webPreferences:preferences()});petWindow.setAlwaysOnTop(true,'floating');
+ // On a Mac the widget follows you to every desktop, including full-screen apps. Keeping the process type keeps the Dock icon.
+ if(process.platform==='darwin')petWindow.setVisibleOnAllWorkspaces(true,{visibleOnFullScreen:true,skipTransformProcessType:true});petWindow.show();petWindow.on('closed',()=>{petWindow=null;});load(petWindow,false);}
 async function declare(input:Declaration){if(!core||!bridge)return {ok:false,message:'Hunch could not start its activity log, so the session did not start.'};try{const result=await declareLocally(input,core.store,{deviceId:core.settings.deviceId,schemaVersion:SCHEMA_VERSION,nowMs:Date.now()});if(!result)return {ok:false,message:'Choose a valid categorized task and duration.'};bridge.bus.setDeclaredSession(result.session);return {ok:true,message:result.persisted?'Focus session started.':'Focus session started. Storage is paused, so it will not be saved.'};}catch{return {ok:false,message:'Storage is unavailable, so the session did not start.'};}}
 const updaterDeps: UpdaterDeps = {
  isDeepFocus: () => {
@@ -142,7 +146,9 @@ function updateTray(){if(!tray)return;const items:Electron.MenuItemConstructorOp
  if(updaterState.phase==='ready'){items.unshift({label:`Restart to update to ${updaterState.version||'new version'}`,click:()=>{void installNow(updaterDeps);}});}
  items.splice(items.length-1,0,{label:'Widget controls',submenu:[{label:'Snooze 15 min',click:()=>{if(petReaction)petReaction.snoozeUntil=Date.now()+900000;}},{label:'Snooze 1 hour',click:()=>{if(petReaction)petReaction.snoozeUntil=Date.now()+3600000;}},{label:'Break 15 min',click:()=>{if(petReaction)petReaction.breakUntil=Date.now()+900000;}},{label:'Calm mode',type:'checkbox',checked:petReaction?.calm??false,click:()=>{if(petReaction)petReaction.calm=!petReaction.calm;updateTray();}},{label:'Do not disturb',type:'checkbox',checked:petReaction?.dnd??false,click:()=>{if(petReaction)petReaction.dnd=!petReaction.dnd;updateTray();}},{label:'Lock position',type:'checkbox',checked:petPosition?.locked??false,click:()=>{if(petPosition)petPosition.locked=!petPosition.locked;updateTray();}},{label:'Size',submenu:[80,96,128].map(size=>({label:size===80?'Small':size===96?'Medium':'Large',click:()=>{petWindow?.setSize(size+104,size+134);petPosition?.restore();}}))},{label:'Reset position',click:()=>petPosition?.reset()}]});
  if(!app.isPackaged&&process.env.DHYAN_DEV_PET==='1'){const behaviors:PipBehavior[]=['deep_focus','held','drifting','distracted','recovering','fatigued','second_screen_overlap'];items.splice(items.length-1,0,{label:'DEV ONLY: simulate presentation',submenu:[{label:'Use real pipeline',click:()=>bridge?.simulate(null)},...behaviors.map(behavior=>({label:behavior,click:()=>bridge?.simulate(behavior)}))]});items.splice(items.length-1,0,{label:'DEV ONLY: simulate distraction',submenu:[{label:'Use real evidence',click:()=>petReaction?.simulate(null)},...[1,2,3,4].map(level=>({label:`Stage ${level}`,click:()=>petReaction?.simulate(level as 1|2|3|4)}))]});}tray.setContextMenu(Menu.buildFromTemplate(items));}
-function createTray(){tray=new Tray(nativeImage.createFromDataURL(trayIcon));tray.setToolTip('Hunch');tray.on('click',openPanel);tray.on('double-click',openPanel);updateTray();}
+function createTray(){const image=nativeImage.createFromDataURL(trayIcon);
+ // The menu bar is shorter than the taskbar tray, so there the 32 pixels are drawn at 16 points.
+ tray=new Tray(process.platform==='darwin'?nativeImage.createFromBuffer(image.toPNG(),{scaleFactor:2}):image);tray.setToolTip('Hunch');tray.on('click',openPanel);tray.on('double-click',openPanel);updateTray();}
 // The page says when the pointer is on the bubble or a button; updatePetHitbox alone changes click-through.
 ipcMain.on('set-ignore-mouse',(event,ignore:unknown)=>{if(trusted(event)&&petWindow&&event.sender===petWindow.webContents&&typeof ignore==='boolean')pointerOnContent=!ignore;});
 ipcMain.on('open-panel',event=>{if(trusted(event))openPanel();});
@@ -274,12 +280,11 @@ app.whenReady().then(async()=>{
   screen.on('display-metrics-changed',()=>petPosition?.restore());
   const togglePet=()=>{paused=!paused;if(paused)petWindow?.hide();else petWindow?.show();updateTray();};
   const togglePanel=()=>{if(panelWindow&&panelWindow.isVisible())panelWindow.hide();else openPanel();};
-  const r1 = globalShortcut.register('CommandOrControl+Alt+P',togglePet);
-  const r2 = globalShortcut.register('Control+Alt+P',togglePet);
-  const r3 = globalShortcut.register('Alt+Shift+P',togglePet);
-  const r4 = globalShortcut.register('Control+Alt+D',togglePanel);
-  const r5 = globalShortcut.register('Alt+Shift+D',togglePanel);
-  console.log('[Dhyan] Hotkeys registered:', {CtrlAltP: r2, AltShiftP: r3, CtrlAltD: r4, AltShiftD: r5});
+  // On a Mac, Cmd+Alt+P and Alt+Shift+letter already belong to Finder and to typing, so only Control+Alt is taken.
+  const mac=process.platform==='darwin';
+  const bind=(keys:string[],action:()=>void)=>keys.map(key=>`${key}:${globalShortcut.register(key,action)}`);
+  const registered=[...bind(mac?['Control+Alt+P']:['CommandOrControl+Alt+P','Control+Alt+P','Alt+Shift+P'],togglePet),...bind(mac?['Control+Alt+D']:['Control+Alt+D','Alt+Shift+D'],togglePanel)];
+  console.log('[Dhyan] Hotkeys registered:', registered.join(' '));
  }
  console.log('[Dhyan] Creating Tray...');
  createTray();

@@ -264,6 +264,11 @@ jobs:
           retention-days: 3
           if-no-files-found: error
 
+  # ------------------------------------------------------------------ macOS app
+  mac:
+    needs: verify
+    uses: ./.github/workflows/mac.yml
+
   # ------------------------------------------------------------------ android
   android:
     needs: [meta, verify]
@@ -406,7 +411,7 @@ jobs:
 
   # ------------------------------------------------------------------ release (single publisher, tags only)
   release:
-    needs: [meta, desktop, android, vsix]
+    needs: [meta, desktop, mac, android, vsix]
     if: needs.meta.outputs.is_tag == 'true'
     runs-on: ubuntu-latest
     permissions:
@@ -442,6 +447,8 @@ jobs:
           files: |
             artifacts/Hunch-Setup-*.exe
             artifacts/Hunch-Setup-*.exe.blockmap
+            artifacts/Hunch-*-mac-*.dmg
+            artifacts/Hunch-*-mac-*.zip
             artifacts/*.yml
             artifacts/Hunch-*.apk
             artifacts/Hunch-*.apk.idsig

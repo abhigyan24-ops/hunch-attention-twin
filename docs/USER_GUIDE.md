@@ -8,16 +8,19 @@ Hunch decides whether a notification can wait. It is a public beta. Read [Known 
 |---|---|---|
 | Android app (Android 8 or later) | Holding and showing notifications | `Hunch-<version>.apk` |
 | Windows app (Windows 10 or 11) | Focus sessions and insights | `Hunch-Setup-<version>.exe` |
+| macOS app | The same, on a Mac | `Hunch-<version>-mac-arm64.dmg` (Apple Silicon) or `-x64.dmg` (Intel) |
 | VS Code extension | Coding activity and resume points | `dhyan.vsix` |
 | Browser extension (Chrome or Edge) | Notices on Shorts and feeds, saving tabs | `hunch-browser-ext-<version>.zip` |
 
-All files are on the [Releases page](https://github.com/abhigyan24-ops/hunch-attention-twin/releases). Each part works without the others, except that the two extensions need the Windows app.
+All files are on the [Releases page](https://github.com/abhigyan24-ops/hunch-attention-twin/releases). Each part works without the others, except that the two extensions need the desktop app (Windows or macOS). Where this guide says Windows app, the Mac app works the same way.
 
 Check a download against `SHA256SUMS.txt` on the same page. In PowerShell: `Get-FileHash .\Hunch-Setup-2.0.0.exe`.
 
 ## Install
 
 **Windows.** Run the installer. It is not code-signed, so Windows SmartScreen warns you. Choose **More info**, then **Run anyway**, after you have checked the file.
+
+**macOS.** Open the `.dmg` and drag Hunch to Applications. It is not notarized by Apple, so the first launch is blocked: open **System Settings**, **Privacy & Security**, and choose **Open Anyway**, after you have checked the file (`shasum -a 256 <file>`). If macOS asks about incoming connections or the keychain, allow it: the first is how your phone connects, the second protects your tokens. The Mac app does not update itself, so download new versions from the Releases page. Shortcuts use Command inside the window and Control+Option for the two global ones.
 
 **Android.** Open the APK and allow installing from that source. Hunch then explains each permission before Android asks for it. All of them are optional, but it cannot hold or show alerts without notification access. Android may block notification or accessibility access for apps installed this way. Hunch shows the extra step (**Open App info**) when that happens.
 
@@ -57,7 +60,7 @@ To stop, choose **Unpair** on either device.
 | Remove today | **Forget today** on the phone, or **Hunch: Forget Today's History** in VS Code | Today's records on that device or in the engine. The day starts at 4 AM. The Windows app keeps its own activity log for 14 days |
 | Start over on the phone | **Settings**, **Delete everything on this phone** | The phone only |
 
-The Windows app has no delete button yet. To remove its data, quit Hunch and delete the folder `%APPDATA%\dhyan-laptop`. Bedtime recovery files that you exported stay where you saved them.
+The Windows app has no delete button yet. To remove its data, quit Hunch and delete the folder `%APPDATA%\dhyan-laptop` (on a Mac, `~/Library/Application Support/dhyan-laptop`). Bedtime recovery files that you exported stay where you saved them.
 
 ## When something is wrong
 
