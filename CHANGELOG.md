@@ -51,6 +51,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed: desktop, extensions and engine
 - Insights no longer shows a made-up focus length or cause before you have finished a focus streak.
+- Insights names a best or riskiest hour only when that hour had focused time or a distraction.
 - Insights says when it cannot read your data, instead of loading forever.
 - The VS Code and browser extensions connect to the desktop app. Each installation has its own token.
 - The focus model trains on real laptop activity. Earlier versions never sent it any outcomes, so it stayed on its starting weights.
