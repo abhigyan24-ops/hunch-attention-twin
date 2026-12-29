@@ -119,7 +119,7 @@ export function savePrefs(prefs: Partial<UserPrefs>): void {
 export function redact(text: string): string {
   return text
     .replace(/(?:Bearer\s+)[A-Za-z0-9\-_.]+/gi, 'Bearer [REDACTED]')
-    .replace(/(?:api[_-]?key|secret|password|token)\s*[:=]\s*["']?[A-Za-z0-9_\-.]+["']?/gi, '$1=[REDACTED]')
+    .replace(/(api[_-]?key|secret|password|token)\s*[:=]\s*["']?[A-Za-z0-9_\-.]+["']?/gi, '$1=[REDACTED]')
     .replace(/[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+/g, '[EMAIL]')
     .replace(/https?:\/\/[^\s/$.?#].[^\s]*/gi, (url) => {
       try {
@@ -230,10 +230,11 @@ async function callProvider(
     } else {
       // Gemini API
       const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${key}`,
+        'https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent',
         {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          // The key goes in a header, so it cannot end up in a logged address.
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
           body: JSON.stringify({
             contents: messages.map((m) => ({
               role: m.role === 'assistant' ? 'model' : 'user',

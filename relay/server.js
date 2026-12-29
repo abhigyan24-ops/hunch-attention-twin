@@ -23,6 +23,7 @@ export function createRelayServer(options={}){
  function destroy(id,room,reason){if(rooms.get(id)!==room)return;rooms.delete(id);room.offer=null;for(const ws of room.clients.values())ws.close(1008,reason);}
  function expireIdleRooms(){for(const [id,room]of rooms)if(room.type==='rendezvous'?now()-room.createdAt>=ttl:now()-room.lastActivity>=idle)destroy(id,room,'room_expired');}
  server.on('upgrade',(req,socket,head)=>{
+  socket.on('error',()=>{}); // a client that resets mid-refusal must not stop the relay
   expireIdleRooms();let url;try{url=new URL(req.url,'http://relay.local');}catch{socket.destroy();return;}
   const raw=url.searchParams.get('room'),device=url.searchParams.get('device');if(url.pathname!=='/ws'||!/^[a-f0-9]{64}$/i.test(raw??'')||!['phone','laptop'].includes(device)||url.searchParams.getAll('room').length!==1||url.searchParams.getAll('device').length!==1){socket.end('HTTP/1.1 400 Bad Request\r\n\r\n');return;}
   const id=raw.toLowerCase(),ip=clientIp(req);let counted=false;if(rooms.get(id)?.type==='rendezvous'){if(!register(ip)){socket.end('HTTP/1.1 429 Too Many Requests\r\n\r\n');return;}counted=true;}
@@ -31,7 +32,7 @@ export function createRelayServer(options={}){
    const reject=reason=>{stats.rejected++;log(id,device,'rejected',0,reason);ws.close(1008,reason);};
    if(room.clients.has(device)||room.clients.size>=2){stats.roleCollisions++;reject('role_collision');if(room.type==='rendezvous'){for(const peer of room.clients.values())if(peer.readyState===WebSocket.OPEN)peer.send(JSON.stringify({v:1,t:'pair_cancel',reason:'third_client'}));destroy(id,room,'third_client');}return;}
    room.clients.set(device,ws);const arrivals=[];
-   ws.on('close',()=>{if(room.clients.get(device)===ws)room.clients.delete(device);});
+   ws.on('close',()=>{if(room.clients.get(device)===ws)room.clients.delete(device);if(room.type===null&&!room.clients.size&&rooms.get(id)===room)rooms.delete(id);}); // a room nobody spoke in is not kept
    ws.on('message',(data,binary)=>{
     if(ws.readyState!==WebSocket.OPEN||rooms.get(id)!==room||room.clients.get(device)!==ws)return;
     expireIdleRooms();if(rooms.get(id)!==room)return;
