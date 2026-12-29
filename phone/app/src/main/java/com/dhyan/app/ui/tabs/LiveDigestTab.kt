@@ -1,5 +1,7 @@
 package com.dhyan.app.ui.tabs
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.font.FontFamily
 import android.app.AppOpsManager
 import android.app.NotificationManager
 import android.content.Context
@@ -196,7 +198,7 @@ fun LiveDigestContent(
         } else {
             PipSky(PetEmotion.CURIOUS) {
                 Text("Ready when you are", style = MaterialTheme.typography.titleLarge)
-                Text("Pip is waiting for your next session.", style = MaterialTheme.typography.bodyMedium, color = Sky.Muted)
+                Text("Start a session when you want quiet.", style = MaterialTheme.typography.bodyMedium, color = Sky.Muted)
             }
             StartSessionCard(onStartFocusSession)
         }
@@ -249,7 +251,7 @@ private fun RunningSessionCard(
 ) {
     PipSky(PetEmotion.FOCUSED, progress = progress) {
         Text(String.format(java.util.Locale.US, "%d:%02d", secondsLeft / 60, secondsLeft % 60),
-            style = MaterialTheme.typography.displayLarge)
+            style = MaterialTheme.typography.displayLarge.copy(fontFamily = FontFamily.Monospace))
         Text("${task.replaceFirstChar { it.uppercase() }} session", style = MaterialTheme.typography.titleLarge)
         Text(
             if (canHold) "Alerts wait until the session ends. Calls, codes and trusted senders still come through."
@@ -257,8 +259,8 @@ private fun RunningSessionCard(
             style = MaterialTheme.typography.bodyMedium, color = Sky.Muted
         )
         if (!blockerOn) TextButton(onClick = onTurnOnBlocking,
-            colors = ButtonDefaults.textButtonColors(contentColor = Sky.Leaf)) { Text("Also block distracting apps") }
-        OutlinedButton(onClick = onEnd, modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.textButtonColors(contentColor = Sky.Accent)) { Text("Also block distracting apps") }
+        OutlinedButton(shape = MaterialTheme.shapes.small, onClick = onEnd, modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.outlinedButtonColors(contentColor = Sky.Text),
             border = BorderStroke(1.dp, Sky.Text.copy(alpha = .35f))) { Text("End session") }
     }
@@ -277,16 +279,22 @@ private fun StartSessionCard(onStart: (Double, String) -> Unit) {
     var task by rememberSaveable { mutableStateOf("coding") }
     PastelSquircleCard {
         Text("What are you working on?", style = MaterialTheme.typography.titleLarge)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TASKS.forEach { (wire, label, tone) ->
+        // Tasks read like a command menu: the chosen row carries the prompt mark.
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            TASKS.forEach { (wire, label, _) ->
                 val selected = task == wire
                 Surface(
-                    Modifier.weight(1f).heightIn(min = 64.dp)
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp)
                         .selectable(selected, role = Role.RadioButton, onClick = { task = wire }),
-                    shape = RoundedCornerShape(16.dp), color = pastelSurface(tone),
-                    border = if (selected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null
+                    shape = MaterialTheme.shapes.small,
+                    color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                    contentColor = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                    border = if (selected) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null
                 ) {
-                    Box(contentAlignment = Alignment.Center) { Text(label, style = MaterialTheme.typography.titleSmall) }
+                    Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (selected) ">" else " ", Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.titleSmall)
+                        Text(label, Modifier.padding(start = 10.dp), style = MaterialTheme.typography.titleSmall)
+                    }
                 }
             }
         }
@@ -296,7 +304,7 @@ private fun StartSessionCard(onStart: (Double, String) -> Unit) {
                 Surface(
                     Modifier.weight(1f).heightIn(min = 48.dp)
                         .selectable(selected, role = Role.RadioButton, onClick = { minutes = option }),
-                    shape = RoundedCornerShape(50),
+                    shape = RoundedCornerShape(4.dp),
                     color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
                     contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
                 ) {
@@ -304,7 +312,7 @@ private fun StartSessionCard(onStart: (Double, String) -> Unit) {
                 }
             }
         }
-        Button(onClick = { onStart(minutes.toDouble(), task) }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+        Button(shape = MaterialTheme.shapes.small, onClick = { onStart(minutes.toDouble(), task) }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
             Text("Start $minutes minutes")
         }
     }
@@ -317,7 +325,7 @@ private fun SetupChip(label: String, done: Boolean, onClick: () -> Unit) {
 
 @Composable
 private fun TodayNumber(value: String, label: String, tone: PastelTone, modifier: Modifier) {
-    Surface(modifier, shape = RoundedCornerShape(20.dp), color = pastelSurface(tone)) {
+    Surface(modifier, shape = RoundedCornerShape(6.dp), color = pastelSurface(tone)) {
         Column(Modifier.padding(14.dp)) {
             Text(value, style = MaterialTheme.typography.headlineMedium)
             Text(label, style = MaterialTheme.typography.bodySmall)
@@ -356,7 +364,7 @@ private fun HeldAlertsCard(
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         if (uiState.heldQueue.isNotEmpty()) {
-            Button(onClick = onReleaseAll, modifier = Modifier.fillMaxWidth()) { Text("Bring all back") }
+            Button(shape = MaterialTheme.shapes.small, onClick = onReleaseAll, modifier = Modifier.fillMaxWidth()) { Text("Bring all back") }
         }
         uiState.heldQueue.forEach { item ->
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -366,7 +374,7 @@ private fun HeldAlertsCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                OutlinedButton(onClick = { onShowNow(item.keyHash) }) { Text("Show now") }
+                OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { onShowNow(item.keyHash) }) { Text("Show now") }
                 val launch = remember(item.packageName) {
                     item.packageName?.let { context.packageManager.getLaunchIntentForPackage(it) }
                 }
@@ -477,7 +485,7 @@ private fun PrivacyCard(today: LedgerSnapshot, onForgetToday: () -> Unit) {
         Text("Today Hunch noticed ${today.appTransitions} app switches and let ${today.codesPassed} codes through. " +
             "It stores the app category and time, never the text of a notification or anything you type.",
             style = MaterialTheme.typography.bodyMedium)
-        OutlinedButton(onClick = { confirming = true }) { Text("Forget today") }
+        OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { confirming = true }) { Text("Forget today") }
     }
 }
 

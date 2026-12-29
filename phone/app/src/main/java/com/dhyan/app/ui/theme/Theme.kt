@@ -1,6 +1,5 @@
 package com.dhyan.app.ui.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 
@@ -26,7 +25,7 @@ private fun scheme(p: DhyanPalette, dark: Boolean): ColorScheme {
 }
 
 @Composable
-fun DhyanTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
+fun DhyanTheme(darkTheme: Boolean = true, content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = scheme(if (darkTheme) DarkPalette else LightPalette, darkTheme),
         typography = DhyanTypography,

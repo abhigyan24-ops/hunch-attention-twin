@@ -4,7 +4,7 @@ import { formatMinutes } from './engine';
 import { GOALS, type Prefs, type Theme } from './prefs';
 
 const THEMES: readonly (readonly [Theme, string])[] = [['system', 'Match Windows'], ['light', 'Light'], ['dark', 'Dark']];
-const KEYS = [['Ctrl K', 'Find any action'], ['Ctrl 1 to 5', 'Switch tabs'], ['Ctrl Alt P', 'Show or hide Pip'], ['Ctrl Alt D', 'Show or hide this window']];
+const KEYS = [['Ctrl K', 'Find any action'], ['Ctrl 1 to 5', 'Switch tabs'], ['Ctrl Alt P', 'Show or hide the widget'], ['Ctrl Alt D', 'Show or hide this window']];
 
 export function SettingsTab({ prefs, update, history, refresh }: {
   prefs: Prefs; update: (change: Partial<Prefs>) => void; history: SessionHistory | null; refresh: () => Promise<void>;

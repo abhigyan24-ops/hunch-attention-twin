@@ -17,7 +17,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
@@ -28,21 +27,16 @@ import kotlin.math.*
 
 enum class PastelTone { WHITE, SAGE, LAVENDER, SAND, SKY }
 
+/** One flat panel colour. The tone names stay so callers read by purpose, and selection is shown by a border. */
 @Composable
-fun pastelSurface(tone: PastelTone): Color = when (tone) {
-    PastelTone.WHITE -> MaterialTheme.colorScheme.surface
-    PastelTone.SAGE -> MaterialTheme.colorScheme.primaryContainer
-    PastelTone.LAVENDER -> MaterialTheme.colorScheme.tertiaryContainer
-    PastelTone.SAND -> MaterialTheme.colorScheme.secondaryContainer
-    PastelTone.SKY -> if (MaterialTheme.colorScheme.background.luminance() < .5f) Color(0xFF183B40) else Color(0xFFE3F4F4)
-}
+fun pastelSurface(tone: PastelTone): Color = MaterialTheme.colorScheme.surface
 
 @Composable
 fun PastelSquircleCard(
     modifier: Modifier = Modifier, tone: PastelTone = PastelTone.WHITE,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    Surface(modifier, shape = RoundedCornerShape(24.dp), color = pastelSurface(tone),
+    Surface(modifier, shape = RoundedCornerShape(6.dp), color = pastelSurface(tone),
         contentColor = MaterialTheme.colorScheme.onSurface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
         Column(Modifier.fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -52,7 +46,7 @@ fun PastelSquircleCard(
 
 @Composable
 fun StatusPillBadge(text: String, modifier: Modifier = Modifier, active: Boolean = false) {
-    Surface(modifier, shape = CircleShape, color = MaterialTheme.colorScheme.surface,
+    Surface(modifier, shape = RoundedCornerShape(4.dp), color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -214,12 +208,12 @@ fun MiniSparklineCard(
 @Composable
 fun FloatingCapsuleNavBar(selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
-    Surface(modifier.widthIn(max = 480.dp).fillMaxWidth(), shape = RoundedCornerShape(36.dp),
-        color = colors.surface, shadowElevation = 10.dp, border = BorderStroke(1.dp, colors.outlineVariant)) {
+    Surface(modifier.widthIn(max = 480.dp).fillMaxWidth(), shape = RoundedCornerShape(6.dp),
+        color = colors.surface, shadowElevation = 0.dp, border = BorderStroke(1.dp, colors.outlineVariant)) {
         Row(Modifier.padding(7.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             listOf("Focus", "Insights", "What-if").forEachIndexed { index, label ->
                 Column(Modifier.weight(1f).heightIn(min = 62.dp)
-                    .background(if (selected == index) colors.primaryContainer else Color.Transparent, CircleShape)
+                    .background(if (selected == index) colors.primaryContainer else Color.Transparent, RoundedCornerShape(4.dp))
                     .selectable(selected == index, role = Role.Tab, onClick = { onSelect(index) })
                     .testTag("nav-${listOf("live", "insights", "simulate")[index]}").padding(vertical = 9.dp),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -250,7 +244,7 @@ fun CalendarDayStrip(today: java.time.DayOfWeek, modifier: Modifier = Modifier) 
         java.time.DayOfWeek.WEDNESDAY, java.time.DayOfWeek.THURSDAY, java.time.DayOfWeek.FRIDAY, java.time.DayOfWeek.SATURDAY)
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         days.forEach { day ->
-            Surface(shape = CircleShape, color = if (day == today) MaterialTheme.colorScheme.primaryContainer else Color.Transparent) {
+            Surface(shape = RoundedCornerShape(4.dp), color = if (day == today) MaterialTheme.colorScheme.primaryContainer else Color.Transparent) {
                 Text(day.name.take(1), Modifier.padding(horizontal = 12.dp, vertical = 14.dp)
                     .semantics { contentDescription = day.name.lowercase() + if (day == today) ", today" else "" },
                     style = MaterialTheme.typography.labelLarge)

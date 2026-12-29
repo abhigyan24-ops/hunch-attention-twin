@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Hunch settings</title>
     <style>
-      :root { color-scheme: light dark; --bg: #f4f6f4; --card: #fff; --line: #dde3dd; --text: #15201a; --muted: #55625a; --strong: #1e5631; --on: #fff; }
-      @media (prefers-color-scheme: dark) { :root { --bg: #101612; --card: #19211c; --line: #2f3b34; --text: #eef3ef; --muted: #a7b5ac; --strong: #a5e08d; --on: #10240f; } }
+      :root { color-scheme: light dark; --bg: #f1f3f5; --card: #fff; --line: #d8dde3; --text: #10151b; --muted: #4f5a66; --strong: #0a5a84; --on: #fff; }
+      @media (prefers-color-scheme: dark) { :root { --bg: #0b0d10; --card: #13161b; --line: #282e37; --text: #e8edf2; --muted: #9aa5b1; --strong: #8fdcff; --on: #05202e; } }
       body { margin: 0; padding: 32px 16px; background: var(--bg); color: var(--text); font: 15px/1.5 "Segoe UI", system-ui, sans-serif; }
       main { max-width: 520px; margin: auto; padding: 24px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; }
       h1 { margin: 0; font-size: 22px; letter-spacing: -0.015em; }
@@ -20,6 +20,8 @@
       button { font: inherit; font-weight: 600; border: 1px solid var(--strong); border-radius: 10px; padding: 9px 16px; background: var(--strong); color: var(--on); cursor: pointer; }
       :focus-visible { outline: 2px solid var(--strong); outline-offset: 2px; }
       summary { cursor: pointer; color: var(--muted); }
+      body, button, input, textarea { font-family: "Cascadia Mono", "JetBrains Mono", Consolas, monospace; }
+      body * { border-radius: 4px !important; }
     </style>
   </head>
   <body>

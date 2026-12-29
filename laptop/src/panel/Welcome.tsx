@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { CloudSpiritCanvas } from '../pet/CloudSpiritCanvas';
+import { MatrixScreen } from '../pet/MatrixCore';
 import { formatMinutes } from './engine';
 import { GOALS } from './prefs';
 
@@ -10,9 +10,9 @@ export function Welcome({ goalMin, onGoal, onDone }: { goalMin: number; onGoal: 
   useEffect(() => { dialog.current?.showModal(); start.current?.focus(); }, []);
   return (
     <dialog ref={dialog} className="welcome" aria-labelledby="welcome-title" onClose={() => onDone(false)}>
-      <CloudSpiritCanvas emotion="HAPPY" width={180} height={128} interactive />
-      <h1 id="welcome-title">Meet Pip, who guards your focus</h1>
-      <p className="muted">Pip notices when you are working and when you drift. It counts activity on this computer and never reads what you type.</p>
+      <div className="led-screen"><MatrixScreen emotion="CURIOUS" session={null} width={341} /></div>
+      <h1 id="welcome-title">Hunch guards your focus</h1>
+      <p className="muted">It notices when you are working and when you drift. It counts activity on this computer and never reads what you type.</p>
       <h2>How much focus do you want each day?</h2>
       <div className="segmented" role="radiogroup" aria-label="Daily focus goal">
         {GOALS.map((goal) => (

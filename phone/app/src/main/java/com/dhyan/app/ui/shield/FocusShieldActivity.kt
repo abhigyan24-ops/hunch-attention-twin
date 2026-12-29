@@ -1,5 +1,6 @@
 package com.dhyan.app.ui.shield
 
+import androidx.compose.material3.MaterialTheme
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -189,7 +190,7 @@ fun FocusShieldContent(
             text = { Text("Blocked apps open again and held alerts come back now.") },
             confirmButton = {
                 Button(
-                    onClick = {
+                    shape = MaterialTheme.shapes.small, onClick = {
                         showEndConfirm = false
                         onEndSessionEarly()
                     },
@@ -342,7 +343,7 @@ fun FocusShieldContent(
                         )
                     }
                     Button(
-                        onClick = {
+                        shape = MaterialTheme.shapes.small, onClick = {
                             breathingActive = !breathingActive
                             if (!breathingActive) {
                                 breathPhase = 0
@@ -388,7 +389,7 @@ fun FocusShieldContent(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(56.dp),
-                    shape = RoundedCornerShape(28.dp),
+                    shape = RoundedCornerShape(6.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary
@@ -402,7 +403,7 @@ fun FocusShieldContent(
 
                 // Intentional 2.5s Friction Button ("Need this for work?")
                 Surface(
-                    shape = RoundedCornerShape(25.dp),
+                    shape = RoundedCornerShape(6.dp),
                     color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -423,7 +424,7 @@ fun FocusShieldContent(
                                 modifier = Modifier
                                     .fillMaxHeight()
                                     .fillMaxWidth(holdProgress)
-                                    .background(Color(0xFF7AD656).copy(alpha = 0.35f))
+                                    .background(Color(0xFF6FD3FF).copy(alpha = 0.35f))
                             )
                         }
                         Text(

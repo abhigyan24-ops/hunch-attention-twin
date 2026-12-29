@@ -1,6 +1,6 @@
 import React from 'react';
 import type { PipBehavior } from './petStateMachine';
-import { CloudSpiritCanvas, type SpiritEmotion } from './CloudSpiritCanvas';
+import { MatrixCore, type SpiritEmotion } from './MatrixCore';
 
 export function PipCompanion({
   behavior,
@@ -8,16 +8,18 @@ export function PipCompanion({
   heldCount,
   reactionLevel = 0,
   celebrating = false,
-  gaze,
-  onClick
+  session,
+  onClick,
+  children
 }: {
   behavior: PipBehavior | null;
   speechBubble: string | null;
   heldCount: number | null;
   reactionLevel?: number;
   celebrating?: boolean;
-  gaze?: {x:number;y:number};
+  session: { startedTs: number; plannedMin: number } | null;
   onClick: () => void;
+  children?: React.ReactNode;
 }) {
   const emotion: SpiritEmotion = (() => {
     if(celebrating)return 'HAPPY';
@@ -42,22 +44,22 @@ export function PipCompanion({
 
   return (
     <div className="pip-container" data-behavior={behavior ?? 'neutral'} data-level={reactionLevel}>
-      {speechBubble && (
-        <p className="pip-bubble" aria-live="polite">
-          {speechBubble}
-        </p>
-      )}
       <button
         className={`pip-avatar pip-${behavior ?? 'neutral'}`}
         aria-label="Open Hunch"
         onClick={onClick}
-        style={{ background: 'transparent', border: 'none', padding: 0, cursor: 'pointer' }}
+        style={{ background: 'transparent', border: 'none', padding: 0 }}
       >
-        <CloudSpiritCanvas emotion={emotion} gaze={gaze} width={130} height={105} />
+        <MatrixCore emotion={emotion} session={session} held={heldCount} />
       </button>
-      {heldCount !== null && heldCount > 0 && (
-        <span className="held-badge">{heldCount} held</span>
-      )}
+      <div className="pet-note">
+        {speechBubble && (
+          <p className="pip-bubble" aria-live="polite">
+            {speechBubble}
+          </p>
+        )}
+        {children}
+      </div>
     </div>
   );
 }

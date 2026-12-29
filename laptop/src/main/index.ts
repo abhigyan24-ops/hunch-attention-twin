@@ -24,6 +24,7 @@ import {fileURLToPath} from 'node:url';import eventSchema from '../../../core-sp
 import {startLaptopCore} from './laptopCore';
 import {PetBridge} from './petBridge';
 import {PetPositionController} from './petPosition';
+import {PET_BOX,PET_WINDOW} from '../shared/petGeometry';
 import {PetReactionController} from './petReaction';
 import {declareLocally,type Declaration} from './declaredSession';
 import {readObservedToday} from './panelHistory';
@@ -35,7 +36,7 @@ export const SCHEMA_VERSION=readSchemaVersion();
 let petWindow:BrowserWindow|null=null,panelWindow:BrowserWindow|null=null,tray:Tray|null=null;
 let petPosition:PetPositionController|null=null;
 let petReaction:PetReactionController|null=null;
-let dragActive=false,dragUntil=0,lastCursor:{x:number;y:number}|null=null;let visualStage=0;let hitboxTimer:ReturnType<typeof setInterval>|null=null;
+let drag:{cursor:{x:number;y:number};grab:{x:number;y:number};moved:boolean;until:number}|null=null;let pointerOnContent=false;let visualStage=0;let hitboxTimer:ReturnType<typeof setInterval>|null=null;
 let lastIgnore:boolean|null=null;
 let core:Awaited<ReturnType<typeof startLaptopCore>>|undefined,bridge:PetBridge|undefined;
 let ingest:IngestServer|undefined,feeds:FeedRouter|undefined,ingestToken:string|null=null,ingestMessage='Extension ingest not started';
@@ -53,23 +54,27 @@ const ownsLock=app.requestSingleInstanceLock();if(!ownsLock)app.quit();
 app.commandLine.appendSwitch('disk-cache-dir',join(tmpdir(),'dhyan-electron-cache',String(process.pid)));
 app.commandLine.appendSwitch('disable-gpu-shader-disk-cache');
 app.commandLine.appendSwitch('disable-gpu-program-cache');
-ipcMain.on('move-pet',(event,dx:unknown,dy:unknown)=>{
- if(!trusted(event)||!petWindow||event.sender!==petWindow.webContents||typeof dx!=='number'||typeof dy!=='number'||!Number.isFinite(dx)||!Number.isFinite(dy)||Math.abs(dx)>200||Math.abs(dy)>200)return;
- petPosition?.move(dx,dy);
- if(dragActive){lastCursor=screen.getCursorScreenPoint();dragUntil=Date.now()+2000;}
-});
+// The main process follows the real cursor while Pip is held, so a fast drag or another monitor cannot lose it.
 ipcMain.on('pet-drag-active',(event,active:unknown)=>{
  if(!trusted(event)||event.sender!==petWindow?.webContents||typeof active!=='boolean')return;
- dragActive=active;dragUntil=active?Date.now()+2000:0;lastCursor=active?screen.getCursorScreenPoint():null;
- if(active)petReaction?.dismissIfRecent(Date.now());
+ if(!active){endDrag();return;}
+ const cursor=screen.getCursorScreenPoint(),pet=petPosition?.position();
+ if(!pet)return;
+ drag={cursor,grab:{x:cursor.x-pet.x,y:cursor.y-pet.y},moved:false,until:Date.now()+60000};
+ petReaction?.dismissIfRecent(Date.now());
 });
+function endDrag(){if(drag?.moved)petPosition?.save();drag=null;}
 function updatePetHitbox(){
  if(!petWindow||petWindow.isDestroyed()||!petWindow.isVisible())return;
  const point=screen.getCursorScreenPoint(),b=petWindow.getBounds();
- if(dragActive&&Date.now()>dragUntil){dragActive=false;lastCursor=null;}
- if(dragActive&&lastCursor){petPosition?.move(point.x-lastCursor.x,point.y-lastCursor.y);lastCursor=point;}
- const over=point.x>=b.x+12&&point.x<b.x+182&&point.y>=b.y+12&&point.y<b.y+210;
- const ignore=!(dragActive||over);if(ignore!==lastIgnore){petWindow.setIgnoreMouseEvents(ignore,{forward:true});lastIgnore=ignore;}
+ if(drag&&Date.now()>drag.until)endDrag();
+ if(drag){
+  if(!drag.moved&&Math.hypot(point.x-drag.cursor.x,point.y-drag.cursor.y)>4)drag.moved=true;
+  if(drag.moved)petPosition?.moveTo(point.x-drag.grab.x,point.y-drag.grab.y);
+ }
+ const x=point.x-b.x-PET_BOX.x,y=point.y-b.y-PET_BOX.y;
+ const over=x>=0&&x<PET_BOX.width&&y>=0&&y<PET_BOX.height;
+ const ignore=!(drag||over||pointerOnContent);if(ignore!==lastIgnore){petWindow.setIgnoreMouseEvents(ignore,{forward:true});lastIgnore=ignore;}
 }
 ipcMain.handle('pet-action',async(event,action:unknown)=>{
  if(!trusted(event)||!petReaction||typeof action!=='string')return false;
@@ -94,8 +99,8 @@ function trustedUrl(url:string){return isTrustedUiUrl(url,rendererFileUrl,proces
 function trusted(event:Electron.IpcMainEvent|Electron.IpcMainInvokeEvent){return [petWindow,panelWindow].some(window=>window&&event.sender===window.webContents&&event.senderFrame===window.webContents.mainFrame&&trustedUrl(event.senderFrame.url));}
 function preferences(){return {preload:fileURLToPath(new URL('../preload/index.cjs',import.meta.url)),contextIsolation:true,nodeIntegration:false,sandbox:true,additionalArguments:[`--schema-version=${SCHEMA_VERSION}`]};}
 function load(window:BrowserWindow,panel:boolean){const guard=(event:Electron.Event,url:string)=>{if(!trustedUrl(url))event.preventDefault();};window.webContents.on('will-navigate',guard);window.webContents.on('will-redirect',guard);window.webContents.setWindowOpenHandler(()=>({action:'deny'}));if(process.env.ELECTRON_RENDERER_URL){const url=new URL(process.env.ELECTRON_RENDERER_URL);if(panel)url.searchParams.set('view','panel');void window.loadURL(url.href);}else void window.loadFile(fileURLToPath(new URL('../renderer/index.html',import.meta.url)),panel?{query:{view:'panel'}}:{});}
-function openPanel(){if(panelWindow){panelWindow.show();panelWindow.focus();return;}panelWindow=new BrowserWindow({width:1180,height:860,minWidth:420,minHeight:560,show:true,autoHideMenuBar:true,title:'Hunch',backgroundColor:nativeTheme.shouldUseDarkColors?'#0E1512':'#F3F5F2',webPreferences:preferences()});panelWindow.center();panelWindow.show();panelWindow.focus();panelWindow.on('closed',()=>{panelWindow=null;});load(panelWindow,true);}
-function createPet(){petWindow=new BrowserWindow({width:200,height:230,transparent:true,frame:false,alwaysOnTop:true,skipTaskbar:true,resizable:false,show:true,webPreferences:preferences()});petWindow.setAlwaysOnTop(true,'floating');petWindow.show();petWindow.on('closed',()=>{petWindow=null;});load(petWindow,false);}
+function openPanel(){if(panelWindow){panelWindow.show();panelWindow.focus();return;}panelWindow=new BrowserWindow({width:1180,height:860,minWidth:420,minHeight:560,show:true,autoHideMenuBar:true,title:'Hunch',backgroundColor:nativeTheme.shouldUseDarkColors?'#0B0D10':'#F1F3F5',webPreferences:preferences()});panelWindow.center();panelWindow.show();panelWindow.focus();panelWindow.on('closed',()=>{panelWindow=null;});load(panelWindow,true);}
+function createPet(){petWindow=new BrowserWindow({...PET_WINDOW,transparent:true,frame:false,alwaysOnTop:true,skipTaskbar:true,resizable:false,show:true,webPreferences:preferences()});petWindow.setAlwaysOnTop(true,'floating');petWindow.show();petWindow.on('closed',()=>{petWindow=null;});load(petWindow,false);}
 async function declare(input:Declaration){if(!core||!bridge)return {ok:false,message:'Hunch could not start its activity log, so the session did not start.'};try{const result=await declareLocally(input,core.store,{deviceId:core.settings.deviceId,schemaVersion:SCHEMA_VERSION,nowMs:Date.now()});if(!result)return {ok:false,message:'Choose a valid categorized task and duration.'};bridge.bus.setDeclaredSession(result.session);return {ok:true,message:result.persisted?'Focus session started.':'Focus session started. Storage is paused, so it will not be saved.'};}catch{return {ok:false,message:'Storage is unavailable, so the session did not start.'};}}
 const updaterDeps: UpdaterDeps = {
  isDeepFocus: () => {
@@ -135,10 +140,11 @@ function shareHeldItems(inputs:PetInputs){
 }
 function updateTray(){if(!tray)return;const items:Electron.MenuItemConstructorOptions[]=[{label:'Start a focus session',submenu:[{label:'Choose task and length…',click:openPanel},{label:'Coding for 2 hours',click:()=>{void declare({task:'coding',plannedMin:120,strict:true}).then(result=>{if(!result.ok)dialog.showErrorBox('Hunch',result.message);});}}]},{label:'Open Hunch',click:openPanel},{label:paused?'Resume Pip':'Pause Pip',click:()=>{paused=!paused;if(paused)petWindow?.hide();else petWindow?.showInactive();updateTray();}},{label:'Quit',click:()=>app.quit()}];
  if(updaterState.phase==='ready'){items.unshift({label:`Restart to update to ${updaterState.version||'new version'}`,click:()=>{void installNow(updaterDeps);}});}
- items.splice(items.length-1,0,{label:'Pip controls',submenu:[{label:'Snooze 15 min',click:()=>{if(petReaction)petReaction.snoozeUntil=Date.now()+900000;}},{label:'Snooze 1 hour',click:()=>{if(petReaction)petReaction.snoozeUntil=Date.now()+3600000;}},{label:'Break 15 min',click:()=>{if(petReaction)petReaction.breakUntil=Date.now()+900000;}},{label:'Calm mode',type:'checkbox',checked:petReaction?.calm??false,click:()=>{if(petReaction)petReaction.calm=!petReaction.calm;updateTray();}},{label:'Do not disturb',type:'checkbox',checked:petReaction?.dnd??false,click:()=>{if(petReaction)petReaction.dnd=!petReaction.dnd;updateTray();}},{label:'Lock position',type:'checkbox',checked:petPosition?.locked??false,click:()=>{if(petPosition)petPosition.locked=!petPosition.locked;updateTray();}},{label:'Size',submenu:[80,96,128].map(size=>({label:size===80?'Small':size===96?'Medium':'Large',click:()=>{petWindow?.setSize(size+104,size+134);petPosition?.restore();}}))},{label:'Reset position',click:()=>petPosition?.reset()}]});
+ items.splice(items.length-1,0,{label:'Widget controls',submenu:[{label:'Snooze 15 min',click:()=>{if(petReaction)petReaction.snoozeUntil=Date.now()+900000;}},{label:'Snooze 1 hour',click:()=>{if(petReaction)petReaction.snoozeUntil=Date.now()+3600000;}},{label:'Break 15 min',click:()=>{if(petReaction)petReaction.breakUntil=Date.now()+900000;}},{label:'Calm mode',type:'checkbox',checked:petReaction?.calm??false,click:()=>{if(petReaction)petReaction.calm=!petReaction.calm;updateTray();}},{label:'Do not disturb',type:'checkbox',checked:petReaction?.dnd??false,click:()=>{if(petReaction)petReaction.dnd=!petReaction.dnd;updateTray();}},{label:'Lock position',type:'checkbox',checked:petPosition?.locked??false,click:()=>{if(petPosition)petPosition.locked=!petPosition.locked;updateTray();}},{label:'Size',submenu:[80,96,128].map(size=>({label:size===80?'Small':size===96?'Medium':'Large',click:()=>{petWindow?.setSize(size+104,size+134);petPosition?.restore();}}))},{label:'Reset position',click:()=>petPosition?.reset()}]});
  if(!app.isPackaged&&process.env.DHYAN_DEV_PET==='1'){const behaviors:PipBehavior[]=['deep_focus','held','drifting','distracted','recovering','fatigued','second_screen_overlap'];items.splice(items.length-1,0,{label:'DEV ONLY: simulate presentation',submenu:[{label:'Use real pipeline',click:()=>bridge?.simulate(null)},...behaviors.map(behavior=>({label:behavior,click:()=>bridge?.simulate(behavior)}))]});items.splice(items.length-1,0,{label:'DEV ONLY: simulate distraction',submenu:[{label:'Use real evidence',click:()=>petReaction?.simulate(null)},...[1,2,3,4].map(level=>({label:`Stage ${level}`,click:()=>petReaction?.simulate(level as 1|2|3|4)}))]});}tray.setContextMenu(Menu.buildFromTemplate(items));}
 function createTray(){tray=new Tray(nativeImage.createFromDataURL(trayIcon));tray.setToolTip('Hunch');tray.on('click',openPanel);tray.on('double-click',openPanel);updateTray();}
-ipcMain.on('set-ignore-mouse',(event,ignore:unknown)=>{if(trusted(event)&&petWindow&&event.sender===petWindow.webContents&&typeof ignore==='boolean')petWindow.setIgnoreMouseEvents(dragActive?false:ignore,{forward:true});});
+// The page says when the pointer is on the bubble or a button; updatePetHitbox alone changes click-through.
+ipcMain.on('set-ignore-mouse',(event,ignore:unknown)=>{if(trusted(event)&&petWindow&&event.sender===petWindow.webContents&&typeof ignore==='boolean')pointerOnContent=!ignore;});
 ipcMain.on('open-panel',event=>{if(trusted(event))openPanel();});
 ipcMain.handle('ui-snapshot',event=>{if(!trusted(event))throw Error('unauthorized');const now=Date.now();if(core&&now-historyAt>=30000&&!historyRead){historyAt=now;historyRead=readObservedToday(app.getPath('userData'),now).then(value=>{history=value;}).catch(()=>{history={minutes:null,provenance:'observed',label:'No data: focus history could not be read'};}).finally(()=>{historyRead=null;});}const value=bridge?.snapshot(history)??{inputs:{local:null,collector:'unknown',remote:null,declaredSession:null,storagePaused:true},pet:{behavior:null,availability:'no_data',label:'No data: collector could not start',heldCount:null,calibration:'rule-based, not calibrated'},focus:history,pairing:{status:'not_paired',label:'Not paired'},diagnostics:{paused:true},ts:now,demo:false};const reaction=bridge&&petReaction&&!value.demo?petReaction.snapshot(value.inputs,now):undefined;if(reaction&&petWindow){const cursor=screen.getCursorScreenPoint(),b=petWindow.getBounds();reaction.gaze={x:Math.sign(cursor.x-b.x-b.width/2),y:Math.sign(cursor.y-b.y-b.height/2)};}if(reaction&&petWindow&&petPosition&&reaction.level!==visualStage){visualStage=reaction.level;const cursor=screen.getCursorScreenPoint(),display=screen.getDisplayNearestPoint(cursor),a=display.workArea,b=petWindow.getBounds();const edge=cursor.x<a.x+a.width/2?a.x+8:a.x+a.width-b.width-8;if(reaction.level>=3&&reaction.motion)petPosition.springTo(a.x+(a.width-b.width)/2,Math.max(a.y+8,Math.min(a.y+a.height-b.height-8,cursor.y)));else if(reaction.level===2&&!petReaction?.calm)petPosition.springTo(edge+(edge<a.x+a.width/2?70:-70),b.y);else if(reaction.level===0)petPosition.dock();}return {...value,reaction,demo:value.demo||reaction?.simulated===true,engine:sidecar?.status??'offline',ingest:ingestSnapshot(),...(sync?{pairing:sync.pairingSnapshot(),sync:sync.snapshot()}:{})};});
 ipcMain.handle('declare-session',(event,input:unknown)=>{if(!trusted(event)||!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).sort().join(',')!=='plannedMin,strict,task')return {ok:false,message:'Invalid session request.'};return declare(input as Declaration);});

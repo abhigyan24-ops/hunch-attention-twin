@@ -31,8 +31,8 @@ test('an unreadable history file starts empty instead of failing',async t=>{
 
 test('saved display choices are validated',async()=>{
  const {parsePrefs}=await load('../src/panel/prefs.ts');
- assert.deepEqual(parsePrefs(null),{theme:'system',goalMin:120,welcomed:false,seenSession:0});
- assert.deepEqual(parsePrefs('{"theme":"neon","goalMin":7,"welcomed":1}'),{theme:'system',goalMin:120,welcomed:false,seenSession:0});
- assert.equal(parsePrefs('oops').theme,'system');
+ assert.deepEqual(parsePrefs(null),{theme:'dark',goalMin:120,welcomed:false,seenSession:0});
+ assert.deepEqual(parsePrefs('{"theme":"neon","goalMin":7,"welcomed":1}'),{theme:'dark',goalMin:120,welcomed:false,seenSession:0});
+ assert.equal(parsePrefs('oops').theme,'dark');
  assert.equal(parsePrefs('{"theme":"dark","goalMin":60}').goalMin,60);
 });

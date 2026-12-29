@@ -17,6 +17,7 @@ import { SimulateTab } from './SimulateTab';
 import { useEngine, type Circadian, type HumanSummary } from './engine';
 import type { DhyanUi, UiSnapshot } from '../shared/ui';
 import './style.css';
+import { StatusBar } from './StatusBar';
 import mark from '../../../brand/hunch-mark.svg?no-inline';
 
 declare global {
@@ -56,55 +57,67 @@ function useSnapshot() {
 function PetWindow() {
   const { data, unavailable, bubble } = useSnapshot();
   const hitbox = useRef<HTMLDivElement>(null);
+  const [nearTop, setNearTop] = useState(false);
   useEffect(() => {
     const element = hitbox.current;
     if (!element) return;
-    let dragging = false, lastX = 0, lastY = 0;
-    const down = (event: PointerEvent) => { if((event.target as Element).closest('.pip-actions'))return; dragging = true; lastX = event.screenX; lastY = event.screenY; element.setPointerCapture(event.pointerId); window.dhyan.dragPetActive(true); };
-    const move = (event: PointerEvent) => { if (!dragging) return; window.dhyan.movePet(event.screenX-lastX,event.screenY-lastY);lastX=event.screenX; lastY=event.screenY; };
-    const up = () => { dragging = false; window.dhyan.dragPetActive(false); window.dhyan.setIgnoreMouseEvents(true); };
-    element.addEventListener('pointerdown',down);
-    element.addEventListener('pointermove',move);
-    element.addEventListener('pointerup',up);
+    let start: { x: number; y: number } | null = null;
+    let dragged = false;
+    const down = (event: PointerEvent) => {
+      if (event.button !== 0 || (event.target as Element).closest('.pip-actions')) return;
+      start = { x: event.screenX, y: event.screenY };
+      dragged = false;
+      (event.target as Element).setPointerCapture(event.pointerId);
+      window.dhyan.dragPetActive(true);
+    };
+    const move = (event: PointerEvent) => { if (start && Math.hypot(event.screenX - start.x, event.screenY - start.y) > 4) dragged = true; };
+    const up = () => { if (!start) return; start = null; window.dhyan.dragPetActive(false); };
+    // A drag ends on the button under the pointer, which must not count as a click that opens Hunch.
+    const click = (event: MouseEvent) => { if (!dragged) return; dragged = false; event.stopPropagation(); event.preventDefault(); };
     const enter = () => window.dhyan.setIgnoreMouseEvents(false);
     const leave = () => window.dhyan.setIgnoreMouseEvents(true);
-    element.addEventListener('mouseenter', enter);
+    const over = (event: PointerEvent) => ((event.target as Element).closest('.pet-note') ? enter() : leave());
+    element.addEventListener('pointerdown', down);
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+    element.addEventListener('click', click, true);
+    element.addEventListener('pointerover', over);
     element.addEventListener('mouseleave', leave);
+    // Near the top of a screen the room above Pip is off it, so the bubble moves underneath.
+    const timer = setInterval(() => setNearTop(window.screenY < ((window.screen as Screen & { availTop?: number }).availTop ?? 0)), 300);
     return () => {
-      element.removeEventListener('mouseenter', enter);
-      element.removeEventListener('pointerdown',down);
-      element.removeEventListener('pointermove',move);
-      element.removeEventListener('pointerup',up);
+      clearInterval(timer);
+      element.removeEventListener('pointerdown', down);
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+      element.removeEventListener('click', click, true);
+      element.removeEventListener('pointerover', over);
       element.removeEventListener('mouseleave', leave);
     };
   }, []);
 
   return (
-      <div id="pip-hitbox" ref={hitbox}>
+      <div id="pip-hitbox" ref={hitbox} className={nearTop ? 'note-below' : undefined}>
         <PipCompanion
           behavior={unavailable ? null : data?.pet.behavior ?? null}
           speechBubble={unavailable ? 'I lost touch with Hunch' : data?.reaction?.message ?? bubble}
           heldCount={unavailable ? null : data?.pet.heldCount ?? null}
           reactionLevel={data?.reaction?.level ?? 0}
           celebrating={data?.reaction?.celebrate === true}
-          gaze={data?.reaction?.gaze}
+          session={data?.inputs.declaredSession ?? null}
           onClick={() => window.dhyan.openPanel()}
-        />
+        >
         {data?.reaction?.level === 2 && data.reaction.message && <div className="pip-actions"><button onClick={() => void window.dhyan.petAction('back')}>Back to task</button><button aria-label="Dismiss nudge" onClick={() => void window.dhyan.petAction('dismiss')}>✕</button></div>}
         {data?.reaction?.level === 4 && data.reaction.message && <div className="pip-actions"><button onClick={() => void window.dhyan.petAction('back')}>Back to task</button><button onClick={() => void window.dhyan.petAction('break15')}>Break 15 min</button><button onClick={() => void window.dhyan.petAction('dismiss')}>Not distracted</button><button onClick={() => void window.dhyan.petAction('focus25')}>Focus 25 min</button></div>}
         {data?.reaction?.level === 3 && data.reaction.message && <div className="pip-actions"><button onClick={() => void window.dhyan.petAction('back')}>Refocus now</button><button onClick={() => void window.dhyan.petAction('break15')}>Break 15 min</button><button onClick={() => void window.dhyan.petAction('dismiss')}>Not distracted</button></div>}
+        </PipCompanion>
         {data?.demo && <small style={{ display: 'block', textAlign: 'center', fontSize: '9px' }}>DEV SIMULATION</small>}
       </div>
   );
 }
 
-const ICONS: Record<string, React.ReactNode> = {
-  focus: <><circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="2.5" /></>,
-  insights: <path d="M5 19v-6M12 19V5M19 19v-9" />,
-  simulate: <><path d="M4 8h9M17 8h3M4 16h3M11 16h9" /><circle cx="15" cy="8" r="2" /><circle cx="9" cy="16" r="2" /></>,
-  settings: <><circle cx="12" cy="12" r="3" /><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.2 2.2M16.2 16.2l2.2 2.2M18.4 5.6l-2.2 2.2M7.8 16.2l-2.2 2.2" /></>,
-  connect: <path d="M9 15l6-6M10.5 6.5l1.2-1.2a4 4 0 0 1 5.7 5.7l-1.2 1.2M13.5 17.5l-1.2 1.2a4 4 0 0 1-5.7-5.7l1.2-1.2" />,
-};
 const TABS = [['focus', 'Focus'], ['insights', 'Insights'], ['simulate', 'What-if'], ['connect', 'Connect'], ['settings', 'Settings']] as const;
 type TabKey = (typeof TABS)[number][0];
 
@@ -159,20 +172,19 @@ function Panel() {
 
   return (
     <div className={windDown ? 'app wind-down' : 'app'}>
+      <StatusBar data={data} mark={mark} onConnect={() => setTab('connect')} onSearch={() => setPalette(true)} />
       <nav className="rail" aria-label="Main">
-        <span className="wordmark"><img src={mark} alt="" />Hunch</span>
-        {TABS.map(([key, label]) => (
-          <button key={key} aria-current={tab === key ? 'page' : undefined} onClick={() => setTab(key)}>
-            <svg viewBox="0 0 24 24" aria-hidden="true">{ICONS[key]}</svg>
+        {TABS.map(([key, label], i) => (
+          <button key={key} aria-current={tab === key ? 'page' : undefined} aria-keyshortcuts={`Control+${i + 1}`} onClick={() => setTab(key)}>
+            <span className="key" aria-hidden="true">{i + 1}</span>
             {label}
           </button>
         ))}
-        <button className="search" onClick={() => setPalette(true)} aria-keyshortcuts="Control+K">Search <kbd>Ctrl K</kbd></button>
       </nav>
       <main>
         {windDown && <p className="banner">Bedtime is close. This is a good moment to wrap up.</p>}
         {data?.diagnostics.paused && <p className="banner danger">Hunch cannot save your activity right now. Check that your disk has free space, then restart Hunch.</p>}
-        {tab === 'focus' && <FocusTab data={data} unavailable={unavailable} bubble={warning ?? bubble} summary={summary} onConnect={() => setTab('connect')} goalMin={prefs.goalMin} finished={finished} onFinishedSeen={() => update({ seenSession: finished?.startedTs ?? prefs.seenSession })} />}
+        {tab === 'focus' && <FocusTab data={data} unavailable={unavailable} bubble={warning ?? bubble} summary={summary} goalMin={prefs.goalMin} finished={finished} onFinishedSeen={() => update({ seenSession: finished?.startedTs ?? prefs.seenSession })} />}
         {tab === 'insights' && <InsightsTab engine={data?.engine} history={history} />}
         {tab === 'simulate' && <SimulateTab />}
         {tab === 'connect' && <ConnectTab data={data} />}

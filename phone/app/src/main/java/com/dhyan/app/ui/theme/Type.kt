@@ -7,7 +7,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
 private fun type(size: Int, line: Int, weight: FontWeight = FontWeight.Normal) =
-    TextStyle(fontFamily = FontFamily.SansSerif, fontSize = size.sp, lineHeight = line.sp, fontWeight = weight)
+    TextStyle(fontFamily = FontFamily.Monospace, fontSize = size.sp, lineHeight = line.sp, fontWeight = weight)
 
 val DhyanTypography = Typography(
     displayLarge = type(64, 72, FontWeight.Medium),
