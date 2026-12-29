@@ -1,7 +1,6 @@
 package com.dhyan.app.ui.tabs
 
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.text.font.FontFamily
 import android.app.AppOpsManager
 import android.app.NotificationManager
 import android.content.Context
@@ -251,7 +250,7 @@ private fun RunningSessionCard(
 ) {
     PipSky(PetEmotion.FOCUSED, progress = progress) {
         Text(String.format(java.util.Locale.US, "%d:%02d", secondsLeft / 60, secondsLeft % 60),
-            style = MaterialTheme.typography.displayLarge.copy(fontFamily = FontFamily.Monospace))
+            style = MaterialTheme.typography.displayLarge)
         Text("${task.replaceFirstChar { it.uppercase() }} session", style = MaterialTheme.typography.titleLarge)
         Text(
             if (canHold) "Alerts wait until the session ends. Calls, codes and trusted senders still come through."

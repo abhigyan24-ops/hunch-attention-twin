@@ -3,11 +3,11 @@
 Hunch is a developer tool. It should look like one: a small piece of hardware and a terminal, not a toy.
 
 ## Mark
-- `hunch-mark.svg`: an H in lit lamps on a dark panel, with one amber lamp for a held alert.
-- `hunch-mark-mono.svg`: the same lamps in one colour, for places that tint icons.
+- `hunch-mark.svg`: a processor with an H in lit lamps, silver pins and circuit traces. Small sizes drop the traces.
+- `hunch-mark-mono.svg`: the chip in one colour, for places that tint icons.
 
-## Display
-A 31 by 11 dot matrix. It shows the time left in a session, a signal trace when idle, a warning when you drift and a tick when you finish. Unlit lamps stay faintly visible. The Windows app, the phone app and the website draw the same patterns.
+## Widget and display
+The floating widget is a 72 px chip: minutes and seconds on the die, a progress track around it and an amber count of held alerts. Inside the apps, a 31 by 11 dot matrix shows the same states.
 
 ## Colour
 | Use | Dark | Light |
@@ -16,10 +16,10 @@ A 31 by 11 dot matrix. It shows the time left in a session, a signal trace when 
 | Panel | `#13161B` | `#FFFFFF` |
 | Line | `#282E37` | `#D8DDE3` |
 | Text | `#E8EDF2` | `#10151B` |
-| Accent | `#93FBE6` | `#086F5A` |
+| Accent (mint) | `#93FBE6` | `#0A6355` |
 | Held or warning | `#FFAB57` | `#6B3A0B` |
 
-Dark is the default. The display is dark in both themes.
+Dark is the default. The chip and display are dark in both themes. A faint circuit pattern (`docs/assets/circuit.svg`) may sit behind page backgrounds.
 
 ## Type and shape
-One monospace face (Cascadia Mono on Windows, JetBrains Mono on the web, the system monospace on Android). Corners are 4 to 8 px. Panels are flat with a hairline border and a title strip. No mascots, gradients for decoration or pill buttons.
+Doto (the dot face) for the wordmark, clocks and large numbers or headlines only. Geist Mono for everything else. Corners are 4 to 12 px. Panels are flat with a hairline border and a title strip. No mascots or pill buttons.

@@ -10,6 +10,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
@@ -28,6 +29,7 @@ object Sky {
     val Top = Color(0xFF242A32)
     val Bottom = Color(0xFF0D0F13)
     val Screen = Color(0xFF05070A)
+    val Pin = Color(0xFF8A96A3)
     val Text = Color(0xFFE8EDF2)
     val Muted = Color(0xFF9AA5B1)
     val Accent = Color(0xFF93FBE6)
@@ -47,7 +49,14 @@ fun PipSky(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         val time = rememberMatrixTime(emotion)
-        Box(Modifier.padding(12.dp).fillMaxWidth().clip(RoundedCornerShape(6.dp)).background(Sky.Screen)
+        // The screen sits in the panel like a chip: a row of pins above and below.
+        Box(Modifier.padding(12.dp).fillMaxWidth().drawBehind {
+            val pin = androidx.compose.ui.geometry.Size(5.dp.toPx(), 9.dp.toPx())
+            val step = size.width / 14
+            for (i in 1..13) for (y in listOf(-6.dp.toPx(), size.height - 3.dp.toPx()))
+                drawRoundRect(Sky.Pin, androidx.compose.ui.geometry.Offset(i * step - pin.width / 2, y), pin,
+                    androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()))
+        }.clip(RoundedCornerShape(10.dp)).background(Sky.Screen)
             .padding(horizontal = 8.dp, vertical = 10.dp)) {
             Canvas(Modifier.fillMaxWidth().aspectRatio(31f / 11f).semantics {
                 contentDescription = "Pip, ${emotion.name.lowercase()}"
