@@ -290,11 +290,19 @@ private fun StartSessionCard(onStart: (Double, String) -> Unit) {
                 }
             }
         }
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            listOf(15, 25, 45, 60).forEach { ContextChip("$it min", minutes == it, { minutes = it }) }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(15, 25, 45, 60).forEach { option ->
+                val selected = minutes == option
+                Surface(
+                    Modifier.weight(1f).heightIn(min = 48.dp)
+                        .selectable(selected, role = Role.RadioButton, onClick = { minutes = option }),
+                    shape = RoundedCornerShape(50),
+                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
+                    contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                ) {
+                    Box(contentAlignment = Alignment.Center) { Text("$option min", style = MaterialTheme.typography.labelLarge) }
+                }
+            }
         }
         Button(onClick = { onStart(minutes.toDouble(), task) }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
             Text("Start $minutes minutes")
