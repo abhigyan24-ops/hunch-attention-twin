@@ -264,7 +264,6 @@ class SettingsViewModel(
             syncManager?.unpair()
             database.clearAllTables()
             DhyanApplication.episodeRuntime?.store?.clear()
-            SimulateViewModel.personaStoreCache.clear()
             PrivacyLedgerManager.getInstance(context).resetToday()
             PocketParkManager.getInstance(context).clearAll()
             // Text shared to the desk and waiting to be sent, and the pet's record of dismissals.

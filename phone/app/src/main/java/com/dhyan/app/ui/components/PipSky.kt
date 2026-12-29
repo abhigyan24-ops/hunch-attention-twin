@@ -23,6 +23,7 @@ import com.dhyan.app.ui.pet.drawMatrix
 import com.dhyan.app.ui.pet.isAlert
 import com.dhyan.app.ui.pet.matrixFrame
 import com.dhyan.app.ui.pet.rememberMatrixTime
+import com.dhyan.app.ui.theme.LocalLamp
 
 /** The display stays dark in both themes, like the Windows app and the hardware it imitates. */
 object Sky {
@@ -49,6 +50,7 @@ fun PipSky(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         val time = rememberMatrixTime(emotion)
+        val lamp = LocalLamp.current
         // The screen sits in the panel like a chip: a row of pins above and below.
         Box(Modifier.padding(12.dp).fillMaxWidth().drawBehind {
             val pin = androidx.compose.ui.geometry.Size(5.dp.toPx(), 9.dp.toPx())
@@ -61,7 +63,7 @@ fun PipSky(
             Canvas(Modifier.fillMaxWidth().aspectRatio(31f / 11f).semantics {
                 contentDescription = "Pip, ${emotion.name.lowercase()}"
             }) {
-                drawMatrix(matrixFrame(emotion, time, progress), androidx.compose.ui.geometry.Offset.Zero, size, emotion.isAlert())
+                drawMatrix(matrixFrame(emotion, time, progress), androidx.compose.ui.geometry.Offset.Zero, size, emotion.isAlert(), lamp)
             }
         }
         CompositionLocalProvider(

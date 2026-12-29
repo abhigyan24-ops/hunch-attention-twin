@@ -13,9 +13,12 @@ import androidx.core.content.ContextCompat
 import com.dhyan.app.ingest.DhyanForegroundService
 import com.dhyan.app.onboarding.ProgressiveTrustManager
 import com.dhyan.app.twin.model.DeclaredSession
+import androidx.compose.runtime.LaunchedEffect
 import com.dhyan.app.ui.DhyanMainScreen
 import com.dhyan.app.ui.model.LiveContextHolder
+import com.dhyan.app.ui.model.ModeChoice
 import com.dhyan.app.ui.pet.DhyanPetOverlay
+import com.dhyan.app.ui.pet.PetDistractionController
 import com.dhyan.app.ui.theme.DhyanTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -31,6 +34,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        ModeChoice.load(this)
         setContent {
             // The snapshot changes several times a second. Only the session matters here, so follow only
             // that. Otherwise the whole screen would be rebuilt each time.
@@ -49,7 +53,10 @@ class MainActivity : ComponentActivity() {
                     delay(1000L)
                 }
             }
-            DhyanTheme {
+            val task = LiveContextHolder.currentSnapshot()?.declaredSession?.task?.wire
+            val mode = ModeChoice.active(task)
+            LaunchedEffect(mode) { ModeChoice.applyTo(PetDistractionController.getInstance(applicationContext), task) }
+            DhyanTheme(mode = mode) {
                 DhyanPetOverlay(isTaskActive = taskActive) {
                     DhyanMainScreen()
                 }

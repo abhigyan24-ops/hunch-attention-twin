@@ -23,11 +23,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The Windows app has a status line for connections, numbered navigation, tasks shown as a menu and session length as a level meter.
 - The phone app has the display on its home and running screens, a welcome screen and a daily focus goal.
 
+### Added: modes
+- Standard, Deep, Sprint, Quiet and Auto, on Windows and the phone. A mode sets the session length, how soon Hunch nudges you and the accent colour. Standard behaves as before.
+
+### Removed
+- The What-if screen, on Windows and the phone.
+
 ### Added: desktop app
 - A redesigned Focus screen with the display at the top.
 - A daily focus goal with a progress bar, and a count of the days you reached it in the past week.
 - Session history, kept only on your computer, with a button to delete it. A Windows notification tells you when a session ends.
-- Ctrl+K search for every action, Ctrl+1 to 5 for the tabs, a welcome screen and a Settings tab with light and dark themes.
+- Ctrl+K search for every action, Ctrl+1 to 4 for the tabs, a welcome screen and a Settings tab with light and dark themes.
 - A rain focus sound. Focus sound moved to the Focus screen and now reacts to calls and builds on every tab.
 - Faster to open (the window's code is less than half the size), a sharper display on scaled screens, a still display when Windows animations are off, and a page language for screen readers.
 

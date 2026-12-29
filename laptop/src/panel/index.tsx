@@ -14,7 +14,6 @@ import { MODES, MODE_IDS } from '../shared/modes';
 import { useSessionHistory } from './sessions';
 import { SettingsTab } from './SettingsTab';
 import { Welcome } from './Welcome';
-import { SimulateTab } from './SimulateTab';
 import { useEngine, type Circadian, type HumanSummary } from './engine';
 import type { DhyanUi, UiSnapshot } from '../shared/ui';
 import '@fontsource/doto/latin-700.css';
@@ -131,7 +130,7 @@ function PetWindow() {
   );
 }
 
-const TABS = [['focus', 'Focus'], ['insights', 'Insights'], ['simulate', 'What-if'], ['connect', 'Connect'], ['settings', 'Settings']] as const;
+const TABS = [['focus', 'Focus'], ['insights', 'Insights'], ['connect', 'Connect'], ['settings', 'Settings']] as const;
 type TabKey = (typeof TABS)[number][0];
 
 function Panel() {
@@ -201,7 +200,6 @@ function Panel() {
         {data?.diagnostics.paused && <p className="banner danger">Hunch cannot save your activity right now. Check that your disk has free space, then restart Hunch.</p>}
         {tab === 'focus' && <FocusTab data={data} unavailable={unavailable} bubble={warning ?? bubble} summary={summary} goalMin={prefs.goalMin} finished={finished} onFinishedSeen={() => update({ seenSession: finished?.startedTs ?? prefs.seenSession })} />}
         {tab === 'insights' && <InsightsTab engine={data?.engine} history={history} />}
-        {tab === 'simulate' && <SimulateTab />}
         {tab === 'connect' && <ConnectTab data={data} />}
         {tab === 'settings' && <SettingsTab prefs={prefs} update={update} history={history} refresh={refresh} />}
       </main>

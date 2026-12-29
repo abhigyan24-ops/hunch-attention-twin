@@ -31,10 +31,6 @@ fun DhyanMainScreen() {
             @Suppress("UNCHECKED_CAST")
             override fun <T : androidx.lifecycle.ViewModel> create(modelClass: Class<T>): T {
                 val model: androidx.lifecycle.ViewModel = when (modelClass) {
-                    com.dhyan.app.ui.viewmodel.SimulateViewModel::class.java ->
-                        com.dhyan.app.ui.viewmodel.SimulateViewModel(
-                            db.appLabelDao(), ownStore = { com.dhyan.app.DhyanApplication.episodeRuntime?.store }
-                        )
                     com.dhyan.app.ui.viewmodel.LiveDigestViewModel::class.java ->
                         com.dhyan.app.ui.viewmodel.LiveDigestViewModel(
                             db.heldNotifDao(), db.decisionDao(), db.feedbackDao(),
@@ -61,7 +57,6 @@ fun DhyanMainScreen() {
             }
         })
     }
-    val simulate = remember(provider) { provider[com.dhyan.app.ui.viewmodel.SimulateViewModel::class.java] }
     val live = remember(provider) { provider[com.dhyan.app.ui.viewmodel.LiveDigestViewModel::class.java] }
     val insights = remember(provider) { provider[com.dhyan.app.ui.viewmodel.InsightsViewModel::class.java] }
     val settings = remember(provider) { provider[com.dhyan.app.ui.viewmodel.SettingsViewModel::class.java] }
@@ -99,8 +94,7 @@ fun DhyanMainScreen() {
         Box(Modifier.fillMaxSize().padding(insets)) {
             when (selectedTab) {
                 0 -> LiveDigestTab(viewModel = live)
-                1 -> InsightsTab(viewModel = insights)
-                else -> SimulateTab(viewModel = simulate)
+                else -> InsightsTab(viewModel = insights)
             }
         }
     }

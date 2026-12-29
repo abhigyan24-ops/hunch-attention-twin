@@ -108,7 +108,7 @@ if tap(r"Start \d+ minutes"):
             problems.append("alerts were still waiting after the session ended")
 
 top()
-for name, pattern in (("07-insights", r"Insights.*"), ("08-what-if", r"What-if")):
+for name, pattern in (("07-insights", r"Insights.*"),):
     if tap(pattern, scrolls=0):
         show(name)
         swipe()
