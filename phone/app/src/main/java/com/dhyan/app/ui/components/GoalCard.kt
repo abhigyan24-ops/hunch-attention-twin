@@ -33,7 +33,7 @@ fun DailyGoalCard(focusMinutes: Int) {
     var choosing by remember { mutableStateOf(false) }
     val share = goalShare(focusMinutes, goal)
     val track = MaterialTheme.colorScheme.surfaceContainerHigh
-    val fill = if (share >= 1f) Color(0xFFE0A43A) else MaterialTheme.colorScheme.primary
+    val fill = if (share >= 1f) Color(0xFFE8933C) else MaterialTheme.colorScheme.primary
     PastelSquircleCard {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Canvas(Modifier.size(76.dp).semantics { contentDescription = "${(share * 100).toInt()}% of today's goal" }) {

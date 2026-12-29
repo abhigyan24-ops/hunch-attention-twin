@@ -20,8 +20,8 @@ fun WelcomeScreen(onDone: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
             PipSky(PetEmotion.HAPPY) {
-                Text("Meet Pip", style = MaterialTheme.typography.headlineLarge)
-                Text("Pip guards your focus.", style = MaterialTheme.typography.bodyLarge, color = Sky.Muted)
+                Text("Hunch", style = MaterialTheme.typography.headlineLarge)
+                Text("Guards your focus.", style = MaterialTheme.typography.bodyLarge, color = Sky.Muted)
             }
             Point("Start a session", "Alerts wait until you finish. Calls, codes and trusted senders still come through.")
             Point("Nothing leaves without you", "Hunch never reads the text of a notification or what you type.")

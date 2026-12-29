@@ -1,5 +1,6 @@
 package com.dhyan.app.ui.tabs
 
+import androidx.compose.ui.text.font.FontFamily
 import android.app.AppOpsManager
 import android.app.NotificationManager
 import android.content.Context
@@ -196,7 +197,7 @@ fun LiveDigestContent(
         } else {
             PipSky(PetEmotion.CURIOUS) {
                 Text("Ready when you are", style = MaterialTheme.typography.titleLarge)
-                Text("Pip is waiting for your next session.", style = MaterialTheme.typography.bodyMedium, color = Sky.Muted)
+                Text("Start a session when you want quiet.", style = MaterialTheme.typography.bodyMedium, color = Sky.Muted)
             }
             StartSessionCard(onStartFocusSession)
         }
@@ -249,7 +250,7 @@ private fun RunningSessionCard(
 ) {
     PipSky(PetEmotion.FOCUSED, progress = progress) {
         Text(String.format(java.util.Locale.US, "%d:%02d", secondsLeft / 60, secondsLeft % 60),
-            style = MaterialTheme.typography.displayLarge)
+            style = MaterialTheme.typography.displayLarge.copy(fontFamily = FontFamily.Monospace))
         Text("${task.replaceFirstChar { it.uppercase() }} session", style = MaterialTheme.typography.titleLarge)
         Text(
             if (canHold) "Alerts wait until the session ends. Calls, codes and trusted senders still come through."
@@ -257,7 +258,7 @@ private fun RunningSessionCard(
             style = MaterialTheme.typography.bodyMedium, color = Sky.Muted
         )
         if (!blockerOn) TextButton(onClick = onTurnOnBlocking,
-            colors = ButtonDefaults.textButtonColors(contentColor = Sky.Leaf)) { Text("Also block distracting apps") }
+            colors = ButtonDefaults.textButtonColors(contentColor = Sky.Accent)) { Text("Also block distracting apps") }
         OutlinedButton(onClick = onEnd, modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.outlinedButtonColors(contentColor = Sky.Text),
             border = BorderStroke(1.dp, Sky.Text.copy(alpha = .35f))) { Text("End session") }

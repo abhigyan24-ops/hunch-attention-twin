@@ -10,32 +10,30 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.dhyan.app.ui.pet.DhyanPetCharacter
 import com.dhyan.app.ui.pet.PetEmotion
-import com.dhyan.app.ui.pet.toFacialParams
+import com.dhyan.app.ui.pet.drawMatrix
+import com.dhyan.app.ui.pet.isAlert
+import com.dhyan.app.ui.pet.matrixFrame
+import com.dhyan.app.ui.pet.rememberMatrixTime
 
-/** The sky stays dark in both themes, like the Windows app and the website. */
+/** The display stays dark in both themes, like the Windows app and the hardware it imitates. */
 object Sky {
-    val Top = Color(0xFF0A231D)
-    val Bottom = Color(0xFF154536)
-    val Glow = Color(0xFF2F7D55)
-    val Text = Color(0xFFEEF7EF)
-    val Muted = Color(0xFFC4DCCD)
-    val Leaf = Color(0xFF7AD656)
+    val Top = Color(0xFF242A32)
+    val Bottom = Color(0xFF0D0F13)
+    val Screen = Color(0xFF05070A)
+    val Text = Color(0xFFE8EDF2)
+    val Muted = Color(0xFF9AA5B1)
+    val Accent = Color(0xFF8FDCFF)
 }
 
-private val STARS = listOf(.08f to .16f, .2f to .46f, .31f to .09f, .68f to .12f, .79f to .38f, .9f to .2f, .93f to .6f, .13f to .7f)
-
-/** Pip's night sky. Draws the session countdown as a ring around Pip when [progress] is given. */
+/** The dot matrix display. The bottom row fills with the session when [progress] is given. */
 @Composable
 fun PipSky(
     emotion: PetEmotion,
@@ -44,36 +42,25 @@ fun PipSky(
     content: @Composable ColumnScope.() -> Unit
 ) {
     Column(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
+        modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
             .background(Brush.verticalGradient(listOf(Sky.Top, Sky.Bottom))),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Box(Modifier.fillMaxWidth().height(if (progress == null) 150.dp else 220.dp), contentAlignment = Alignment.Center) {
-            Canvas(Modifier.matchParentSize()) {
-                STARS.forEachIndexed { i, (x, y) ->
-                    drawCircle(Color.White.copy(alpha = if (i % 2 == 0) .65f else .35f), (if (i % 3 == 0) 1.6f else 1f) * density,
-                        Offset(size.width * x, size.height * y))
-                }
-                if (progress != null) {
-                    val stroke = 7.dp.toPx()
-                    val diameter = 196.dp.toPx()
-                    val corner = Offset(center.x - diameter / 2, center.y - diameter / 2)
-                    drawCircle(Color.White.copy(alpha = .12f), diameter / 2, style = Stroke(stroke))
-                    drawArc(Sky.Leaf, -90f, 360f * progress.coerceIn(0f, 1f), false, corner,
-                        Size(diameter, diameter), style = Stroke(stroke, cap = StrokeCap.Round))
-                }
+        val time = rememberMatrixTime(emotion)
+        Box(Modifier.padding(12.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Sky.Screen)
+            .padding(horizontal = 8.dp, vertical = 10.dp)) {
+            Canvas(Modifier.fillMaxWidth().aspectRatio(31f / 11f).semantics {
+                contentDescription = "Pip, ${emotion.name.lowercase()}"
+            }) {
+                drawMatrix(matrixFrame(emotion, time, progress), androidx.compose.ui.geometry.Offset.Zero, size, emotion.isAlert())
             }
-            DhyanPetCharacter(emotion, emotion.toFacialParams(false), false, Offset.Zero, Offset.Zero, 1f, 1f,
-                null, Modifier.size(132.dp))
         }
         CompositionLocalProvider(
             LocalContentColor provides Sky.Text,
             LocalTextStyle provides TextStyle(textAlign = TextAlign.Center)
         ) {
             Column(
-                Modifier.fillMaxWidth()
-                    .background(Brush.verticalGradient(listOf(Color.Transparent, Sky.Glow.copy(alpha = .55f))))
-                    .padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
+                Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(6.dp),
                 content = content

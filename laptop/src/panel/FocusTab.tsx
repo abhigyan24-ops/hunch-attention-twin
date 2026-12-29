@@ -13,29 +13,11 @@ const MAX = 180;
 const clamp = (value: number) => Math.max(MIN, Math.min(MAX, Math.round(value / 5) * 5));
 
 function Dial({ minutes, onChange }: { minutes: number; onChange: (value: number) => void }) {
-  const svg = useRef<SVGSVGElement>(null);
+  const ticks = useRef<HTMLDivElement>(null);
   const fromPointer = (event: React.PointerEvent) => {
-    const box = svg.current?.getBoundingClientRect();
-    if (!box) return;
-    const x = ((event.clientX - box.left) / box.width) * 280 - 140;
-    const y = ((event.clientY - box.top) / box.height) * 128 - 115;
-    const fraction = Math.max(0, Math.min(1, 1 - Math.atan2(Math.max(0, -y), x) / Math.PI));
-    onChange(clamp(fraction * MAX));
+    const box = ticks.current?.getBoundingClientRect();
+    if (box) onChange(clamp(((event.clientX - box.left) / box.width) * MAX));
   };
-  const ticks = Array.from({ length: 37 }, (_, i) => {
-    const angle = Math.PI + (i / 36) * Math.PI;
-    const inner = i % 6 === 0 ? 82 : 87;
-    return (
-      <line
-        key={i}
-        x1={140 + inner * Math.cos(angle)}
-        y1={115 + inner * Math.sin(angle)}
-        x2={140 + 97 * Math.cos(angle)}
-        y2={115 + 97 * Math.sin(angle)}
-        className={i * 5 <= minutes ? 'dial-tick on' : 'dial-tick'}
-      />
-    );
-  });
   const steps: Record<string, number> = { ArrowUp: 5, ArrowRight: 5, ArrowDown: -5, ArrowLeft: -5, PageUp: 15, PageDown: -15 };
   return (
     <div
@@ -56,14 +38,13 @@ function Dial({ minutes, onChange }: { minutes: number; onChange: (value: number
         onChange(clamp(next));
       }}
     >
-      <svg ref={svg} viewBox="0 0 280 128" aria-hidden="true">{ticks}</svg>
-      <div className="dial-readout">{minutes}<span>minutes</span></div>
+      <div className="dial-readout">{String(minutes).padStart(3, '0')}<span>min</span></div>
+      <div className="dial-ticks" ref={ticks} aria-hidden="true">
+        {Array.from({ length: MAX / 5 }, (_, i) => <i key={i} className={(i + 1) * 5 <= minutes ? 'on' : (i + 1) % 6 === 0 ? 'hour' : ''} />)}
+      </div>
     </div>
   );
 }
-
-/** Only the VS Code window in front stays connected, so one in the background is normal. */
-const seenLately = (ts: number | null | undefined) => (ts && Date.now() - ts < 30 * 60_000 ? 'In the background' : 'Not connected');
 
 function petStatus(pet: PetView | undefined, unavailable: boolean): string {
   if (unavailable || !pet) return 'Hunch is not responding. Try restarting it.';
@@ -159,9 +140,8 @@ function WeekChart({ week }: { week: WeekSummary | null }) {
   );
 }
 
-export function FocusTab({ data, unavailable, bubble, summary, onConnect, goalMin, finished, onFinishedSeen }: {
-  data: UiSnapshot | null; unavailable: boolean; bubble: string | null; summary: HumanSummary | null; onConnect: () => void;
-  goalMin: number; finished: SessionRecord | null; onFinishedSeen: () => void;
+export function FocusTab({ data, unavailable, bubble, summary, goalMin, finished, onFinishedSeen }: {
+  data: UiSnapshot | null; unavailable: boolean; bubble: string | null; summary: HumanSummary | null; goalMin: number; finished: SessionRecord | null; onFinishedSeen: () => void;
 }) {
   const [task, setTask] = useState<string>(PRESETS[0].task);
   const [minutes, setMinutes] = useState<number>(PRESETS[0].minutes);
@@ -195,12 +175,6 @@ export function FocusTab({ data, unavailable, bubble, summary, onConnect, goalMi
 
   const today = week?.days.at(-1)?.deepWorkMinutes ?? data?.focus.minutes ?? null;
   const suggestion = summary?.todayImpact;
-  const links = [
-    { name: 'Learning engine', on: data?.engine === 'ready', off: data?.engine === 'port_in_use' ? 'Port 8765 is in use by another app' : data?.engine === 'starting' ? 'Starting' : 'Not running' },
-    { name: 'Phone', on: phoneOn, off: data?.pairing.status === 'paired' ? 'Paired, not connected' : 'Not paired' },
-    { name: 'VS Code', on: Boolean(data?.ingest?.vscode.online), off: seenLately(data?.ingest?.vscode.lastSeenTs) },
-    { name: 'Browser', on: Boolean(data?.ingest?.browser.online), off: seenLately(data?.ingest?.browser.lastSeenTs) },
-  ];
 
   return (
     <div className="columns">
@@ -219,7 +193,7 @@ export function FocusTab({ data, unavailable, bubble, summary, onConnect, goalMi
                   key={preset.task}
                   role="radio"
                   aria-checked={task === preset.task}
-                  className={`preset ${preset.tone}`}
+                  className="preset"
                   onClick={() => { setTask(preset.task); setMinutes(preset.minutes); }}
                 >
                   <span>{preset.label}</span>
@@ -264,20 +238,6 @@ export function FocusTab({ data, unavailable, bubble, summary, onConnect, goalMi
             )}
           </section>
         )}
-        <section className="card">
-          <div className="card-head">
-            <h2>Connections</h2>
-            <button className="button small" onClick={onConnect}>Set up</button>
-          </div>
-          <ul className="rows">
-            {links.map((link) => (
-              <li key={link.name}>
-                <span>{link.name}</span>
-                <span className={link.on ? 'state on' : 'state'}>{link.on ? 'Connected' : link.off}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
       </aside>
     </div>
   );

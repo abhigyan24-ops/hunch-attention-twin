@@ -17,6 +17,7 @@ import { SimulateTab } from './SimulateTab';
 import { useEngine, type Circadian, type HumanSummary } from './engine';
 import type { DhyanUi, UiSnapshot } from '../shared/ui';
 import './style.css';
+import { StatusBar } from './StatusBar';
 import mark from '../../../brand/hunch-mark.svg?no-inline';
 
 declare global {
@@ -117,13 +118,6 @@ function PetWindow() {
   );
 }
 
-const ICONS: Record<string, React.ReactNode> = {
-  focus: <><circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="2.5" /></>,
-  insights: <path d="M5 19v-6M12 19V5M19 19v-9" />,
-  simulate: <><path d="M4 8h9M17 8h3M4 16h3M11 16h9" /><circle cx="15" cy="8" r="2" /><circle cx="9" cy="16" r="2" /></>,
-  settings: <><circle cx="12" cy="12" r="3" /><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.2 2.2M16.2 16.2l2.2 2.2M18.4 5.6l-2.2 2.2M7.8 16.2l-2.2 2.2" /></>,
-  connect: <path d="M9 15l6-6M10.5 6.5l1.2-1.2a4 4 0 0 1 5.7 5.7l-1.2 1.2M13.5 17.5l-1.2 1.2a4 4 0 0 1-5.7-5.7l1.2-1.2" />,
-};
 const TABS = [['focus', 'Focus'], ['insights', 'Insights'], ['simulate', 'What-if'], ['connect', 'Connect'], ['settings', 'Settings']] as const;
 type TabKey = (typeof TABS)[number][0];
 
@@ -178,20 +172,19 @@ function Panel() {
 
   return (
     <div className={windDown ? 'app wind-down' : 'app'}>
+      <StatusBar data={data} mark={mark} onConnect={() => setTab('connect')} onSearch={() => setPalette(true)} />
       <nav className="rail" aria-label="Main">
-        <span className="wordmark"><img src={mark} alt="" />Hunch</span>
-        {TABS.map(([key, label]) => (
-          <button key={key} aria-current={tab === key ? 'page' : undefined} onClick={() => setTab(key)}>
-            <svg viewBox="0 0 24 24" aria-hidden="true">{ICONS[key]}</svg>
+        {TABS.map(([key, label], i) => (
+          <button key={key} aria-current={tab === key ? 'page' : undefined} aria-keyshortcuts={`Control+${i + 1}`} onClick={() => setTab(key)}>
+            <span className="key" aria-hidden="true">{i + 1}</span>
             {label}
           </button>
         ))}
-        <button className="search" onClick={() => setPalette(true)} aria-keyshortcuts="Control+K">Search <kbd>Ctrl K</kbd></button>
       </nav>
       <main>
         {windDown && <p className="banner">Bedtime is close. This is a good moment to wrap up.</p>}
         {data?.diagnostics.paused && <p className="banner danger">Hunch cannot save your activity right now. Check that your disk has free space, then restart Hunch.</p>}
-        {tab === 'focus' && <FocusTab data={data} unavailable={unavailable} bubble={warning ?? bubble} summary={summary} onConnect={() => setTab('connect')} goalMin={prefs.goalMin} finished={finished} onFinishedSeen={() => update({ seenSession: finished?.startedTs ?? prefs.seenSession })} />}
+        {tab === 'focus' && <FocusTab data={data} unavailable={unavailable} bubble={warning ?? bubble} summary={summary} goalMin={prefs.goalMin} finished={finished} onFinishedSeen={() => update({ seenSession: finished?.startedTs ?? prefs.seenSession })} />}
         {tab === 'insights' && <InsightsTab engine={data?.engine} history={history} />}
         {tab === 'simulate' && <SimulateTab />}
         {tab === 'connect' && <ConnectTab data={data} />}

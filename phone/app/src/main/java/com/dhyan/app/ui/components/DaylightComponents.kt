@@ -34,7 +34,7 @@ fun pastelSurface(tone: PastelTone): Color = when (tone) {
     PastelTone.SAGE -> MaterialTheme.colorScheme.primaryContainer
     PastelTone.LAVENDER -> MaterialTheme.colorScheme.tertiaryContainer
     PastelTone.SAND -> MaterialTheme.colorScheme.secondaryContainer
-    PastelTone.SKY -> if (MaterialTheme.colorScheme.background.luminance() < .5f) Color(0xFF183B40) else Color(0xFFE3F4F4)
+    PastelTone.SKY -> if (MaterialTheme.colorScheme.background.luminance() < .5f) Color(0xFF11292C) else Color(0xFFDEF1EF)
 }
 
 @Composable
