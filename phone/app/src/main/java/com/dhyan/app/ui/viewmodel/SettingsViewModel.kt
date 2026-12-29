@@ -268,7 +268,8 @@ class SettingsViewModel(
             PrivacyLedgerManager.getInstance(context).resetToday()
             PocketParkManager.getInstance(context).clearAll()
             // Text shared to the desk and waiting to be sent, and the pet's record of dismissals.
-            for (name in listOf("hunch_desk_queue", "dhyan_pet_telemetry")) {
+            for (name in listOf("hunch_desk_queue", "dhyan_pet_telemetry", "hunch_helpers",
+                "hunch_phantom_prefs", "hunch_audio_trigger_prefs")) {
                 context.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear().commit()
             }
             DeviceIdProvider.resetDeviceId(context)

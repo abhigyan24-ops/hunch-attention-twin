@@ -126,6 +126,7 @@
             </intent-filter>
         </service>
 
+        <receiver android:name=".helpers.StartSessionReceiver" android:exported="false" />
         <receiver android:name=".widget.HunchFlowWidgetProvider" android:exported="false">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />

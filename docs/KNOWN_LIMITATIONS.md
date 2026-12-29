@@ -23,7 +23,9 @@ Hunch is a public beta. These are the gaps that matter most.
 
 ## Written and tested, but not connected to the app
 
-These modules have unit tests and no user-visible effect yet: walk-away detection, flip to focus, pausing on calls, quick-unlock detection and earbud detection in the phone app.
+Walk-away detection on the phone. It needs the step sensor permission and has not been tried on real hardware.
+
+Flip to focus, the earbuds prompt and the quick pickup check are off until you turn them on in Settings. Their sensor behaviour has not been checked on real phones.
 
 ## Platforms
 

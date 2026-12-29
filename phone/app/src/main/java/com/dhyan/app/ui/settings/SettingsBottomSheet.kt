@@ -1,5 +1,7 @@
 package com.dhyan.app.ui.settings
 
+import com.dhyan.app.helpers.Helper
+import com.dhyan.app.helpers.SmartHelpers
 import com.dhyan.app.BuildConfig
 import com.dhyan.app.sync.RelayEndpoint
 import com.dhyan.app.vault.RecoveryVaultControls
@@ -118,6 +120,17 @@ fun SettingsBottomSheet(viewModel: SettingsViewModel, onDismiss: () -> Unit) {
                     Text("These need the accessibility service, which is off.", style = MaterialTheme.typography.bodyMedium)
                     OutlinedButton(onClick = { permissionDisclosure = true }) { Text("Turn it on") }
                 }
+            }
+            SettingsCard("Helpers") {
+                Helper.entries.forEach { helper ->
+                    var on by remember { mutableStateOf(SmartHelpers.enabled(context, helper)) }
+                    SettingSwitch(helper.title, helper.description, on) {
+                        on = it
+                        SmartHelpers.setEnabled(context, helper, it)
+                    }
+                }
+                Text("Hunch stays quiet while you are on a call.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             SettingsCard("Break times") {
                 Text("Outside sessions, alerts kept for a break come back at these intervals.",
