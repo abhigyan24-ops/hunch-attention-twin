@@ -3,7 +3,7 @@
 Hunch is a developer tool. It should look like one: a small piece of hardware and a terminal, not a toy.
 
 ## Mark
-- `hunch-mark.svg`: a chip outline with three pins a side and an H of large lamps. At 32 px and below, the tray and browser icons use a solid H without pins.
+- `hunch-mark.svg`: a chip outline with three pins a side and an H of large lamps, in signal colours: blue `#4D9FFF`, green `#3FE08F`, amber `#FFC247`, red `#FF5D73` and white. These colours belong to the icon only; the widget and the apps keep the mint accent. At 32 px and below, the tray and browser icons use a solid H without pins.
 - `hunch-mark-mono.svg`: the chip in one colour, for places that tint icons.
 
 ## Widget and display
