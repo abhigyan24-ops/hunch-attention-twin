@@ -34,6 +34,10 @@ export function SettingsTab({ prefs, update, history, refresh }: {
           <input type="checkbox" checked={history?.notify ?? true} onChange={(e) => void window.dhyan.setSessionNotify(e.target.checked).then(refresh)} />
           Tell me when a session ends
         </label>
+        <label className="check">
+          <input type="checkbox" checked={history?.autoStart ?? false} onChange={(e) => void window.dhyan.setAutoStart(e.target.checked).then(refresh)} />
+          Start a session by itself after 10 minutes of steady work
+        </label>
       </section>
       <section className="card">
         <h1>Session history</h1>

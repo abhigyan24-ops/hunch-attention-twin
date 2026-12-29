@@ -259,6 +259,12 @@ class DistractionPredictor:
                 if key in daily_map:
                     daily_map[key]["interruptionsHeld"] += held
                     active_seconds[key] += int(r["coding_active_seconds"] or 0)
+            # Alerts the paired phone held.
+            cur.execute("SELECT arrived_at_ts, count FROM held_notifications WHERE arrived_at_ts >= ?", (start_ts,))
+            for r in cur.fetchall():
+                key = get_logical_day_key(r["arrived_at_ts"])
+                if key in daily_map:
+                    daily_map[key]["interruptionsHeld"] += int(r["count"] or 1)
             # A day with no finished streak still counts its recorded activity, all of it.
             for key, seconds in active_seconds.items():
                 if daily_map[key]["deepWorkMinutes"] == 0:
@@ -294,4 +300,5 @@ class DistractionPredictor:
             "humanSummaryHeadline": human_headline,
             "sleepFocusInsight": sleep_insight,
             "days": ordered_days,
+            "interruptionsHeld": sum(day["interruptionsHeld"] for day in ordered_days),
         }

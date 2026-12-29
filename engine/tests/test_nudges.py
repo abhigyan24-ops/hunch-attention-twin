@@ -37,3 +37,14 @@ def test_phone_pickups_and_alerts_are_counted_once():
     events = [{"ts": 1000, "event_type": kind} for kind in ("unlock", "pickup", "notif_posted", "notif_posted")]
     events.append({"ts": -10**7, "event_type": "unlock"})
     assert phone_activity_before(events, 2000) == {"unlocks_last_15m": 1, "notifications_last_15m": 2}
+
+
+def test_week_counts_the_alerts_the_phone_held(tmp_path):
+    import time
+
+    from twin.distraction_predictor import DistractionPredictor
+    from twin.ingest.db import Database
+
+    database = Database(str(tmp_path / "week.db"))
+    database.record_held_notification({"id": "a", "app_label": "social", "count": 3, "arrived_at_ts": int(time.time() * 1000)})
+    assert DistractionPredictor(database).compute_weekly_wrapped()["interruptionsHeld"] == 3

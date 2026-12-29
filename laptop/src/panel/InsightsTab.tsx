@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { WeekReport } from './WeekReport';
 import { SessionList } from './sessions';
 import type { SessionHistory } from '../shared/sessions';
 import type { EngineStatus } from '../main/sidecar';
@@ -90,17 +91,7 @@ export function InsightsTab({ engine, history }: { engine: EngineStatus | undefi
         <div className="tile"><span>Riskiest hour</span><strong className="text">{ready ? forecast?.nextHighRiskWindow : 'Still learning'}</strong></div>
       </div>
 
-      {week && week.totalDeepWorkMinutes > 0 && (
-        <section className="card">
-          <h2>Past 7 days</h2>
-          <dl className="facts">
-            <div><dt>Focus</dt><dd>{formatMinutes(week.totalDeepWorkMinutes)}</dd></div>
-            <div><dt>Longest streak</dt><dd>{formatMinutes(week.longestStreakMinutes)}</dd></div>
-            <div><dt>Builds shielded</dt><dd>{week.compileShieldSaves}</dd></div>
-            <div><dt>Tabs parked</dt><dd>{week.tabsParkedCount}</dd></div>
-          </dl>
-        </section>
-      )}
+      {week && week.totalDeepWorkMinutes > 0 && <WeekReport week={week} />}
 
       {snapshot?.file_path && (
         <section className="card">

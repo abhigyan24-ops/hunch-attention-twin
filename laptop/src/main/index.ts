@@ -1,4 +1,5 @@
 import {SyncCoordinator} from '../sync/coordinator';
+import {AutoFocus,AUTO_PLANNED_MIN} from './autoFocus';
 import {createErrorLog} from './errorLog';
 import {requestWipe,wipeIfRequested} from './wipe';
 import {mkdir} from 'node:fs/promises';
@@ -143,6 +144,7 @@ ipcMain.handle('declare-session',(event,input:unknown)=>{if(!trusted(event)||!in
 ipcMain.handle('end-session',event=>{if(!trusted(event)||!bridge)return false;bridge.bus.setDeclaredSession(null);return true;});
 ipcMain.handle('session-history',event=>{if(!trusted(event))throw Error('unauthorized');return sessions?.read()??{notify:true,sessions:[]};});
 ipcMain.handle('session-history-clear',event=>trusted(event)&&sessions?sessions.clear():false);
+ipcMain.handle('session-auto-start',(event,on:unknown)=>trusted(event)&&sessions&&typeof on==='boolean'?sessions.setAutoStart(on):false);
 ipcMain.handle('session-notify',(event,on:unknown)=>trusted(event)&&sessions&&typeof on==='boolean'?sessions.setNotify(on):false);
 ipcMain.handle('engine-request',(event,call:unknown)=>{if(!trusted(event))throw Error('unauthorized');const parsed=parseEngineCall(call);return parsed&&sidecar?sidecar.request(parsed.method,parsed.path,parsed.body):null;});
 ipcMain.handle('open-external',async(event,url:unknown)=>{if(!trusted(event)||!isWebLink(url))return false;await shell.openExternal(url);return true;});
@@ -209,6 +211,17 @@ app.whenReady().then(async()=>{
   sessions=new SessionLog(app.getPath('userData'),record=>{if(!Notification.isSupported())return;const note=new Notification({title:'Focus session complete',body:`${record.focusedMin} minutes done. Time for a short break.`});note.on('click',openPanel);note.show();});
   await sessions.load();
   bridge.bus.subscribe(inputs=>sessions?.observe(inputs.declaredSession));
+  const autoFocus=new AutoFocus();
+  setInterval(()=>{
+   if(!bridge||!sessions)return;
+   const inputs=bridge.bus.snapshot();
+   const working=!paused&&inputs.local?.laptopState==='flowing'&&['coding','docs','writing','terminal'].includes(core!.pipeline.currentCategory.toLowerCase());
+   if(!autoFocus.tick(Date.now(),{enabled:sessions.read().autoStart===true,inSession:inputs.declaredSession!==null,working}))return;
+   void declare({task:'coding',plannedMin:AUTO_PLANNED_MIN,strict:false}).then(result=>{
+    if(!result.ok||!Notification.isSupported())return;
+    const note=new Notification({title:'Focus session started',body:'You have been working for 10 minutes, so Hunch started a session. End it any time.'});note.on('click',openPanel);note.show();
+   });
+  },15000);
   // Ends the session on time even when no activity arrives.
   setInterval(()=>bridge?.expireSession(),1000);
   petReaction=new PetReactionController(core.pipeline);

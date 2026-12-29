@@ -36,7 +36,7 @@ export class SessionLog {
     try {
       const saved = JSON.parse(await fs.readFile(path.join(this.directory, FILE), 'utf8')) as SessionHistory;
       const sessions = Array.isArray(saved?.sessions) ? saved.sessions.filter(isRecord) : [];
-      this.history = { notify: saved?.notify !== false, sessions: [...sessions, ...this.history.sessions].slice(-KEEP) };
+      this.history = { notify: saved?.notify !== false, autoStart: saved?.autoStart === true, sessions: [...sessions, ...this.history.sessions].slice(-KEEP) };
     } catch {
       // No history yet, or an unreadable file: start empty rather than block the app.
     }
@@ -56,7 +56,7 @@ export class SessionLog {
 
   /** Newest first. */
   read(): SessionHistory {
-    return { notify: this.history.notify, sessions: [...this.history.sessions].reverse() };
+    return { notify: this.history.notify, ...(this.history.autoStart ? { autoStart: true } : {}), sessions: [...this.history.sessions].reverse() };
   }
 
   clear(): Promise<boolean> {
@@ -66,6 +66,11 @@ export class SessionLog {
 
   setNotify(on: boolean): Promise<boolean> {
     this.history.notify = on;
+    return this.save();
+  }
+
+  setAutoStart(on: boolean): Promise<boolean> {
+    this.history.autoStart = on;
     return this.save();
   }
 

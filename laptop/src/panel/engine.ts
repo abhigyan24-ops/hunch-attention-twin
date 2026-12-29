@@ -57,6 +57,7 @@ export interface WeekSummary {
   longestStreakMinutes: number;
   compileShieldSaves: number;
   tabsParkedCount: number;
+  interruptionsHeld?: number;
   days: { day: string; date: string; deepWorkMinutes: number; interruptionsHeld: number }[];
 }
 
