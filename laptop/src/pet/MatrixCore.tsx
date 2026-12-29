@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 export type SpiritEmotion = 'CURIOUS' | 'FOCUSED' | 'HAPPY' | 'SLEEPY' | 'DISTRACTED' | 'SURPRISED' | 'POUTING';
 
 /** Pip as a small piece of hardware: a dot matrix display that shows the timer, or a live signal when idle. */
@@ -79,7 +79,7 @@ export function matrixFrame({ emotion, timer }: MatrixState, t: number): number[
 function draw(ctx: CanvasRenderingContext2D, state: MatrixState, t: number, width: number, height: number) {
   const pitch = width / COLS;
   const alert = state.emotion === 'DISTRACTED' || state.emotion === 'POUTING' || state.emotion === 'SURPRISED';
-  const [core, glow] = alert ? ['#ffe2bd', '#ff9a3d'] : ['#f2fbff', '#6fd3ff'];
+  const [core, glow] = alert ? ['#ffe2bd', '#ff9a3d'] : ['#f3fefc', '#75f9df'];
   ctx.clearRect(0, 0, width, height);
   matrixFrame(state, t).forEach((level, i) => {
     const x = (i % COLS + 0.5) * pitch;
@@ -136,19 +136,56 @@ export function MatrixScreen({ emotion, session, width = 155 }: { emotion: Spiri
   return <canvas ref={canvas} aria-hidden="true" style={{ width, maxWidth: '100%', height: 'auto', aspectRatio: `${COLS} / ${ROWS}`, display: 'block' }} />;
 }
 
-const TASKS: Record<string, string> = { coding: 'CODE', docs: 'WRITE', learning: 'STUDY' };
-
-export function MatrixCore({ emotion, session, held }: { emotion: SpiritEmotion; session: Session | null; held: number | null }) {
+/** The floating pet: a small processor whose die shows the time left, with a progress track around it. */
+export function ChipPet({ emotion, session, held }: { emotion: SpiritEmotion; session: Session | null; held: number | null }) {
   const alert = emotion === 'DISTRACTED' || emotion === 'POUTING' || emotion === 'SURPRISED';
-  const mode = alert ? 'DRIFT' : session ? 'FOCUS' : emotion === 'SLEEPY' ? 'SLEEP' : emotion === 'HAPPY' ? 'DONE' : 'READY';
+  const [, tick] = useState(0);
+  const idle = !alert && !session && emotion !== 'HAPPY';
+  useEffect(() => {
+    // Only the idle trace needs more than one frame a second.
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const timer = setInterval(() => tick((n) => n + 1), idle && !still ? 250 : 1000);
+    return () => clearInterval(timer);
+  }, [idle]);
+
+  const total = session ? session.plannedMin * 60 : 0;
+  const left = session ? Math.max(0, Math.ceil(total - (Date.now() - session.startedTs) / 1000)) : 0;
+  const done = session && total > 0 ? Math.min(1, Math.max(0, 1 - left / total)) : emotion === 'HAPPY' ? 1 : 0;
+  const state = alert ? 'alert' : session ? 'focus' : emotion === 'HAPPY' ? 'done' : emotion === 'SLEEPY' ? 'sleep' : 'ready';
+  const beat = Date.now() / 500;
+  const speed = state === 'sleep' ? 0.25 : 1;
   return (
-    <span className={alert ? 'core core-alert' : 'core'} aria-hidden="true">
-      <span className="core-bar"><i />HUNCH<b>{mode}</b></span>
-      <span className="core-screen"><MatrixScreen emotion={emotion} session={session} /></span>
-      <span className="core-bar core-foot">
-        <span>{session ? TASKS[session.task ?? ''] ?? 'FOCUS' : new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })}</span>
-        <b className={held ? 'core-held' : undefined}>HELD {String(Math.min(held ?? 0, 99)).padStart(2, '0')}</b>
-      </span>
+    <span className={`chip chip-${state}`} aria-hidden="true">
+      <svg width="72" height="72" viewBox="0 0 72 72">
+        <defs>
+          <linearGradient id="chip-body" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#6a7580" /><stop offset=".3" stopColor="#2a3138" /><stop offset=".75" stopColor="#14191e" /><stop offset="1" stopColor="#46505a" /></linearGradient>
+        </defs>
+        {[0, 90, 180, 270].map((turn) => (
+          <g key={turn} transform={`rotate(${turn} 36 36)`}>
+            {[0, 1, 2, 3].map((i) => <rect key={i} className="chip-pin" style={{ animationDelay: `${(turn / 90) * 0.6 + i * 0.15}s` }} x={17.4 + i * 11} y="0.5" width="4" height="7" rx="1.4" />)}
+          </g>
+        ))}
+        <rect x="5.5" y="5.5" width="61" height="61" rx="11" fill="url(#chip-body)" stroke="#050708" />
+        <rect x="6.5" y="6.5" width="59" height="59" rx="10" fill="none" stroke="#fff" strokeOpacity=".2" />
+        <rect className="chip-die" x="10" y="10" width="52" height="52" rx="7" />
+        <path className="chip-etch" d="M10 20H17L21 24M62 52H55L51 48M22 62V56L26 52M50 10V16L46 20" />
+        <rect className="chip-track" x="13" y="13" width="46" height="46" rx="6" pathLength="100" />
+        {done > 0 && <rect className="chip-progress" x="13" y="13" width="46" height="46" rx="6" pathLength="100" strokeDasharray={`${done * 100} 100`} />}
+        {state === 'focus' && <>
+          <text className="chip-big" x="36" y="39">{String(Math.min(99, Math.floor(left / 60))).padStart(2, '0')}</text>
+          <text className="chip-small" x="36" y="52">:{String(left % 60).padStart(2, '0')}</text>
+        </>}
+        {state === 'alert' && <><text className="chip-big" x="36" y="39">!</text><text className="chip-small" x="36" y="52">DRIFT</text></>}
+        {state === 'done' && <><path className="chip-tick" d="M25 33L33 41L48 25" /><text className="chip-small" x="36" y="52">DONE</text></>}
+        {(state === 'ready' || state === 'sleep') && <>
+          {Array.from({ length: 7 }, (_, i) => {
+            const level = state === 'sleep' ? 1 : 1 + Math.round(Math.abs(Math.sin(beat * speed + i * 0.9) * Math.sin(i * 0.5 + 0.4)) * 3);
+            return Array.from({ length: level }, (_, j) => <circle key={`${i}-${j}`} className="chip-lamp" cx={23.4 + i * 4.2} cy={39 - j * 4.6} r="1.7" />);
+          })}
+          <text className="chip-small" x="36" y="52">{state === 'sleep' ? 'SLEEP' : 'READY'}</text>
+        </>}
+      </svg>
+      {Boolean(held) && <b className="chip-held">{Math.min(held ?? 0, 99)}</b>}
     </span>
   );
 }

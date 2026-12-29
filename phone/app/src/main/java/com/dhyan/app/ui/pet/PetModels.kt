@@ -26,7 +26,7 @@ fun PetEmotion.toFacialParams(isBlinking: Boolean): PetFacialParams {
         PetEmotion.HAPPY -> PetFacialParams(.15f, -.65f, .9f, .85f, .55f, Color(0xFFFDE047), .5f)
         PetEmotion.LOVE -> PetFacialParams(.12f, -.45f, .85f, .7f, .85f, Color(0xFFF6CCD9), .6f)
         PetEmotion.MEDITATING -> PetFacialParams(.1f, .5f, .8f, .12f, .2f, Color(0xFFCBC6F7), .75f)
-        PetEmotion.SLEEPY -> PetFacialParams(.3f, .12f, .85f, .05f, .1f, Color(0xFF7CC8F8), .15f)
+        PetEmotion.SLEEPY -> PetFacialParams(.3f, .12f, .85f, .05f, .1f, Color(0xFF81F3DC), .15f)
         PetEmotion.SURPRISED -> PetFacialParams(1.35f, 0f, .6f, 0f, .22f, Color(0xFFFFDCC3), .65f)
         PetEmotion.DIZZY -> PetFacialParams(.9f, .25f, .85f, -.15f, .35f, Color(0xFFE2CEF1), .45f)
         PetEmotion.PROUD -> PetFacialParams(.65f, -.25f, .95f, .65f, .4f, Color(0xFFFFE7AA), .7f)

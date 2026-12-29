@@ -16,7 +16,7 @@ A 31 by 11 dot matrix. It shows the time left in a session, a signal trace when 
 | Panel | `#13161B` | `#FFFFFF` |
 | Line | `#282E37` | `#D8DDE3` |
 | Text | `#E8EDF2` | `#10151B` |
-| Accent | `#8FDCFF` | `#0A5A84` |
+| Accent | `#93FBE6` | `#086F5A` |
 | Held or warning | `#FFAB57` | `#6B3A0B` |
 
 Dark is the default. The display is dark in both themes.

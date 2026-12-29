@@ -1,6 +1,6 @@
 import React from 'react';
 import type { PipBehavior } from './petStateMachine';
-import { MatrixCore, type SpiritEmotion } from './MatrixCore';
+import { ChipPet, type SpiritEmotion } from './MatrixCore';
 
 export function PipCompanion({
   behavior,
@@ -50,7 +50,7 @@ export function PipCompanion({
         onClick={onClick}
         style={{ background: 'transparent', border: 'none', padding: 0 }}
       >
-        <MatrixCore emotion={emotion} session={session} held={heldCount} />
+        <ChipPet emotion={emotion} session={session} held={heldCount} />
       </button>
       <div className="pet-note">
         {speechBubble && (

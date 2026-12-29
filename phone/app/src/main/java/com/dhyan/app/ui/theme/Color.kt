@@ -18,8 +18,8 @@ data class DhyanPalette(
 val LightPalette = DhyanPalette(
     background = Color(0xFFF1F3F5), surface = Color.White, low = Color(0xFFE9ECF0),
     high = Color(0xFFE2E6EB), variant = Color(0xFFDFE4E9), text = Color(0xFF10151B),
-    muted = Color(0xFF4A5561), primary = Color(0xFF0A5A84), onPrimary = Color.White,
-    primaryContainer = Color(0xFFE0F1FB), onPrimaryContainer = Color(0xFF0A527A),
+    muted = Color(0xFF4A5561), primary = Color(0xFF086F5A), onPrimary = Color.White,
+    primaryContainer = Color(0xFFE1FAF5), onPrimaryContainer = Color(0xFF086654),
     secondary = Color(0xFF7A4A12), onSecondary = Color.White,
     secondaryContainer = Color(0xFFF8ECDC), onSecondaryContainer = Color(0xFF6B3A0B),
     tertiary = Color(0xFF453FA8), onTertiary = Color.White,
@@ -31,8 +31,8 @@ val LightPalette = DhyanPalette(
 val DarkPalette = DhyanPalette(
     background = Color(0xFF0B0D10), surface = Color(0xFF13161B), low = Color(0xFF181C22),
     high = Color(0xFF20252D), variant = Color(0xFF282E37), text = Color(0xFFE8EDF2),
-    muted = Color(0xFFA9B4BF), primary = Color(0xFF8FDCFF), onPrimary = Color(0xFF05202E),
-    primaryContainer = Color(0xFF10293A), onPrimaryContainer = Color(0xFFA9E4FF),
+    muted = Color(0xFFA9B4BF), primary = Color(0xFF93FBE6), onPrimary = Color(0xFF042720),
+    primaryContainer = Color(0xFF0D312A), onPrimaryContainer = Color(0xFFACFCEC),
     secondary = Color(0xFFFFC27A), onSecondary = Color(0xFF33230D),
     secondaryContainer = Color(0xFF2E2316), onSecondaryContainer = Color(0xFFFFD09A),
     tertiary = Color(0xFFBFC1FF), onTertiary = Color(0xFF28295F),

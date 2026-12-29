@@ -8,12 +8,12 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const out = fileURLToPath(new URL('../../docs/assets/social-card.png', import.meta.url));
 const mark = readFileSync(new URL('../../brand/hunch-mark.svg', import.meta.url), 'utf8');
 const card = `<style>
-  body{margin:0;width:1200px;height:630px;background:radial-gradient(circle at 85% 20%,#12344a,#0B0D10 60%);
+  body{margin:0;width:1200px;height:630px;background:radial-gradient(circle at 85% 20%,#0f3e35,#0B0D10 60%);
        color:#fff;font-family:'JetBrains Mono','DejaVu Sans Mono',monospace;position:relative}
   main{position:absolute;left:80px;top:90px}
-  .name{font-size:34px;font-weight:800;color:#8FDCFF}
+  .name{font-size:34px;font-weight:800;color:#93FBE6}
   h1{font-size:68px;line-height:1.08;margin:36px 0;letter-spacing:-2px;width:760px}
-  h1 span{color:#8FDCFF}
+  h1 span{color:#93FBE6}
   p{font-size:30px;color:#9AA5B1;margin:0}
   svg{position:absolute;right:80px;top:90px;width:240px}
 </style>

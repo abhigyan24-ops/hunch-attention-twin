@@ -8,11 +8,11 @@
   --border: #d8dde3;
   --text-main: #10151b;
   --text-muted: #4f5a66;
-  --strong: #0a5a84;
+  --strong: #086f5a;
   --on-strong: #ffffff;
-  --mint-bg: #e0f1fb;
-  --mint-accent: #0a84c1;
-  --mint-text: #0a527a;
+  --mint-bg: #e1faf5;
+  --mint-accent: #08a283;
+  --mint-text: #086654;
   --lavender-bg: #e9e9f8;
   --lavender-text: #2f2c7a;
   --sand-bg: #f8ecdc;
@@ -22,10 +22,11 @@
   --danger: #b3261e;
   --danger-bg: #fbe9e7;
   --radius-pill: 999px;
-  --led: #8fdcff;
+  --led: #93fbe6;
   --dawn: #e8933c;
-  --lift: 0 1px 2px rgb(10 15 22 / 0.06), 0 8px 24px -16px rgb(10 15 22 / 0.3);
-  --mono: "Cascadia Mono", "JetBrains Mono", Consolas, ui-monospace, monospace;
+  --lift: 0 1px 2px rgb(8, 18, 16 / 0.06), 0 8px 24px -16px rgb(8, 18, 16 / 0.3);
+  --mono: "Geist Mono", "Cascadia Mono", Consolas, ui-monospace, monospace;
+  --digits: Doto, var(--mono);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
@@ -36,11 +37,11 @@
     --border: #282e37;
     --text-main: #e8edf2;
     --text-muted: #9aa5b1;
-    --strong: #8fdcff;
-    --on-strong: #05202e;
-    --mint-bg: #10293a;
-    --mint-accent: #5cc8ff;
-    --mint-text: #a9e4ff;
+    --strong: #93fbe6;
+    --on-strong: #042720;
+    --mint-bg: #0d312a;
+    --mint-accent: #63f8da;
+    --mint-text: #acfcec;
     --lavender-bg: #1f2034;
     --lavender-text: #cbcdfa;
     --sand-bg: #2e2316;
@@ -59,11 +60,11 @@
   --border: #282e37;
   --text-main: #e8edf2;
   --text-muted: #9aa5b1;
-  --strong: #8fdcff;
-  --on-strong: #05202e;
-  --mint-bg: #10293a;
-  --mint-accent: #5cc8ff;
-  --mint-text: #a9e4ff;
+  --strong: #93fbe6;
+  --on-strong: #042720;
+  --mint-bg: #0d312a;
+  --mint-accent: #63f8da;
+  --mint-text: #acfcec;
   --lavender-bg: #1f2034;
   --lavender-text: #cbcdfa;
   --sand-bg: #2e2316;
@@ -83,24 +84,31 @@ button:disabled { opacity: 0.55; cursor: default; }
 /* Pip window */
 /* The window is bigger than Pip (see shared/petGeometry.ts): Pip stays put and notes sit above, or below near the top of a screen. */
 #pip-hitbox { position: relative; width: 220px; height: 340px; overflow: hidden; user-select: none; }
-.pip-avatar { position: absolute; left: 20px; top: 112px; width: 180px; height: 114px; display: grid; place-items: center; }
+.pip-avatar { position: absolute; left: 74px; top: 112px; width: 72px; height: 72px; display: grid; place-items: center; }
 
-/* The hardware module: brushed metal shell, a glass screen, printed labels. */
-.core { display: flex; flex-direction: column; gap: 6px; width: 176px; padding: 8px 8px 7px; border-radius: 14px; text-align: left;
-  background: linear-gradient(160deg, #3a4048 0%, #1b1f25 22%, #0e1014 70%, #23272e 100%);
-  box-shadow: inset 0 1px 0 #ffffff38, inset 0 -1px 0 #000, 0 0 0 1px #050607, 0 8px 16px -6px #000c;
-  font: 700 8px/1 "Cascadia Mono", "JetBrains Mono", Consolas, monospace; letter-spacing: .16em; color: #8b949e; }
-.core-bar { display: flex; align-items: center; gap: 5px; padding: 0 2px; }
-.core-bar b { margin-left: auto; color: #6fd3ff; }
-.core-bar i { width: 5px; height: 5px; border-radius: 50%; background: #5cf08a; box-shadow: 0 0 6px #5cf08a; }
-.core-screen { position: relative; display: grid; place-items: center; padding: 3px 0; border-radius: 7px; background: #05070a; box-shadow: inset 0 2px 6px #000, 0 0 0 1px #000, 0 1px 0 1px #ffffff14; }
-.core-screen::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(115deg, #ffffff16 0%, #ffffff06 34%, transparent 34.5%); }
-.core-foot b { color: #5d646d; }
-.core-foot b.core-held { color: #ffab57; text-shadow: 0 0 6px #ff9a3d88; }
-.core-alert .core-bar b, .core-alert .core-bar i { color: #ffab57; }
-.core-alert .core-bar i { background: #ffab57; box-shadow: 0 0 6px #ffab57; }
+/* The chip: metal package, dark die, lamps in mint. */
+.chip { --lamp: #52f5cf; position: relative; display: block; width: 72px; height: 72px; filter: drop-shadow(0 6px 8px #0009); }
+.chip-alert { --lamp: #ffab57; }
+.chip svg { display: block; overflow: visible; }
+.chip-pin { fill: #aab6c1; }
+.chip-focus .chip-pin { animation: chip-signal 2.4s linear infinite; }
+.chip-alert .chip-pin { fill: #ffab57; }
+@keyframes chip-signal { 0%, 22%, 100% { fill: #aab6c1; } 8% { fill: #52f5cf; } }
+.chip-die { fill: #04090a; stroke: #000; }
+.chip-etch { fill: none; stroke: var(--lamp); stroke-opacity: .22; }
+.chip-track, .chip-progress { fill: none; stroke-width: 2.4; }
+.chip-track { stroke: #14272a; }
+.chip-progress { stroke: var(--lamp); stroke-linecap: round; filter: drop-shadow(0 0 2.5px var(--lamp)); }
+.chip text { text-anchor: middle; font-family: Doto, var(--mono); font-weight: 900; fill: var(--lamp); }
+.chip .chip-big { font-size: 24px; filter: drop-shadow(0 0 3px var(--lamp)); }
+.chip .chip-small { font-size: 9.5px; letter-spacing: .06em; fill: #d8fff5; }
+.chip-alert .chip-small { fill: #ffe2bd; }
+.chip-lamp { fill: var(--lamp); filter: drop-shadow(0 0 2px var(--lamp)); }
+.chip-tick { fill: none; stroke: var(--lamp); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 3px var(--lamp)); }
+.chip-held { position: absolute; top: -3px; right: -3px; min-width: 17px; padding: 0 4px; border-radius: 9px; background: #ffab57; color: #241200; font: 700 10px/17px var(--mono); text-align: center; }
+@media(prefers-reduced-motion:reduce){ .chip-focus .chip-pin { animation: none; } }
 .pet-note { position: absolute; left: 0; right: 0; bottom: 232px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.note-below .pet-note { bottom: auto; top: 232px; }
+.note-below .pet-note { bottom: auto; top: 190px; }
 
 .pip-container { text-align: center; }
 .pip-actions{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;max-width:170px}.pip-actions button{font-size:11px;padding:5px 7px;border-radius:9px;border:1px solid var(--border);background:var(--card);color:var(--text-main);cursor:pointer}
@@ -266,7 +274,7 @@ h1, h2 { font-size: 13px; line-height: 1.45; font-weight: 700; }
 /* Search, palette, welcome */
 kbd { font: inherit; font-size: 11px; color: var(--text-muted); border: 1px solid var(--border); border-radius: 3px; padding: 0 5px; white-space: nowrap; }
 dialog { margin: auto; color: var(--text-main); background: var(--card); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 32px 80px -24px rgb(0 0 0 / 0.55); }
-dialog::backdrop { background: rgb(4 6 9 / 0.7); }
+dialog::backdrop { background: rgb(3, 8, 7 / 0.7); }
 .palette { width: min(560px, calc(100vw - 32px)); margin-top: 12vh; padding: 6px; }
 .palette ul { list-style: none; max-height: min(360px, 55vh); overflow-y: auto; margin-top: 6px; }
 .palette li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 10px; border-radius: 4px; cursor: pointer; }
@@ -288,3 +296,16 @@ dialog::backdrop { background: rgb(4 6 9 / 0.7); }
   main { padding: 12px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* Big readouts in the dot face, over a faint circuit board. */
+.app { background: url('./circuit.svg') repeat, var(--bg); }
+.wordmark { font-family: var(--digits); font-weight: 900; font-size: 19px; letter-spacing: .02em; }
+.wordmark img { width: 26px; height: 26px; }
+.dial-readout, .tile strong, .code { font-family: var(--digits); font-weight: 900; }
+.dial-readout { font-size: 46px; color: var(--mint-text); }
+.dial-readout span { font-family: var(--mono); font-weight: 500; color: var(--text-muted); }
+.tile strong { font-size: 28px; }
+
+/* Notes from the chip are dark in either theme, so they never flash white over your work. */
+#pip-hitbox .pip-bubble, #pip-hitbox .pip-actions button { background: #0b1112; color: #e8fbf6; border: 1px solid #2a5b54; border-radius: 6px; box-shadow: 0 6px 14px -6px #000c; }
+#pip-hitbox .pip-actions button:hover { border-color: #52f5cf; }

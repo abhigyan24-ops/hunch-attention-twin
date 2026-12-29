@@ -113,7 +113,7 @@ fun DrawScope.drawPetParticles(particles: List<PetParticle>) {
                     lineTo(left, top + width)
                     lineTo(left + width, top + width)
                 }
-                drawPath(z, Color(0xFFB7CBE2).copy(alpha = alpha),
+                drawPath(z, Color(0xFFB9E0D8).copy(alpha = alpha),
                     style = Stroke(1.3f.dp.toPx(), cap = StrokeCap.Round))
             }
             ParticleType.BREATH_RING -> {

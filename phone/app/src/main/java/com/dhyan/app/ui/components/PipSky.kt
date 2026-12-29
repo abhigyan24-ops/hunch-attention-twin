@@ -30,7 +30,7 @@ object Sky {
     val Screen = Color(0xFF05070A)
     val Text = Color(0xFFE8EDF2)
     val Muted = Color(0xFF9AA5B1)
-    val Accent = Color(0xFF8FDCFF)
+    val Accent = Color(0xFF93FBE6)
 }
 
 /** The dot matrix display. The bottom row fills with the session when [progress] is given. */
