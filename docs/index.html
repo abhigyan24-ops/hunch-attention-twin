@@ -2555,6 +2555,8 @@
       const ua = navigator.userAgent;
       if (/Windows/i.test(ua)) return 'windows';
       if (/Android/i.test(ua)) return 'android';
+      // iPads report a Mac user agent, so touch support tells them apart from Macs.
+      if (/iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1)) return 'ios';
       return 'vscode';
     }
     (function initReleaseHeroCard() {
@@ -2575,6 +2577,12 @@
           spec: 'Android 8 or newer  ·  .apk sideload',
           label: 'Download .apk for Android',
           href: 'https://github.com/abhigyan24-ops/hunch-attention-twin/releases/download/v1.0.0-beta.1/Hunch-1.0.0-beta.1-debug-signed.apk'
+        },
+        ios: {
+          name: 'Windows and Android only',
+          spec: 'There is no iPhone or iPad app',
+          label: 'See all releases',
+          href: 'https://github.com/abhigyan24-ops/hunch-attention-twin/releases/tag/v1.0.0-beta.1'
         },
         vscode: {
           name: 'VS Code Extension',

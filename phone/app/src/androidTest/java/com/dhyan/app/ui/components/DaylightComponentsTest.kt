@@ -18,9 +18,9 @@ class DaylightComponentsTest {
     @Test fun capsuleNavigationKeepsAllThreeDestinationsAndSelection() {
         val selected = mutableIntStateOf(0)
         compose.setContent { DhyanTheme { FloatingCapsuleNavBar(selected.intValue, { selected.intValue = it }) } }
-        compose.onNodeWithTag("nav-live").performTouchInput { click() }.assertIsSelected()
+        compose.onNodeWithTag("nav-focus").performTouchInput { click() }.assertIsSelected()
         compose.onNodeWithTag("nav-insights").performTouchInput { click() }.assertIsSelected()
-        compose.onNodeWithTag("nav-simulate").performTouchInput { click() }.assertIsSelected()
+        compose.onNodeWithTag("nav-lab").performTouchInput { click() }.assertIsSelected()
     }
 
     @Test fun dialSupportsAccessibilityProgressAndRealPointerDrag() {
