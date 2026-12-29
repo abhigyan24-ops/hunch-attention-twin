@@ -192,7 +192,7 @@ export function FocusTab({ data, unavailable, bubble, summary, goalMin, finished
       <div className="stack">
         <Display data={data} unavailable={unavailable} bubble={bubble} session={session} onEnd={() => void end()} />
 
-        {session && <Nudge sessionMinutes={Math.max(0, Math.floor((Date.now() - session.startedTs) / 60000))} />}
+        {session && !MODES[mode.active].quiet && <Nudge sessionMinutes={Math.max(0, Math.floor((Date.now() - session.startedTs) / 60000))} />}
 
         {finished && !session && (
           <SessionDone record={finished} onClose={onFinishedSeen} onBreak={() => { void window.dhyan.petAction('break15'); setNotice('Break started. Hunch will not nudge you for 15 minutes.'); onFinishedSeen(); }} />
