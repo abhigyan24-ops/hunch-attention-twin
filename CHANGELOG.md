@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added: desktop app
+- A redesigned Focus screen. Pip has a night-sky stage that shows the countdown as a ring during a session.
+- A daily focus goal with a progress ring, and a count of the days you reached it in the past week.
+- Session history, kept only on your computer, with a button to delete it. A Windows notification tells you when a session ends.
+- Ctrl+K search for every action, Ctrl+1 to 5 for the tabs, a welcome screen and a Settings tab with light and dark themes.
+- A rain focus sound. Focus sound moved to the Focus screen and now reacts to calls and builds on every tab.
+
 ### Fixed: phone
 - The model now judges real alerts. App categories used different names in two places, so most alerts were rejected and never got an estimate.
 - A group of alerts is no longer hidden together. Before, one held alert could hide a one-time code from the same app.
