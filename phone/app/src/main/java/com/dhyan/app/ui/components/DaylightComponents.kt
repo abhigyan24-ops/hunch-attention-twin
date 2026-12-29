@@ -211,11 +211,11 @@ fun FloatingCapsuleNavBar(selected: Int, onSelect: (Int) -> Unit, modifier: Modi
     Surface(modifier.widthIn(max = 480.dp).fillMaxWidth(), shape = RoundedCornerShape(6.dp),
         color = colors.surface, shadowElevation = 0.dp, border = BorderStroke(1.dp, colors.outlineVariant)) {
         Row(Modifier.padding(7.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            listOf("Focus", "Insights", "What-if").forEachIndexed { index, label ->
+            listOf("Focus", "Insights").forEachIndexed { index, label ->
                 Column(Modifier.weight(1f).heightIn(min = 62.dp)
                     .background(if (selected == index) colors.primaryContainer else Color.Transparent, RoundedCornerShape(4.dp))
                     .selectable(selected == index, role = Role.Tab, onClick = { onSelect(index) })
-                    .testTag("nav-${listOf("live", "insights", "simulate")[index]}").padding(vertical = 9.dp),
+                    .testTag("nav-${listOf("live", "insights")[index]}").padding(vertical = 9.dp),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     val tint = if (selected == index) colors.onPrimaryContainer else colors.onSurfaceVariant
                     Canvas(Modifier.size(22.dp)) {
@@ -223,8 +223,6 @@ fun FloatingCapsuleNavBar(selected: Int, onSelect: (Int) -> Unit, modifier: Modi
                         when (index) {
                             0 -> { drawCircle(tint, size.width * .38f, style = Stroke(stroke))
                                 drawCircle(tint, size.width * .1f) }
-                            2 -> { drawRoundRect(tint, cornerRadius = androidx.compose.ui.geometry.CornerRadius(5.dp.toPx()), style = Stroke(stroke))
-                                drawLine(tint, Offset(size.width * .25f, size.height * .5f), Offset(size.width * .75f, size.height * .5f), stroke) }
                             1 -> repeat(3) { i ->
                                 drawLine(tint, Offset(size.width * (i+1) / 4, size.height * .85f),
                                     Offset(size.width * (i+1) / 4, size.height * (.65f - i * .2f)), stroke, StrokeCap.Round)

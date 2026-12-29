@@ -260,7 +260,6 @@ class SettingsViewModel(
             syncManager?.unpair()
             database.clearAllTables()
             DhyanApplication.episodeRuntime?.store?.clear()
-            SimulateViewModel.personaStoreCache.clear()
             PrivacyLedgerManager.getInstance(context).resetToday()
             PocketParkManager.getInstance(context).clearAll()
             DeviceIdProvider.resetDeviceId(context)
