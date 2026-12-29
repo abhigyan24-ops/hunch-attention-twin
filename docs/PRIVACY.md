@@ -47,7 +47,7 @@ These stay in the engine's database on your computer. They are never sent to the
 ## When Hunch uses the network
 
 - **Update checks:** the desktop app, the engine and the phone ask GitHub for the latest release. The desktop app downloads updates from there.
-- **Phone sync:** end-to-end encrypted, through the relay address you enter. The relay sees room IDs, message sizes and timing, not contents.
+- **Phone sync:** end-to-end encrypted. By default it stays on your Wi-Fi: the desktop app listens on port 47823 while a phone is paired or pairing, and only devices on your local network can reach it. If you enter a relay server instead, it sees room IDs, message sizes and timing, not contents. Text you send with "Send to Hunch Desk" travels this way, only to your own computer.
 
 ## 2. Retention and Data Deletion
 - **Local Storage:** Phone records are persisted in on-device Room SQLite databases (`dhyan.db`).

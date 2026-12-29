@@ -34,3 +34,21 @@ test('only private network addresses are offered to the phone, real adapters fir
  const entry=(address,internal=false)=>({family:'IPv4',address,internal});
  assert.deepEqual(c.lanAddresses({'vEthernet (WSL)':[entry('172.22.0.1')],Loopback:[entry('127.0.0.1',true)],'Wi-Fi':[entry('192.168.1.7')],Cellular:[entry('100.80.1.2')]}),['192.168.1.7','172.22.0.1']);
 });
+
+test('text shared on the phone reaches the laptop and is acknowledged only once stored',async t=>{
+ const directory=await fs.mkdtemp(path.join(os.tmpdir(),'hunch-desk-'));t.after(()=>fs.rm(directory,{recursive:true,force:true}));
+ const relay=await c.startLocalRelay({port:0,host:'127.0.0.1'});t.after(()=>relay.close());
+ const url=`ws://127.0.0.1:${relay.port}/ws`,credentials=c.derivePairingKeyAndRoom(Buffer.alloc(32,3),Buffer.alloc(32,4));
+ let working=false;const stored=[];
+ const session=new c.SessionClient({relay:url,credentials,development:true,ledger:await c.EventLedger.open(directory,Date.now,()=>0),commands:await c.CommandLedger.open(directory),
+  outbox:async()=>({events:[],droppedThrough:0}),stateBody:()=>null,onCommand:async()=>false,onBody:()=>{},
+  onDeskItem:async item=>{if(!working)return false;stored.push(item);return true;}});
+ const phone=new MockPeer({role:'phone',relayUrl:url});const acks=[];phone.onMessageCallback=(type,plain)=>{if(type==='desk_ack')acks.push(plain.b.id);};
+ t.after(async()=>{phone.close();await session.stop();});
+ session.start();await new Promise(r=>setTimeout(r,100));
+ await phone.connectSession({sid:credentials.sid,PK:credentials.PK});await until(()=>session.snapshot().status==='connected'||phone.kP2L);
+ await new Promise(r=>setTimeout(r,100));
+ const item={id:'00000000-0000-4000-8000-000000000001',itemType:'url',content:'https://example.org/read-later',title:null,createdTs:1000};
+ phone.sendFrame('desk_item',item);await new Promise(r=>setTimeout(r,100));assert.deepEqual(acks,[]);
+ working=true;phone.sendFrame('desk_item',item);await until(()=>acks.length===1);assert.deepEqual(stored,[item]);assert.equal(acks[0],item.id);
+});

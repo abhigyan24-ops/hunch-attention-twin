@@ -1,7 +1,6 @@
 package com.dhyan.app.share
 
 import android.content.Context
-import androidx.work.*
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.json.JSONArray
 import org.json.JSONObject
@@ -52,14 +51,16 @@ class ShareToDeskManager(context: Context) {
 
     fun save(item: SharedDeskItem): Boolean = queue.append(item.copy(id = UUID.randomUUID().toString()))
 
-    fun scheduleSync() {
-        val request = OneTimeWorkRequestBuilder<ShareToDeskWorker>()
-            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
-            .build()
-        WorkManager.getInstance(app).enqueueUniqueWork("hunch-desk-sync", ExistingWorkPolicy.APPEND_OR_REPLACE, request)
+    /** The oldest item still waiting for the laptop. */
+    fun nextToSend(): SharedDeskItem? = queue.first()
+
+    fun delivered(id: String) {
+        queue.acknowledge(id)
     }
 
     companion object {
+        /** The longest text one sync message carries. */
+        const val MAX_TEXT = 8000
         private val urls = Regex("""https?://[^\s<>"']+""", RegexOption.IGNORE_CASE)
         private val code = Regex("""\b(?:fun|function|const|def|class)\s+|[{}]|=>|(?m)^\s*at\s+|\b\w*Exception\b""")
         fun parseIncomingShare(extraText: String?, extraSubject: String?, nowMillis: Long): SharedDeskItem? {

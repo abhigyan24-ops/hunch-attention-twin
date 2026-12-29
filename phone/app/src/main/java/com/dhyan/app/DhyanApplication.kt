@@ -97,7 +97,10 @@ class DhyanApplication : Application() {
             killSwitchController = KillSwitchController(heldStore, releaseScheduler, gateway),
             gateway = gateway
         )
+        val desk = com.dhyan.app.share.ShareToDeskManager(this)
         syncManager = SyncManager(
+            nextDeskItem = desk::nextToSend,
+            deskDelivered = desk::delivered,
             db = db,
             phoneControl = phoneControl,
             focusLeaseController = focusLeaseController

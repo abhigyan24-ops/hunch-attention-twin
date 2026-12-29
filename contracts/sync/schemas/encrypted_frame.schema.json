@@ -15,6 +15,8 @@
         "held_list",
         "command",
         "cmd_ack",
+        "desk_item",
+        "desk_ack",
         "error"
       ]
     },

@@ -71,3 +71,12 @@ def test_release_with_empty_notes_is_still_reported(client, monkeypatch):
     monkeypatch.setattr(urllib.request, "urlopen", lambda *args, **kwargs: Reply(release))
     response = client.get("/v1/system/update-check?force=true", headers=HEADERS)
     assert response.json()["latestVersion"] == "v99.0.0"
+
+
+def test_desk_item_sent_twice_is_stored_once(client):
+    body = {"client_id": "00000000-0000-4000-8000-0000000000aa", "content": "https://example.invalid/later"}
+    first = post(client, "/v1/flow/share-to-desk", body).json()["id"]
+    post(client, "/v1/flow/shared-desk-items/consume", {"id": first})
+    assert post(client, "/v1/flow/share-to-desk", body).json()["id"] == first
+    waiting = client.get("/v1/flow/shared-desk-items", headers=HEADERS).json()["items"]
+    assert all(item["id"] != first for item in waiting)

@@ -1074,6 +1074,8 @@ class ShareToDeskRequest(BaseModel):
     url: Optional[str] = None
     title: Optional[str] = None
     note: Optional[str] = None
+    # Set by the phone link, so an item that is sent twice is stored once.
+    client_id: Optional[str] = Field(default=None, max_length=64, pattern=r"^[A-Za-z0-9-]+$")
 
 
 class ConsumeSharedItemRequest(BaseModel):
@@ -1559,7 +1561,7 @@ def get_pre_commit_audit(
 
 @app.post("/v1/flow/share-to-desk")
 def share_to_desk(req: ShareToDeskRequest, _: bool = Depends(verify_token)) -> Dict[str, Any]:
-    item_id = f"desk_{int(time.time() * 1000)}_{secrets.token_hex(4)}"
+    item_id = f"desk_{req.client_id}" if req.client_id else f"desk_{int(time.time() * 1000)}_{secrets.token_hex(4)}"
 
     # Auto-detect URL if present in content
     url = req.url

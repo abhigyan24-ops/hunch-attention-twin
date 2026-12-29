@@ -2,6 +2,8 @@ import Ajv2020 from 'ajv/dist/2020.js';import addFormats from 'ajv-formats';impo
 import ackSchema from '../../../contracts/sync/schemas/ack.schema.json';
 import cmdAckSchema from '../../../contracts/sync/schemas/cmd_ack.schema.json';
 import commandSchema from '../../../contracts/sync/schemas/command.schema.json';
+import deskAckSchema from '../../../contracts/sync/schemas/desk_ack.schema.json';
+import deskItemSchema from '../../../contracts/sync/schemas/desk_item.schema.json';
 import encryptedFrameSchema from '../../../contracts/sync/schemas/encrypted_frame.schema.json';
 import errorSchema from '../../../contracts/sync/schemas/error.schema.json';
 import eventsSchema from '../../../contracts/sync/schemas/events.schema.json';
@@ -24,7 +26,7 @@ import pingSchema from '../../../contracts/sync/schemas/ping.schema.json';
 import pongSchema from '../../../contracts/sync/schemas/pong.schema.json';
 import stateSchema from '../../../contracts/sync/schemas/state.schema.json';
 const ajv=new Ajv2020({strict:true});addFormats(ajv);ajv.addSchema(contextSchema);ajv.addSchema(eventSchema,'https://dhyan.local/event.schema.json');const banned=new Set(forbidden);
-const schemas:[string,Record<string,unknown>][]=[['ack',ackSchema],['cmd_ack',cmdAckSchema],['command',commandSchema],['encrypted_frame',encryptedFrameSchema],['error',errorSchema],['events',eventsSchema],['frame_envelope',frameEnvelopeSchema],['held_list',heldListSchema],['hello',helloSchema],['ingest_auth',ingestAuthSchema],['ingest_edit_burst',ingestEditBurstSchema],['ingest_ext_heartbeat',ingestExtHeartbeatSchema],['ingest_resume_first_edit',ingestResumeFirstEditSchema],['ingest_tab_category',ingestTabCategorySchema],['ingest_vscode_state',ingestVscodeStateSchema],['pair_cancel',pairCancelSchema],['pair_confirm',pairConfirmSchema],['pair_join',pairJoinSchema],['pair_offer',pairOfferSchema],['pair_reveal',pairRevealSchema],['pet_event',petEventSchema],['ping',pingSchema],['pong',pongSchema],['state',stateSchema]];
+const schemas:[string,Record<string,unknown>][]=[['ack',ackSchema],['cmd_ack',cmdAckSchema],['command',commandSchema],['desk_ack',deskAckSchema],['desk_item',deskItemSchema],['encrypted_frame',encryptedFrameSchema],['error',errorSchema],['events',eventsSchema],['frame_envelope',frameEnvelopeSchema],['held_list',heldListSchema],['hello',helloSchema],['ingest_auth',ingestAuthSchema],['ingest_edit_burst',ingestEditBurstSchema],['ingest_ext_heartbeat',ingestExtHeartbeatSchema],['ingest_resume_first_edit',ingestResumeFirstEditSchema],['ingest_tab_category',ingestTabCategorySchema],['ingest_vscode_state',ingestVscodeStateSchema],['pair_cancel',pairCancelSchema],['pair_confirm',pairConfirmSchema],['pair_join',pairJoinSchema],['pair_offer',pairOfferSchema],['pair_reveal',pairRevealSchema],['pet_event',petEventSchema],['ping',pingSchema],['pong',pongSchema],['state',stateSchema]];
 const validators=new Map(schemas.map(([name,schema])=>[name,ajv.compile(schema)]));
 export function privateFields(value:unknown):boolean{try{return !value||typeof value!=='object'||Object.entries(value).every(([k,v])=>!banned.has(k)&&privateFields(v));}catch{return false;}}
 export function validate(name:string,value:unknown){try{const fn=validators.get(name);if(!fn)return false;const valid=Boolean(fn(value));fn.errors=null;return valid;}catch{return false;}}

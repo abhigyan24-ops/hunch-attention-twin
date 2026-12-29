@@ -918,7 +918,7 @@ class Database:
         with self.get_connection() as conn:
             conn.execute(
                 """
-                INSERT OR REPLACE INTO shared_desk_items (
+                INSERT OR IGNORE INTO shared_desk_items (
                     id, created_at_ts, item_type, content, url, title, note, consumed
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 """,

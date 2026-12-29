@@ -60,6 +60,8 @@ import kotlinx.coroutines.launch
  * Bridges Pairing, Session, Data Engine, Command Dispatcher, and ContextFuser.
  */
 class SyncManager(
+    private val nextDeskItem: () -> com.dhyan.app.share.SharedDeskItem? = { null },
+    private val deskDelivered: (String) -> Unit = {},
     private val db: DhyanDatabase,
     val phoneControl: PhoneControl,
     private val scope: CoroutineScope = CoroutineScope(Dispatchers.IO),
@@ -290,6 +292,8 @@ class SyncManager(
                         engine.sendStateSnapshot(it, heldItemsView.currentHeldItems().size)
                     }
                     if (ticks % 30L == 0L) client.sendPing()
+                    // Sent again every few seconds until the laptop says it has it.
+                    if (ticks % 5L == 1L) sendNextDeskItem(client)
                     val silent = System.currentTimeMillis() - client.lastPeerFrameMs > 30_000L
                     if (silent && !peerSilent) eventStore.append("gap", "system",
                         mapOf("deviceFrom" to "laptop", "deviceTo" to "phone", "reason" to "peer_silent"), System.currentTimeMillis())
@@ -314,8 +318,25 @@ class SyncManager(
         client.connect()
     }
 
+    private fun sendNextDeskItem(client: RelayClient) {
+        val item = nextDeskItem() ?: return
+        client.sendEncrypted("desk_item", RelayClient.serializeJson(mapOf(
+            "id" to item.id,
+            "itemType" to item.itemType,
+            "content" to item.rawText.take(com.dhyan.app.share.ShareToDeskManager.MAX_TEXT),
+            "title" to item.title?.take(1024),
+            "createdTs" to item.createdAtMillis,
+        )))
+    }
+
     private suspend fun handleIncomingSessionMessage(type: String, bodyJson: String) {
         when (type) {
+            "desk_ack" -> {
+                val parsed = JsonReader.parse(bodyJson) as? Map<*, *> ?: return
+                (parsed["id"] as? String)?.let(deskDelivered)
+                relayClient?.let(::sendNextDeskItem)
+            }
+
             "state" -> {
                 val parsed = JsonReader.parse(bodyJson) as? Map<*, *> ?: return
                 val lStateStr = parsed["laptopState"] as? String ?: "offline"

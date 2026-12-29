@@ -17,3 +17,8 @@
 - Regenerated PUBLIC TEST ONLY vectors; byte-level crypto derivations and ciphertext unchanged from1.0.0; metadata now marks1.1.0. Hash recorded after final diff review below.
 - Strict1.0state receivers may reject the new optional field; both peers must upgrade before emitting it. No silent old-event migration or capability negotiation claimed.8P1 Room migration and cross-language/target checks remain gated.
 - Final vector hash (canonical UTF8/LF): `3a3e92d7952ee3ed4a95787771c7732daf3699c86cd5f09b37e8a820142202a9`; all intermediate crypto bytes/ciphertexts match previous fixed vectors.
+
+## 1.2.0 — Desk items and local network relay
+- New encrypted session messages `desk_item` (phone to laptop) and `desk_ack` (laptop to phone). `desk_item` is the one message that carries user text, and only text the person chose to send with Share.
+- Plain `ws://` is allowed to a private network address, for the relay built into the desktop app. Frame encryption and pairing are unchanged.
+- Both apps must be updated to use desk items. Older apps reject the unknown types and keep working otherwise.
