@@ -63,10 +63,10 @@ fun matrixFrame(emotion: PetEmotion, time: Float, progress: Float?): FloatArray 
 }
 
 /** Draws the lamps inside [area]. Unlit lamps stay faintly visible, as on a real panel. */
-internal fun DrawScope.drawMatrix(frame: FloatArray, topLeft: Offset, area: Size, alert: Boolean) {
+internal fun DrawScope.drawMatrix(frame: FloatArray, topLeft: Offset, area: Size, alert: Boolean, lamp: Color = Color(0xFF75F9DF)) {
     val pitch = min(area.width / MATRIX_COLS, area.height / MATRIX_ROWS)
     val origin = topLeft + Offset((area.width - pitch * MATRIX_COLS) / 2f, (area.height - pitch * MATRIX_ROWS) / 2f)
-    val glow = if (alert) Color(0xFFFF9A3D) else Color(0xFF75F9DF)
+    val glow = if (alert) Color(0xFFFF9A3D) else lamp
     val core = if (alert) Color(0xFFFFE2BD) else Color(0xFFF3FEFC)
     frame.forEachIndexed { i, level ->
         val centre = origin + Offset((i % MATRIX_COLS + .5f) * pitch, (i / MATRIX_COLS + .5f) * pitch)

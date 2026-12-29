@@ -61,6 +61,10 @@ class PetDistractionController(private val context: Context? = null) {
     var hopCount by mutableIntStateOf(0)
         internal set
 
+    /** Set by the current mode: muted stops nudges, pace below 1 brings them sooner. */
+    var muted = false
+    var pace = 1f
+
     val dismissalRate: Float
         get() = if (nudgesShown == 0) 0f else nudgesDismissed.toFloat() / nudgesShown.coerceAtLeast(1).toFloat()
 
@@ -72,7 +76,7 @@ class PetDistractionController(private val context: Context? = null) {
      * Steps the distraction controller state machine based on attention state and elapsed time.
      */
     fun step(focusState: FocusState?, isTaskActive: Boolean, nowMs: Long): DistractionStage {
-        val isDistracted = focusState == FocusState.DISTRACTED || focusState == FocusState.DRIFTING
+        val isDistracted = !muted && (focusState == FocusState.DISTRACTED || focusState == FocusState.DRIFTING)
 
         if (!isDistracted) {
             // User is working or focused
@@ -94,8 +98,8 @@ class PetDistractionController(private val context: Context? = null) {
         }
 
         val elapsedSec = ((nowMs - distractionStartedMs).coerceAtLeast(0L)) / 1000f
-        val stage1Cutoff = 5f * nudgeThresholdMultiplier
-        val stage2Cutoff = 12f * nudgeThresholdMultiplier
+        val stage1Cutoff = 5f * nudgeThresholdMultiplier * pace
+        val stage2Cutoff = 12f * nudgeThresholdMultiplier * pace
 
         when {
             // Stage 3: High distraction or prolonged drift exceeding stage 2 cutoff

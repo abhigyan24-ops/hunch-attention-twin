@@ -71,7 +71,7 @@ export class DistractionAssessor {
     if (!this.activeEpisode) { this.episode++; this.activeEpisode = true; }
     if (this.previous === 'distraction' && !discontinuity) this.dwell += delta;
     this.previous = 'distraction'; this.recovery = 0;
-    const factor = (input.surface === 'watch' ? pipConfig.watchMultiplier : 1) * Math.max(1, Number.isFinite(multiplier) ? multiplier : 1);
+    const factor = (input.surface === 'watch' ? pipConfig.watchMultiplier : 1) * Math.max(0.5, Number.isFinite(multiplier) ? multiplier : 1);
     let level: Level = 0;
     for (let i = 1; i <= pipConfig.maximumLevel; i++) if (this.dwell >= pipConfig.thresholdsMs[i] * factor) level = i as Level;
     if (overlap && this.dwell >= pipConfig.overlapBubbleMs * factor) level = Math.max(level, 2) as Level;

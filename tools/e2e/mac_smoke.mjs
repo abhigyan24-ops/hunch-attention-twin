@@ -58,7 +58,7 @@ try {
   // The panel opens with a welcome dialog on a new install; skip it for the screenshots.
   shot('welcome', await panel.screenshot({ type: 'jpeg', quality: 55, scale: 'css' }));
   await panel.getByRole('button', { name: /skip|get started|start/i }).first().click({ timeout: 3000 }).catch(() => {});
-  await panel.keyboard.press('Meta+5');
+  await panel.keyboard.press('Meta+4');
   await sleep(1000);
   check((await panel.locator('body').innerText()).includes('⌘'), 'the window shows Mac shortcut names');
   shot('settings', await panel.screenshot({ type: 'jpeg', quality: 55, scale: 'css' }));

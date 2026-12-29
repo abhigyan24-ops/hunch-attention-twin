@@ -14,6 +14,8 @@ export class PetReactionController {
  private lastShownAt=-Infinity;
  private stopEvent:()=>void;
  snoozeUntil=0;breakUntil=0;dnd=false;calm=false;paused=false;reducedText=false;
+ /** Set by the current mode: muted stops nudges, pace below 1 brings them sooner. */
+ muted=false;pace=1;
  constructor(pipeline:LaptopPipeline){this.stopEvent=pipeline.onEvent(event=>{
   if(event.type==='window_change'&&typeof event.payload.appCat==='string'){this.category=event.payload.appCat as Category;this.categoryAt=event.ts;this.surface='other';}
   if(event.type==='tab_category'&&typeof event.payload.domainCat==='string'&&typeof event.payload.surface==='string'){this.category=event.payload.domainCat as Category;this.surface=event.payload.surface as Surface;this.categoryAt=event.ts;this.surfaceAt=event.ts;}
@@ -26,9 +28,9 @@ export class PetReactionController {
   const local=inputs.local, date=new Date(now),category=this.category,surface=this.surface;
   const evidence:Evidence={nowMs:now,ts:local?.ts??-1,healthy:inputs.collector==='healthy',state:local?.laptopState??'offline',category,surface,declaredFocus:inputs.declaredSession!==null,storagePaused:inputs.storagePaused,
    remote:inputs.remote?{ts:inputs.remote.ts,connected:inputs.remote.connected,overlap:inputs.remote.secondScreenOverlap===true}:undefined};
-  const assessment=this.assessor.step(evidence,this.ladder.thresholdMultiplier());
+  const assessment=this.assessor.step(evidence,this.ladder.thresholdMultiplier()*this.pace);
   if(assessment.celebrate)this.celebrateUntil=now+3000;
-  const decision=this.ladder.decide(assessment,evidence,{minuteOfDay:date.getHours()*60+date.getMinutes(),dayKey:date.getFullYear()*10000+(date.getMonth()+1)*100+date.getDate(),breakUntilMs:this.breakUntil,snoozeUntilMs:this.snoozeUntil,dnd:this.dnd,paused:this.paused,calm:this.calm,reducedMotion:false});
+  const decision=this.ladder.decide(assessment,evidence,{minuteOfDay:date.getHours()*60+date.getMinutes(),dayKey:date.getFullYear()*10000+(date.getMonth()+1)*100+date.getDate(),breakUntilMs:this.breakUntil,snoozeUntilMs:this.snoozeUntil,dnd:this.dnd||this.muted,paused:this.paused,calm:this.calm,reducedMotion:false});
   if(decision.showBubble){this.lastShownAt=now;const row=this.ladder.counters.at(-1);if(row)logCounters(row);}
   const prior=this.current,retain=decision.reason==='cooldown'&&prior.message!==null&&prior.expiresAt!==null&&now<prior.expiresAt;
   this.current={level:retain?prior.level:decision.level,message:now<this.celebrateUntil?'Nice reset!':retain?prior.message:decision.showBubble?this.bubble.next(decision.level,this.reducedText):null,expiresAt:retain?prior.expiresAt:decision.expiresAt,motion:decision.motion,celebrate:now<this.celebrateUntil,reason:decision.reason,counters:this.ladder.counters.map(row=>({...row}))};

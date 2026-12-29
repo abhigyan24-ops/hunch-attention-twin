@@ -8,6 +8,7 @@ export class DhyanBrowserSensor {
   constructor(options = {}) {
     this.port = options.port || DEFAULT_PORT;
     this.token = options.token || '';
+    this.onRefused = options.onRefused || (() => {});
     this.clientVersion = options.clientVersion || '1.0.0';
     // Browsers set the Origin header themselves. Tests pass their own socket to imitate that.
     this.createSocket = options.createSocket || ((url) => new WebSocket(url));
@@ -79,6 +80,8 @@ export class DhyanBrowserSensor {
 
   scheduleReconnect() {
     if (this.stopped) return;
+    // Still not let in after a few tries: the app may have forgotten this extension.
+    if (this.reconnectAttempts >= 3) this.onRefused();
     const delay = Math.min(1000 * Math.pow(1.5, this.reconnectAttempts++), 30000);
     this.reconnectTimer = setTimeout(() => this.connect(), delay);
   }
@@ -122,6 +125,42 @@ export class DhyanBrowserSensor {
     });
     this.accumulatedScrolls = 0;
   }
+}
+
+/**
+ * Asks the desktop app to let this extension in. The person compares the code and clicks Allow once.
+ * Resolves with the token, 'denied', or null when the app is not there to ask.
+ */
+export function pairWithApp({ port = DEFAULT_PORT, createSocket = (url) => new WebSocket(url), onCode = () => {} } = {}) {
+  return new Promise((resolve) => {
+    let ws;
+    let keepAlive;
+    const done = (result) => {
+      clearInterval(keepAlive);
+      resolve(result);
+    };
+    try {
+      ws = createSocket(`ws://127.0.0.1:${port}/pair`);
+    } catch (_) {
+      done(null);
+      return;
+    }
+    // Chrome stops an idle worker after 30 seconds, and the person may take longer than that.
+    ws.onopen = () => { keepAlive = setInterval(() => { if (ws.readyState === 1) ws.send('{"kind":"wait"}'); }, 10000); };
+    ws.onmessage = (event) => {
+      let msg;
+      try {
+        msg = JSON.parse(event.data);
+      } catch (_) {
+        return;
+      }
+      if (msg.kind === 'pair_code') onCode(String(msg.code));
+      else if (msg.kind === 'paired' && typeof msg.token === 'string') done(msg.token);
+      else if (msg.kind === 'denied') done('denied');
+    };
+    ws.onclose = () => done(null);
+    ws.onerror = () => {};
+  });
 }
 
 /** Answers page requests. Pages cannot reach the engine themselves, and never see the token. */
@@ -184,16 +223,39 @@ if (typeof chrome !== 'undefined' && chrome.runtime?.id) {
     sensor?.stop();
     sensor = null;
     const { ingestPort, ingestToken } = await chrome.storage.local.get(['ingestPort', 'ingestToken']);
-    if (!ingestToken) return;
+    if (!ingestToken) {
+      connectByItself();
+      return;
+    }
     sensor = new DhyanBrowserSensor({
       port: ingestPort,
       token: ingestToken,
-      clientVersion: chrome.runtime.getManifest().version
+      clientVersion: chrome.runtime.getManifest().version,
+      onRefused: () => connectByItself()
     });
     sensor.start();
     const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
     reportTab(tab);
   }
+  let asking = false;
+  let askedAt = 0;
+  // Tries quietly until the desktop app answers. A refusal is remembered until the person asks again.
+  async function connectByItself() {
+    if (asking || Date.now() - askedAt < 30000) return;
+    asking = true;
+    askedAt = Date.now();
+    try {
+      const { ingestPort, pairDenied } = await chrome.storage.local.get(['ingestPort', 'pairDenied']);
+      if (pairDenied) return;
+      const result = await pairWithApp({ port: ingestPort, onCode: (pairCode) => chrome.storage.local.set({ pairCode }) });
+      await chrome.storage.local.remove('pairCode');
+      if (result === 'denied') await chrome.storage.local.set({ pairDenied: true });
+      else if (result) await chrome.storage.local.set({ ingestToken: result });
+    } finally {
+      asking = false;
+    }
+  }
+
   // Chrome restarts this worker whenever it likes, so events wait for the settings to load.
   let ready = start();
 
@@ -217,11 +279,18 @@ if (typeof chrome !== 'undefined' && chrome.runtime?.id) {
     content_update: async (message, sender) => {
       await ready;
       if (sender.tab?.active) sensor?.onContentUpdate(message);
+      if (!sensor) connectByItself();
       return { ok: true };
     },
     status: async () => {
       await ready;
       return { connected: Boolean(sensor?.authenticated) };
+    },
+    connect: async () => {
+      await chrome.storage.local.remove('pairDenied');
+      askedAt = 0;
+      connectByItself();
+      return { ok: true };
     },
     classify: (message) => bridge.classify(message),
     park: (message) => bridge.park(message),

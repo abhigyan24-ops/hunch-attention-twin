@@ -16,6 +16,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.ui.semantics.Role
+import com.dhyan.app.ui.model.HunchMode
+import com.dhyan.app.ui.model.ModeChoice
+import com.dhyan.app.ui.theme.LocalLamp
 import com.dhyan.app.ui.components.DailyGoalCard
 import com.dhyan.app.ui.components.PipSky
 import com.dhyan.app.ui.components.Sky
@@ -199,6 +202,7 @@ fun LiveDigestContent(
                 Text("Ready when you are", style = MaterialTheme.typography.titleLarge)
                 Text("Start a session when you want quiet.", style = MaterialTheme.typography.bodyMedium, color = Sky.Muted)
             }
+            ModeCard()
             StartSessionCard(onStartFocusSession)
         }
 
@@ -258,7 +262,7 @@ private fun RunningSessionCard(
             style = MaterialTheme.typography.bodyMedium, color = Sky.Muted
         )
         if (!blockerOn) TextButton(onClick = onTurnOnBlocking,
-            colors = ButtonDefaults.textButtonColors(contentColor = Sky.Accent)) { Text("Also block distracting apps") }
+            colors = ButtonDefaults.textButtonColors(contentColor = LocalLamp.current)) { Text("Also block distracting apps") }
         OutlinedButton(shape = MaterialTheme.shapes.small, onClick = onEnd, modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.outlinedButtonColors(contentColor = Sky.Text),
             border = BorderStroke(1.dp, Sky.Text.copy(alpha = .35f))) { Text("End session") }
@@ -276,6 +280,15 @@ private val TASKS = listOf(
 private fun StartSessionCard(onStart: (Double, String) -> Unit) {
     var minutes by rememberSaveable { mutableIntStateOf(25) }
     var task by rememberSaveable { mutableStateOf("coding") }
+    val modeMinutes = ModeChoice.active(task).minutes
+    var appliedMinutes by rememberSaveable { mutableIntStateOf(0) }
+    // A mode sets the length when it changes; the length stays yours to change after that.
+    LaunchedEffect(modeMinutes) {
+        if ((modeMinutes ?: 25) != appliedMinutes) {
+            if (appliedMinutes != 0 || modeMinutes != null) minutes = modeMinutes ?: 25
+            appliedMinutes = modeMinutes ?: 25
+        }
+    }
     PastelSquircleCard {
         Text("What are you working on?", style = MaterialTheme.typography.titleLarge)
         // Tasks read like a command menu: the chosen row carries the prompt mark.
@@ -298,7 +311,7 @@ private fun StartSessionCard(onStart: (Double, String) -> Unit) {
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(15, 25, 45, 60).forEach { option ->
+            (if (modeMinutes == 90) listOf(25, 45, 60, 90) else listOf(15, 25, 45, 60)).forEach { option ->
                 val selected = minutes == option
                 Surface(
                     Modifier.weight(1f).heightIn(min = 48.dp)
@@ -314,6 +327,32 @@ private fun StartSessionCard(onStart: (Double, String) -> Unit) {
         Button(shape = MaterialTheme.shapes.small, onClick = { onStart(minutes.toDouble(), task) }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
             Text("Start $minutes minutes")
         }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ModeCard() {
+    val context = LocalContext.current
+    val selected = ModeChoice.selected
+    PastelSquircleCard {
+        Text("Mode", style = MaterialTheme.typography.titleMedium)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            HunchMode.entries.forEach { mode ->
+                val on = selected == mode
+                Surface(
+                    Modifier.heightIn(min = 48.dp).selectable(on, role = Role.RadioButton) { ModeChoice.select(context, mode) },
+                    shape = MaterialTheme.shapes.small,
+                    color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
+                    contentColor = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                ) {
+                    Box(Modifier.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+                        Text(mode.label, style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+            }
+        }
+        Text(selected.blurb, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

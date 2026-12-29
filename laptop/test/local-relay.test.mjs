@@ -52,3 +52,24 @@ test('text shared on the phone reaches the laptop and is acknowledged only once 
  phone.sendFrame('desk_item',item);await new Promise(r=>setTimeout(r,100));assert.deepEqual(acks,[]);
  working=true;phone.sendFrame('desk_item',item);await until(()=>acks.length===1);assert.deepEqual(stored,[item]);assert.equal(acks[0],item.id);
 });
+
+test('discovery answers a new phone only while pairing is open, and proves itself to a paired one',async()=>{
+ const PK=Buffer.alloc(32,7),sid='b'.repeat(64),n=Buffer.alloc(16,1).toString('base64');
+ let open=false,own=null;const options={port:0,relayPort:47823,pairingOpen:()=>open,paired:()=>own};
+ const ask=value=>c.answer(Buffer.from(JSON.stringify(value)),options);
+ assert.equal(ask({hunch:1,find:'pair'}),null);
+ open=true;assert.deepEqual(JSON.parse(ask({hunch:1,find:'pair'})),{hunch:1,here:47823});
+ open=false;assert.equal(ask({hunch:1,find:c.findHash(sid,n),n}),null);
+ own={sid,PK};assert.equal(ask({hunch:1,find:c.findHash('c'.repeat(64),n),n}),null);
+ assert.deepEqual(JSON.parse(ask({hunch:1,find:c.findHash(sid,n),n})),{hunch:1,here:47823,proof:c.hereProof(PK,n,47823)});
+ // The phone's test checks these same two values, so both sides stay in step.
+ assert.equal(c.findHash(sid,n),'239f2b73a1e8c92061119be69203cf056b5478951c8d57188e7b3c45a27c0079');
+ assert.equal(c.hereProof(PK,n,47823),'6fn1x4V2zitOnn64pfv/oowKo+cS7PUYt/pdmiAfcwk=');
+});
+
+test('discovery answers over the network',async t=>{
+ const finder=await c.startDiscovery({port:0,relayPort:47823,host:'127.0.0.1',pairingOpen:()=>true,paired:()=>null,allowed:()=>true});t.after(()=>finder.close());
+ const dgram=await import('node:dgram'),socket=dgram.createSocket('udp4');t.after(()=>socket.close());
+ const got=once(socket,'message');socket.send(JSON.stringify({hunch:1,find:'pair'}),finder.port,'127.0.0.1');
+ assert.deepEqual(JSON.parse((await got)[0]),{hunch:1,here:47823});
+});

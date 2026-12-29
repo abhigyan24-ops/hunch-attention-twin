@@ -6,7 +6,7 @@ import { GOALS, type Prefs, type Theme } from './prefs';
 
 const THEMES: readonly (readonly [Theme, string])[] = [['system', IS_MAC ? 'Match macOS' : 'Match Windows'], ['light', 'Light'], ['dark', 'Dark']];
 const GLOBAL = IS_MAC ? '⌃ ⌥' : 'Ctrl Alt';
-const KEYS = [[modKey('K'), 'Find any action'], [modKey('1 to 5'), 'Switch tabs'], [`${GLOBAL} P`, 'Show or hide the widget'], [`${GLOBAL} D`, 'Show or hide this window']];
+const KEYS = [[modKey('K'), 'Find any action'], [modKey('1 to 4'), 'Switch tabs'], [`${GLOBAL} P`, 'Show or hide the widget'], [`${GLOBAL} D`, 'Show or hide this window']];
 
 export function SettingsTab({ prefs, update, history, refresh }: {
   prefs: Prefs; update: (change: Partial<Prefs>) => void; history: SessionHistory | null; refresh: () => Promise<void>;

@@ -49,7 +49,7 @@ The desktop app keeps a log of warnings and crashes in its `logs` folder, up to 
 ## When Hunch uses the network
 
 - **Update checks:** the desktop app, the engine and the phone ask GitHub for the latest release. The desktop app downloads updates from there.
-- **Phone sync:** end-to-end encrypted. By default it stays on your Wi-Fi: the desktop app listens on port 47823 while a phone is paired or pairing, and only devices on your local network can reach it. If you enter a relay server instead, it sees room IDs, message sizes and timing, not contents. Text you send with "Send to Hunch Desk" travels this way, only to your own computer.
+- **Phone sync:** end-to-end encrypted. By default it stays on your Wi-Fi: the desktop app listens on port 47823 while a phone is paired or pairing, and only devices on your local network can reach it. A paired phone, or a phone that is pairing, finds the computer by asking the local network on the same port, and the computer answers only those. If you enter a relay server instead, it sees room IDs, message sizes and timing, not contents. Text you send with "Send to Hunch Desk" travels this way, only to your own computer.
 
 ## 2. Retention and Data Deletion
 - **Local Storage:** Phone records are persisted in on-device Room SQLite databases (`dhyan.db`).

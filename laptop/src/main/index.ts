@@ -25,6 +25,8 @@ import {startLaptopCore} from './laptopCore';
 import {PetBridge} from './petBridge';
 import {PetPositionController} from './petPosition';
 import {PET_BOX,PET_WINDOW} from '../shared/petGeometry';
+import {MODES,MODE_IDS,isMode,resolveMode,type ModeState} from '../shared/modes';
+import {ModeStore} from './modeStore';
 import {PetReactionController} from './petReaction';
 import {declareLocally,type Declaration} from './declaredSession';
 import {readObservedToday} from './panelHistory';
@@ -36,6 +38,9 @@ export const SCHEMA_VERSION=readSchemaVersion();
 let petWindow:BrowserWindow|null=null,panelWindow:BrowserWindow|null=null,tray:Tray|null=null;
 let petPosition:PetPositionController|null=null;
 let petReaction:PetReactionController|null=null;
+let modes:ModeStore|null=null;
+function modeState(task:string|null):ModeState{const selected=modes?.selected??'standard';return {selected,active:resolveMode(selected,new Date().getHours(),task)};}
+function applyMode(task:string|null){const state=modeState(task);if(petReaction){petReaction.muted=MODES[state.active].quiet;petReaction.pace=MODES[state.active].pace;}return state;}
 let drag:{cursor:{x:number;y:number};grab:{x:number;y:number};moved:boolean;until:number}|null=null;let pointerOnContent=false;let visualStage=0;let hitboxTimer:ReturnType<typeof setInterval>|null=null;
 let lastIgnore:boolean|null=null;
 let core:Awaited<ReturnType<typeof startLaptopCore>>|undefined,bridge:PetBridge|undefined;
@@ -88,6 +93,7 @@ ipcMain.handle('pet-action',async(event,action:unknown)=>{
  else if(action==='toggleCalm')petReaction.calm=!petReaction.calm;
  else if(action==='toggleDnd')petReaction.dnd=!petReaction.dnd;
  else if(action==='resetPosition')petPosition?.reset();
+ else if(action.startsWith('mode:')&&isMode(action.slice(5))&&modes){await modes.select(action.slice(5) as ModeState['selected']);}
  else return false;
  updateTray();return true;
 });
@@ -144,6 +150,7 @@ function shareHeldItems(inputs:PetInputs){
 }
 function updateTray(){if(!tray)return;const items:Electron.MenuItemConstructorOptions[]=[{label:'Start a focus session',submenu:[{label:'Choose task and length…',click:openPanel},{label:'Coding for 2 hours',click:()=>{void declare({task:'coding',plannedMin:120,strict:true}).then(result=>{if(!result.ok)dialog.showErrorBox('Hunch',result.message);});}}]},{label:'Open Hunch',click:openPanel},{label:paused?'Resume Pip':'Pause Pip',click:()=>{paused=!paused;if(paused)petWindow?.hide();else petWindow?.showInactive();updateTray();}},{label:'Quit',click:()=>app.quit()}];
  if(updaterState.phase==='ready'){items.unshift({label:`Restart to update to ${updaterState.version||'new version'}`,click:()=>{void installNow(updaterDeps);}});}
+ items.splice(items.length-1,0,{label:'Mode',submenu:MODE_IDS.map(id=>({label:MODES[id].label,type:'radio' as const,checked:(modes?.selected??'standard')===id,click:()=>{void modes?.select(id).then(updateTray);}}))});
  items.splice(items.length-1,0,{label:'Widget controls',submenu:[{label:'Snooze 15 min',click:()=>{if(petReaction)petReaction.snoozeUntil=Date.now()+900000;}},{label:'Snooze 1 hour',click:()=>{if(petReaction)petReaction.snoozeUntil=Date.now()+3600000;}},{label:'Break 15 min',click:()=>{if(petReaction)petReaction.breakUntil=Date.now()+900000;}},{label:'Calm mode',type:'checkbox',checked:petReaction?.calm??false,click:()=>{if(petReaction)petReaction.calm=!petReaction.calm;updateTray();}},{label:'Do not disturb',type:'checkbox',checked:petReaction?.dnd??false,click:()=>{if(petReaction)petReaction.dnd=!petReaction.dnd;updateTray();}},{label:'Lock position',type:'checkbox',checked:petPosition?.locked??false,click:()=>{if(petPosition)petPosition.locked=!petPosition.locked;updateTray();}},{label:'Size',submenu:[80,96,128].map(size=>({label:size===80?'Small':size===96?'Medium':'Large',click:()=>{petWindow?.setSize(size+104,size+134);petPosition?.restore();}}))},{label:'Reset position',click:()=>petPosition?.reset()}]});
  if(!app.isPackaged&&process.env.DHYAN_DEV_PET==='1'){const behaviors:PipBehavior[]=['deep_focus','held','drifting','distracted','recovering','fatigued','second_screen_overlap'];items.splice(items.length-1,0,{label:'DEV ONLY: simulate presentation',submenu:[{label:'Use real pipeline',click:()=>bridge?.simulate(null)},...behaviors.map(behavior=>({label:behavior,click:()=>bridge?.simulate(behavior)}))]});items.splice(items.length-1,0,{label:'DEV ONLY: simulate distraction',submenu:[{label:'Use real evidence',click:()=>petReaction?.simulate(null)},...[1,2,3,4].map(level=>({label:`Stage ${level}`,click:()=>petReaction?.simulate(level as 1|2|3|4)}))]});}tray.setContextMenu(Menu.buildFromTemplate(items));}
 function createTray(){const image=nativeImage.createFromDataURL(trayIcon);
@@ -152,7 +159,7 @@ function createTray(){const image=nativeImage.createFromDataURL(trayIcon);
 // The page says when the pointer is on the bubble or a button; updatePetHitbox alone changes click-through.
 ipcMain.on('set-ignore-mouse',(event,ignore:unknown)=>{if(trusted(event)&&petWindow&&event.sender===petWindow.webContents&&typeof ignore==='boolean')pointerOnContent=!ignore;});
 ipcMain.on('open-panel',event=>{if(trusted(event))openPanel();});
-ipcMain.handle('ui-snapshot',event=>{if(!trusted(event))throw Error('unauthorized');const now=Date.now();if(core&&now-historyAt>=30000&&!historyRead){historyAt=now;historyRead=readObservedToday(app.getPath('userData'),now).then(value=>{history=value;}).catch(()=>{history={minutes:null,provenance:'observed',label:'No data: focus history could not be read'};}).finally(()=>{historyRead=null;});}const value=bridge?.snapshot(history)??{inputs:{local:null,collector:'unknown',remote:null,declaredSession:null,storagePaused:true},pet:{behavior:null,availability:'no_data',label:'No data: collector could not start',heldCount:null,calibration:'rule-based, not calibrated'},focus:history,pairing:{status:'not_paired',label:'Not paired'},diagnostics:{paused:true},ts:now,demo:false};const reaction=bridge&&petReaction&&!value.demo?petReaction.snapshot(value.inputs,now):undefined;if(reaction&&petWindow){const cursor=screen.getCursorScreenPoint(),b=petWindow.getBounds();reaction.gaze={x:Math.sign(cursor.x-b.x-b.width/2),y:Math.sign(cursor.y-b.y-b.height/2)};}if(reaction&&petWindow&&petPosition&&reaction.level!==visualStage){visualStage=reaction.level;const cursor=screen.getCursorScreenPoint(),display=screen.getDisplayNearestPoint(cursor),a=display.workArea,b=petWindow.getBounds();const edge=cursor.x<a.x+a.width/2?a.x+8:a.x+a.width-b.width-8;if(reaction.level>=3&&reaction.motion)petPosition.springTo(a.x+(a.width-b.width)/2,Math.max(a.y+8,Math.min(a.y+a.height-b.height-8,cursor.y)));else if(reaction.level===2&&!petReaction?.calm)petPosition.springTo(edge+(edge<a.x+a.width/2?70:-70),b.y);else if(reaction.level===0)petPosition.dock();}return {...value,reaction,demo:value.demo||reaction?.simulated===true,engine:sidecar?.status??'offline',ingest:ingestSnapshot(),...(sync?{pairing:sync.pairingSnapshot(),sync:sync.snapshot()}:{})};});
+ipcMain.handle('ui-snapshot',event=>{if(!trusted(event))throw Error('unauthorized');const now=Date.now();if(core&&now-historyAt>=30000&&!historyRead){historyAt=now;historyRead=readObservedToday(app.getPath('userData'),now).then(value=>{history=value;}).catch(()=>{history={minutes:null,provenance:'observed',label:'No data: focus history could not be read'};}).finally(()=>{historyRead=null;});}const value=bridge?.snapshot(history)??{inputs:{local:null,collector:'unknown',remote:null,declaredSession:null,storagePaused:true},pet:{behavior:null,availability:'no_data',label:'No data: collector could not start',heldCount:null,calibration:'rule-based, not calibrated'},focus:history,pairing:{status:'not_paired',label:'Not paired'},diagnostics:{paused:true},ts:now,demo:false};const mode=applyMode(value.inputs.declaredSession?.task??null);const reaction=bridge&&petReaction&&!value.demo?petReaction.snapshot(value.inputs,now):undefined;if(reaction&&petWindow){const cursor=screen.getCursorScreenPoint(),b=petWindow.getBounds();reaction.gaze={x:Math.sign(cursor.x-b.x-b.width/2),y:Math.sign(cursor.y-b.y-b.height/2)};}if(reaction&&petWindow&&petPosition&&reaction.level!==visualStage){visualStage=reaction.level;const cursor=screen.getCursorScreenPoint(),display=screen.getDisplayNearestPoint(cursor),a=display.workArea,b=petWindow.getBounds();const edge=cursor.x<a.x+a.width/2?a.x+8:a.x+a.width-b.width-8;if(reaction.level>=3&&reaction.motion)petPosition.springTo(a.x+(a.width-b.width)/2,Math.max(a.y+8,Math.min(a.y+a.height-b.height-8,cursor.y)));else if(reaction.level===2&&!petReaction?.calm)petPosition.springTo(edge+(edge<a.x+a.width/2?70:-70),b.y);else if(reaction.level===0)petPosition.dock();}return {mode,...value,reaction,demo:value.demo||reaction?.simulated===true,engine:sidecar?.status??'offline',ingest:ingestSnapshot(),...(sync?{pairing:sync.pairingSnapshot(),sync:sync.snapshot()}:{})};});
 ipcMain.handle('declare-session',(event,input:unknown)=>{if(!trusted(event)||!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).sort().join(',')!=='plannedMin,strict,task')return {ok:false,message:'Invalid session request.'};return declare(input as Declaration);});
 ipcMain.handle('end-session',event=>{if(!trusted(event)||!bridge)return false;bridge.bus.setDeclaredSession(null);return true;});
 ipcMain.handle('session-history',event=>{if(!trusted(event))throw Error('unauthorized');return sessions?.read()??{notify:true,sessions:[]};});
@@ -166,6 +173,13 @@ ipcMain.handle('storage-health',event=>trusted(event)?core?.diagnostics??null:nu
 ipcMain.handle('ingest-config',event=>{if(!trusted(event))throw Error('unauthorized');return {available:Boolean(ingest),token:ingestToken,port:core?.settings.ingest.port??47821,allowedExtensionIds:[...(core?.settings.ingest.allowedExtensionIds??[])],message:ingestMessage};});
 ipcMain.handle('ingest-copy-token',event=>{if(!trusted(event)||!ingestToken)return false;clipboard.writeText(ingestToken);return true;});
 let settingsWrite=Promise.resolve();
+/** One question, the first time a browser extension asks. After that it connects by itself. */
+async function allowExtension(id:string,code:string){
+ const {response}=await dialog.showMessageBox({type:'question',title:'Connect your browser',message:`Connect the browser extension showing code ${code}?`,detail:'Allow it only if you just installed the Hunch extension and it shows the same code. You will not be asked again.',buttons:['Allow','Block'],defaultId:1,cancelId:1,noLink:true});
+ if(response!==0||!core)return false;
+ const operation=settingsWrite.then(()=>saveAllowedExtensionIds(app.getPath('userData'),core!.settings,[...core!.settings.ingest.allowedExtensionIds,id]).then(()=>true)).catch(()=>false);
+ settingsWrite=operation.then(()=>{});return operation;
+}
 ipcMain.handle('ingest-save-ids',(event,ids:unknown)=>{if(!trusted(event)||!core||!Array.isArray(ids)||!ids.every(id=>typeof id==='string'&&/^[a-p]{32}$/.test(id)))return false;const operation=settingsWrite.then(async()=>{await saveAllowedExtensionIds(app.getPath('userData'),core!.settings,ids);ingest?.setAllowedExtensionIds(ids);return true;}).catch(()=>false);settingsWrite=operation.then(()=>{});return operation;});
 ipcMain.handle('sync-pair',async(event,relay:unknown)=>{if(!trusted(event)||!sync||typeof relay!=='string')return false;return sync.begin(relay).catch(()=>false);});
 ipcMain.handle('sync-confirm',(event,matches:unknown,confirmationId:unknown)=>trusted(event)&&sync&&typeof matches==='boolean'&&typeof confirmationId==='string'?sync.confirm(matches,confirmationId):false);
@@ -221,7 +235,9 @@ app.whenReady().then(async()=>{
    console.log('[Dhyan] Sidecar initialized');
   }catch(e){console.warn('[Dhyan] Sidecar err:',e);}
   bridge=new PetBridge(core.pipeline);
-  sessions=new SessionLog(app.getPath('userData'),record=>{if(!Notification.isSupported())return;const note=new Notification({title:'Focus session complete',body:`${record.focusedMin} minutes done. Time for a short break.`});note.on('click',openPanel);note.show();});
+  modes=new ModeStore(app.getPath('userData'));
+  await modes.load();
+  sessions=new SessionLog(app.getPath('userData'),record=>{const rest=MODES[modeState(record.task).active].breakMin;if(rest&&petReaction)petReaction.breakUntil=Date.now()+rest*60000;if(!Notification.isSupported())return;const note=new Notification({title:'Focus session complete',body:rest?`${record.focusedMin} minutes done. Take a ${rest} minute break.`:`${record.focusedMin} minutes done. Time for a short break.`});note.on('click',openPanel);note.show();});
   await sessions.load();
   bridge.bus.subscribe(inputs=>sessions?.observe(inputs.declaredSession));
   const autoFocus=new AutoFocus();
@@ -256,7 +272,7 @@ app.whenReady().then(async()=>{
    bridge.bus.subscribe(()=>checkFocusState());
   try{
    if(!ingestToken)throw Error('secure_storage_unavailable');
-   ingest=await IngestServer.start({port:core.settings.ingest.port,token:ingestToken,allowedExtensionIds:core.settings.ingest.allowedExtensionIds,onMessage:(client,message)=>{feeds!.accept(client,message);},onConnection:(client,connected)=>feeds!.connection(client,connected)});
+   ingest=await IngestServer.start({port:core.settings.ingest.port,token:ingestToken,allowedExtensionIds:core.settings.ingest.allowedExtensionIds,onMessage:(client,message)=>{feeds!.accept(client,message);},onConnection:(client,connected)=>feeds!.connection(client,connected),onPairRequest:allowExtension});
    ingestMessage='Ready for the VS Code and browser extensions';
    await writeEndpoint(ingest.port,ingestToken).catch(e=>console.warn('[Dhyan] VS Code cannot find the app automatically:',e));
    bridge.bus.subscribe(inputs=>shareHeldItems(inputs));

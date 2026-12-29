@@ -10,10 +10,10 @@ import { SOUNDS, useSoundContext } from './FocusSound';
 import { flowAudioEngine } from './audio/flowAudioEngine';
 import { usePrefs } from './prefs';
 import { PRESETS } from './presets';
+import { MODES, MODE_IDS } from '../shared/modes';
 import { useSessionHistory } from './sessions';
 import { SettingsTab } from './SettingsTab';
 import { Welcome } from './Welcome';
-import { SimulateTab } from './SimulateTab';
 import { useEngine, type Circadian, type HumanSummary } from './engine';
 import type { DhyanUi, UiSnapshot } from '../shared/ui';
 import '@fontsource/doto/latin-700.css';
@@ -60,9 +60,15 @@ function useSnapshot() {
   return { data, unavailable, bubble };
 }
 
+/** Colours follow the active mode (see style.css). */
+function useModeColours(active: string | undefined) {
+  useEffect(() => { document.documentElement.dataset.mode = active ?? 'standard'; }, [active]);
+}
+
 /** The small always-on-top window with Pip. */
 function PetWindow() {
   const { data, unavailable, bubble } = useSnapshot();
+  useModeColours(data?.mode?.active);
   const hitbox = useRef<HTMLDivElement>(null);
   const [nearTop, setNearTop] = useState(false);
   useEffect(() => {
@@ -125,12 +131,13 @@ function PetWindow() {
   );
 }
 
-const TABS = [['focus', 'Focus'], ['insights', 'Insights'], ['simulate', 'What-if'], ['connect', 'Connect'], ['settings', 'Settings']] as const;
+const TABS = [['focus', 'Focus'], ['insights', 'Insights'], ['connect', 'Connect'], ['settings', 'Settings']] as const;
 type TabKey = (typeof TABS)[number][0];
 
 function Panel() {
   const { data, unavailable, bubble } = useSnapshot();
   const [tab, setTab] = useState<TabKey>('focus');
+  useModeColours(data?.mode?.active);
   const { data: summary } = useEngine<HumanSummary>('/v1/insights/human-summary', 60_000);
   const { data: circadian } = useEngine<Circadian>('/v1/wellbeing/circadian', 60_000);
   const warning = summary?.distractionForecast?.preDistractionShieldTrigger ? 'You usually lose focus around now. Stay with it.' : null;
@@ -173,6 +180,7 @@ function Panel() {
       : PRESETS.map((p) => ({ id: p.task, label: `Start ${p.minutes} minutes of ${p.task === 'unknown' ? 'focus' : p.label.toLowerCase()}`, run: () => void start(p.task, p.minutes) }))),
     ...TABS.map(([key, label], i) => ({ id: `tab-${key}`, label: `Open ${label}`, hint: modKey(i + 1), run: () => setTab(key) })),
     ...SOUNDS.map(([mode, label]) => ({ id: `sound-${mode}`, label: mode === 'off' ? 'Turn focus sound off' : `Play ${label.toLowerCase()}`, run: () => flowAudioEngine.setMode(mode) })),
+    ...MODE_IDS.map((id) => ({ id: `mode-${id}`, label: `Switch to ${MODES[id].label} mode`, run: () => void window.dhyan.petAction(`mode:${id}`) })),
     { id: 'light', label: 'Use the light theme', run: () => update({ theme: 'light' }) },
     { id: 'dark', label: 'Use the dark theme', run: () => update({ theme: 'dark' }) },
   ];
@@ -193,7 +201,6 @@ function Panel() {
         {data?.diagnostics.paused && <p className="banner danger">Hunch cannot save your activity right now. Check that your disk has free space, then restart Hunch.</p>}
         {tab === 'focus' && <FocusTab data={data} unavailable={unavailable} bubble={warning ?? bubble} summary={summary} goalMin={prefs.goalMin} finished={finished} onFinishedSeen={() => update({ seenSession: finished?.startedTs ?? prefs.seenSession })} />}
         {tab === 'insights' && <InsightsTab engine={data?.engine} history={history} />}
-        {tab === 'simulate' && <SimulateTab />}
         {tab === 'connect' && <ConnectTab data={data} />}
         {tab === 'settings' && <SettingsTab prefs={prefs} update={update} history={history} refresh={refresh} />}
       </main>
