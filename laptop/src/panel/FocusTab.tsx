@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Nudge } from './Nudge';
 import { CloudSpiritCanvas, type SpiritEmotion } from '../pet/CloudSpiritCanvas';
 import type { UiSnapshot } from '../shared/ui';
 import type { PetView } from '../pet/petStateMachine';
@@ -211,6 +212,8 @@ export function FocusTab({ data, unavailable, bubble, summary, onConnect, goalMi
     <div className="columns">
       <div className="stack">
         <Sky data={data} unavailable={unavailable} bubble={bubble} session={session} onEnd={() => void end()} />
+
+        {session && <Nudge sessionMinutes={Math.max(0, Math.floor((Date.now() - session.startedTs) / 60000))} />}
 
         {finished && !session && (
           <SessionDone record={finished} onClose={onFinishedSeen} onBreak={() => { void window.dhyan.petAction('break15'); setNotice('Break started. Pip will not nudge you for 15 minutes.'); onFinishedSeen(); }} />

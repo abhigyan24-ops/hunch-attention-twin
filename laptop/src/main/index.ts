@@ -192,7 +192,10 @@ app.whenReady().then(async()=>{
    if([1,2,3,4].includes(level))petReaction.simulate(level as 1|2|3|4);
   }
   feeds=new FeedRouter(core.pipeline);
-  sync=new SyncCoordinator({directory:app.getPath('userData'),deviceId:core.settings.deviceId,schemaVersion:SCHEMA_VERSION,store:core.store,bus:bridge.bus,storage:safeStorage,development:!app.isPackaged,stateMappingApproved:true,onDeskItem:async item=>(await sidecar?.request('POST','/v1/flow/share-to-desk',{client_id:item.id,content:item.content,title:item.title,item_type:item.itemType}))!=null});
+  sync=new SyncCoordinator({directory:app.getPath('userData'),deviceId:core.settings.deviceId,schemaVersion:SCHEMA_VERSION,store:core.store,bus:bridge.bus,storage:safeStorage,development:!app.isPackaged,stateMappingApproved:true,
+   // Only when and what kind, so the focus forecast sees phone pickups and alerts.
+   onPhoneEvents:events=>{if(events.length)void sidecar?.request('POST','/ingest/batch',{device_id:'phone',client_send_ts:Date.now(),events:events.map(e=>({device_id:'phone',ts:e.ts,event_type:e.type}))});},
+   onDeskItem:async item=>(await sidecar?.request('POST','/v1/flow/share-to-desk',{client_id:item.id,content:item.content,title:item.title,item_type:item.itemType}))!=null});
   console.log('[Dhyan] Starting sync...');
   await sync.start();
   console.log('[Dhyan] Sync ready');

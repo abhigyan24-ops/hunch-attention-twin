@@ -568,6 +568,14 @@ class Database:
             ).fetchall()
             return [dict(r) for r in rows]
 
+    def get_phone_events(self, since_ts: int) -> List[Dict[str, Any]]:
+        with self.get_connection() as conn:
+            rows = conn.execute(
+                "SELECT ts, event_type FROM events WHERE ts >= ? AND device_id = 'phone' ORDER BY ts, id",
+                (since_ts,),
+            ).fetchall()
+            return [dict(r) for r in rows]
+
     def record_context_snapshot(self, snapshot: Dict[str, Any]) -> None:
         with self.get_connection() as conn:
             conn.execute(

@@ -34,6 +34,7 @@ from ..policy.nudge_backoff import NudgeBackoffEngine
 from ..simulator.simulate import AttentionSimulator
 from ..simulator.stages import SimulatorStages
 from ..ml_model import MIN_TRAINING_STEPS, MLManager, extract_features
+from ..nudges import NudgeBook
 from ..lan_resolver import get_reachable_lan_ips
 from ..logical_day import get_logical_day_key, get_logical_day_start_ts
 
@@ -1203,6 +1204,8 @@ def get_human_summary(
         "session_elapsed_mins": current_streak_minutes,
         "mins_since_last_break": current_streak_minutes,
         "switches_last_15m": activity["switches_last_15m"],
+        "unlocks_last_15m": activity["unlocks_last_15m"],
+        "notifications_last_15m": activity["notifications_last_15m"],
         "last_night_sleep_mins": _last_night_sleep_minutes(),
     }
     ml_status = mgr.get_status(eval_ctx)
@@ -1672,6 +1675,40 @@ def get_ml_status(
     """Returns real-time on-device ML status, predictions, and recommended LinUCB action."""
     mgr = get_ml_manager()
     return mgr.get_status()
+
+
+# --- Nudges: the bandit suggests, the person's answer teaches it ---
+
+router_nudges = NudgeBook()
+
+
+class NudgeAnswer(BaseModel):
+    id: str = Field(max_length=64)
+    response: str = Field(pattern=r"^(accepted|dismissed|ignored)$")
+
+
+@app.get("/v1/flow/nudge")
+def get_nudge(
+    session_minutes: int = Query(default=0, ge=0, le=1440),
+    _: bool = Depends(verify_token),
+) -> Dict[str, Any]:
+    """At most one suggestion for the running focus session, or none."""
+    activity = current_activity(db)
+    now = datetime.datetime.now()
+    features = extract_features({
+        **activity,
+        "hour_of_day": now.hour,
+        "minute_of_hour": now.minute,
+        "session_elapsed_mins": session_minutes,
+        "mins_since_last_break": session_minutes,
+        "last_night_sleep_mins": _last_night_sleep_minutes(),
+    })
+    return {"nudge": router_nudges.offer(get_ml_manager(), features, session_minutes)}
+
+
+@app.post("/v1/flow/nudge/answer")
+def answer_nudge(req: NudgeAnswer, _: bool = Depends(verify_token)) -> Dict[str, Any]:
+    return {"learned": router_nudges.answer(get_ml_manager(), req.id, req.response)}
 
 
 # --- Cross-Device Pairing, Re-Hydration & Telemetry Pruning ---

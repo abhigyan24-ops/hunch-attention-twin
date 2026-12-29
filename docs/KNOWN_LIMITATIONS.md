@@ -4,8 +4,8 @@ Hunch is a public beta. These are the gaps that matter most.
 
 ## Learning
 
-- **Nudge selection is not learned yet.** A contextual bandit (LinUCB) is implemented and tested in `engine/twin/ml_model.py`, but nothing in the apps rewards it, so its suggestion is only a default.
-- **The phone and laptop learn separately.** The phone learns how you react to alerts. The laptop learns how long you focus. Phone activity does not reach the laptop's model, and the Kotlin copies of the hazard model and bandit are not used by the app.
+- **Nudge suggestions learn slowly.** One is offered at most every 20 minutes of a focus session on the laptop, and it learns only from your answers.
+- **Phone and laptop share counts, not models.** When paired, phone pickups and alerts count in the laptop's focus forecast. The phone's own learning about alerts stays on the phone.
 - **The laptop forecast needs about two hours of recorded focus** before it counts as personal. Until then it uses fixed starting weights.
 - **No accuracy study has been done with real users.** The tests check the maths and use simulated people.
 
