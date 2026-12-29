@@ -114,7 +114,8 @@ export class SidecarManager {
  }
 
  engineEnv(frozen: boolean, baseEnv: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
-  const env: NodeJS.ProcessEnv = {...baseEnv, TWIN_TOKEN: this.token};
+  // HUNCH_PARENT_PID lets the engine stop by itself if this app crashes or is forced to close.
+  const env: NodeJS.ProcessEnv = {...baseEnv, TWIN_TOKEN: this.token, HUNCH_PARENT_PID: String(process.pid)};
   if (this.dbPath) env.DHYAN_DB_PATH = this.dbPath;
   if (!frozen) Object.assign(env, {PYTHONPATH: this.projectRoot, PYTHONUNBUFFERED: '1'});
   return env;

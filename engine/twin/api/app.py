@@ -35,6 +35,7 @@ from ..simulator.simulate import AttentionSimulator
 from ..simulator.stages import SimulatorStages
 from ..ml_model import MIN_TRAINING_STEPS, MLManager, extract_features
 from ..nudges import NudgeBook
+from ..parent_watch import watch_parent
 from ..lan_resolver import get_reachable_lan_ips
 from ..logical_day import get_logical_day_key, get_logical_day_start_ts
 
@@ -115,6 +116,7 @@ def refresh_learners() -> None:
 async def lifespan(app: FastAPI):
     # Startup: ensure DB exists and fit all 6 learners from real DB data (0 fake pre-seeding)
     refresh_learners()
+    watch_parent(os.environ.get("HUNCH_PARENT_PID"))
     yield
 
 

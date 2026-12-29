@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed: engine left running
+- If the desktop app crashed or was forced to close, the engine stayed running and the next start said the port was in use. The engine now stops when the app is gone.
+
 ### Added: relay on AWS
 - `relay/aws/` sets up the relay on Amazon Lightsail with one command, with TLS, a budget alert and a teardown script.
 - The relay drops connections that stop answering, so a phone that changed networks can rejoin.
