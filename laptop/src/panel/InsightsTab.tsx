@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { flowAudioEngine, type FlowAudioState } from './audio/flowAudioEngine';
 import type { EngineStatus } from '../main/sidecar';
+import { insightsWaitingMessage } from './insightsStatus';
 import { enginePost, formatMinutes, useEngine, type Circadian, type HumanSummary, type WeekSummary } from './engine';
 
 interface Snapshot { file_path?: string; line_number?: number; workspace_name?: string; enclosing_symbol?: string; git_stat_summary?: string; last_build_summary?: string; user_note?: string }
@@ -51,7 +52,7 @@ function FocusSound() {
 }
 
 export function InsightsTab({ engine }: { engine: EngineStatus | undefined }) {
-  const { data: summary } = useEngine<HumanSummary>('/v1/insights/human-summary', 15_000);
+  const { data: summary, failed: summaryFailed } = useEngine<HumanSummary>('/v1/insights/human-summary', 15_000);
   const { data: week } = useEngine<WeekSummary>('/v1/insights/weekly-wrapped', 30_000);
   const { data: snap } = useEngine<{ snapshot: Snapshot | null }>('/v1/insights/context-snapshot', 15_000);
   const { data: tabs, refresh: refreshTabs } = useEngine<{ tabs: ParkedTab[] }>('/v1/flow/parked-tabs?unconsumed_only=true', 15_000);
@@ -83,9 +84,7 @@ export function InsightsTab({ engine }: { engine: EngineStatus | undefined }) {
       <section className="card narrow">
         <h1>Insights</h1>
         <p className="muted">
-          {engine === 'port_in_use' ? 'Another app is using port 8765, so the learning engine cannot start. Close that app, then restart Hunch.'
-            : engine === 'offline' ? 'The learning engine is not running. Your activity is still being saved, and insights return when it starts.'
-            : 'Loading your insights.'}
+          {insightsWaitingMessage(engine, summaryFailed)}
         </p>
       </section>
     );
@@ -103,7 +102,7 @@ export function InsightsTab({ engine }: { engine: EngineStatus | undefined }) {
       <section className="card hero">
         <h1>{ready ? forecast?.humanHeadline : 'Hunch is learning how you focus'}</h1>
         {ready ? (
-          <p className="muted">Focus most often ends with: {forecast?.primaryTrigger.toLowerCase()}.</p>
+          forecast?.primaryTrigger && <p className="muted">Focus most often ends with: {forecast.primaryTrigger.toLowerCase()}.</p>
         ) : (
           <>
             <div className="meter" role="progressbar" aria-label="Activity recorded" aria-valuemin={0} aria-valuemax={calibration?.minMinutesRequired ?? 30} aria-valuenow={calibration?.realMinutesTracked ?? 0}>

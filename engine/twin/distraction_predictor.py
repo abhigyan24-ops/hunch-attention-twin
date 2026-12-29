@@ -77,12 +77,19 @@ class DistractionPredictor:
                 "natural_break": "Natural break",
             }
             primary_trigger = trigger_labels.get(most_common, "Phone pickups")
+        elif is_calibrated:
+            # Enough activity, but no finished streak yet: there is nothing to report.
+            typical_streak = None
+            primary_trigger = None
         else:
-            typical_streak = 28 if is_calibrated else 25
-            primary_trigger = "Phone pickups" if is_calibrated else "Calibrating"
+            typical_streak = 25
+            primary_trigger = "Calibrating"
 
-        minutes_until = max(0, typical_streak - current_streak_minutes)
-        pre_distraction_trigger = bool(is_calibrated and minutes_until <= 3 and current_streak_minutes >= 5 and not in_call)
+        minutes_until = None if typical_streak is None else max(0, typical_streak - current_streak_minutes)
+        pre_distraction_trigger = bool(
+            is_calibrated and minutes_until is not None and minutes_until <= 3
+            and current_streak_minutes >= 5 and not in_call
+        )
 
         # High-risk window calculation from real_activity_buckets
         # One hour cannot be both the best and the worst, so at least two are needed to compare.
@@ -113,6 +120,8 @@ class DistractionPredictor:
 
         if in_call:
             human_headline = "Focus countdown paused during active call or meeting."
+        elif is_calibrated and typical_streak is None:
+            human_headline = "Finish a focus streak to see how long you usually focus."
         elif is_calibrated and current_streak_minutes <= 0:
             human_headline = f"You usually stay focused for about {typical_streak} minutes."
         elif is_calibrated:
