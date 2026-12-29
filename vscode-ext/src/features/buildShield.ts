@@ -29,7 +29,7 @@ export class BuildShieldManager {
   private lastBuildSummary: string = '';
   private activeCodingInterval: ReturnType<typeof setInterval> | null = null;
 
-  constructor(vscodeApi: any) {
+  constructor(vscodeApi: any, private readonly isHidden: () => boolean = () => false) {
     this.vscodeApi = vscodeApi;
 
     this.registerListeners();
@@ -77,7 +77,7 @@ export class BuildShieldManager {
       const category = classifyTaskName(name, taskType);
 
       // Only shield during build or test execution
-      if (category !== 'build' && category !== 'test') {
+      if (this.isHidden() || (category !== 'build' && category !== 'test')) {
         return;
       }
 
@@ -147,6 +147,7 @@ export class BuildShieldManager {
 
   reportActiveCoding(): void {
     try {
+      if (this.isHidden()) return;
       const workspaceFolder = this.vscodeApi?.workspace?.workspaceFolders?.[0]?.name ?? '';
       engineFetch(`/v1/flow/active-coding`, {
           is_coding: true,

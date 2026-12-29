@@ -2,7 +2,7 @@
 
 **Hunch decides whether a notification can wait.** It estimates how much focus an alert would cost you right now, compares that with the cost of missing it, and then shows it, delays it, or saves it for a digest.
 
-[Website](https://abhigyan24-ops.github.io/hunch-attention-twin/) · [Releases](https://github.com/abhigyan24-ops/hunch-attention-twin/releases) · [How it works](docs/ARCHITECTURE.md) · [Known limitations](docs/KNOWN_LIMITATIONS.md)
+[Website](https://abhigyan24-ops.github.io/hunch-attention-twin/) · [Releases](https://github.com/abhigyan24-ops/hunch-attention-twin/releases) · [User guide](docs/USER_GUIDE.md) · [How it works](docs/ARCHITECTURE.md) · [Known limitations](docs/KNOWN_LIMITATIONS.md)
 
 Hunch is a student project in public beta. It was designed and directed by one person and written with AI coding agents. It is unrelated to other products named Hunch.
 
@@ -33,9 +33,9 @@ Separately, the laptop engine turns window and idle events into focus streaks an
 | Edit counts, saves, error counts | Source code, typed keys, terminal commands |
 | Screen state, unlocks, idle time | Screenshots, window contents |
 
-- No accounts, no telemetry. Data stays in databases on your own devices.
+- No accounts, no telemetry. Data stays in databases on your own devices. The apps contact GitHub to check for updates.
 - The phone and laptop sync through a relay with end-to-end encryption. The relay only sees encrypted messages.
-- The optional assistant is the one exception. If you add your own Groq or Gemini key, its messages go to that provider after secrets, emails and links are redacted. It can also use a local Ollama model.
+- The code for an optional Groq, Gemini or Ollama assistant is in the repository, but no screen in the app turns it on.
 
 The full list is in [PRIVACY.md](docs/PRIVACY.md).
 
