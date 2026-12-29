@@ -40,6 +40,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Pip rests when nothing happens, so the open app uses far less battery.
 
 ### Fixed: desktop, extensions and engine
+- Insights no longer shows a made-up focus length or cause before you have finished a focus streak.
+- Insights says when it cannot read your data, instead of loading forever.
 - The VS Code and browser extensions connect to the desktop app. Each installation has its own token.
 - The focus model trains on real laptop activity. Earlier versions never sent it any outcomes, so it stayed on its starting weights.
 - "Reset" clears every table and the trained model. "Forget today" deletes today's records.

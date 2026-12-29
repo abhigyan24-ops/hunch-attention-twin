@@ -220,8 +220,8 @@ export class TodayTreeDataProvider {
         if (cal?.isCalibrated && /\d/.test(forecast?.nextHighRiskWindow ?? '')) {
           items.push({
             label: `Riskiest hour: ${forecast.nextHighRiskWindow}`,
-            description: `Typical streak: ${forecast.typicalStreakMinutes}m`,
-            tooltip: `${forecast.humanHeadline} · Primary trigger: ${forecast.primaryTrigger}`,
+            description: forecast.typicalStreakMinutes == null ? undefined : `Typical streak: ${forecast.typicalStreakMinutes}m`,
+            tooltip: forecast.primaryTrigger ? `${forecast.humanHeadline} · Primary trigger: ${forecast.primaryTrigger}` : forecast.humanHeadline,
             iconPath: this.getThemeIcon('pulse')
           });
         } else if (cal && !cal.isCalibrated) {

@@ -12,10 +12,12 @@ export async function enginePost<T>(path: string, body: unknown): Promise<T | nu
 /** Polls one engine route. Keeps the last good answer when a single request fails. */
 export function useEngine<T>(path: string, everyMs: number) {
   const [data, setData] = useState<T | null>(null);
+  const [failed, setFailed] = useState(false);
   const active = useRef(true);
   const refresh = useCallback(async () => {
     const next = await engineGet<T>(path);
     if (active.current && next !== null) setData(next);
+    if (active.current) setFailed(next === null);
     return next !== null;
   }, [path]);
   useEffect(() => {
@@ -32,17 +34,17 @@ export function useEngine<T>(path: string, everyMs: number) {
       clearTimeout(timer);
     };
   }, [refresh, everyMs]);
-  return { data, refresh };
+  return { data, failed, refresh };
 }
 
 export interface HumanSummary {
   calibrationStatus?: { isCalibrated: boolean; realMinutesTracked: number; minMinutesRequired: number };
   distractionForecast?: {
-    typicalStreakMinutes: number;
+    typicalStreakMinutes: number | null;
     currentStreakMinutes: number;
     preDistractionShieldTrigger: boolean;
     nextHighRiskWindow: string;
-    primaryTrigger: string;
+    primaryTrigger: string | null;
     humanHeadline: string;
   };
   peakFocusWindow?: { windowLabel: string; humanHeadline: string };
