@@ -10,7 +10,8 @@ import {SidecarManager} from './sidecar';
 import {loadKeys, registerKeyIpcHandlers} from './privacy/keys';
 import {initAutoUpdater, installNow, type UpdaterDeps} from './updater';
 import {complete as brokerComplete, loadPrefs as loadBrokerPrefs, savePrefs as saveBrokerPrefs, getAuditSummary} from './llm/broker';
-import {app,BrowserWindow,ipcMain,powerMonitor,dialog,Tray,Menu,nativeImage,safeStorage,clipboard,screen,globalShortcut,shell,nativeTheme} from 'electron';
+import {SessionLog} from './sessionLog';
+import {app,Notification,BrowserWindow,ipcMain,powerMonitor,dialog,Tray,Menu,nativeImage,safeStorage,clipboard,screen,globalShortcut,shell,nativeTheme} from 'electron';
 import {readFileSync,mkdirSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -35,6 +36,7 @@ let core:Awaited<ReturnType<typeof startLaptopCore>>|undefined,bridge:PetBridge|
 let ingest:IngestServer|undefined,feeds:FeedRouter|undefined,ingestToken:string|null=null,ingestMessage='Extension ingest not started';
 let sync:SyncCoordinator|undefined;
 let sidecar:SidecarManager|undefined;
+let sessions:SessionLog|undefined;
 let updaterState: { phase: 'idle' | 'downloading' | 'ready' | 'error'; version?: string } = { phase: 'idle' };
 let quittingForUpdate = false;
 let paused=false,history:UiSnapshot['focus']={minutes:null,provenance:'observed',label:'No data: persisted focus snapshots are not available'},historyAt=0,historyRead:Promise<void>|null=null;
@@ -87,7 +89,7 @@ function trustedUrl(url:string){return isTrustedUiUrl(url,rendererFileUrl,proces
 function trusted(event:Electron.IpcMainEvent|Electron.IpcMainInvokeEvent){return [petWindow,panelWindow].some(window=>window&&event.sender===window.webContents&&event.senderFrame===window.webContents.mainFrame&&trustedUrl(event.senderFrame.url));}
 function preferences(){return {preload:fileURLToPath(new URL('../preload/index.cjs',import.meta.url)),contextIsolation:true,nodeIntegration:false,sandbox:true,additionalArguments:[`--schema-version=${SCHEMA_VERSION}`]};}
 function load(window:BrowserWindow,panel:boolean){const guard=(event:Electron.Event,url:string)=>{if(!trustedUrl(url))event.preventDefault();};window.webContents.on('will-navigate',guard);window.webContents.on('will-redirect',guard);window.webContents.setWindowOpenHandler(()=>({action:'deny'}));if(process.env.ELECTRON_RENDERER_URL){const url=new URL(process.env.ELECTRON_RENDERER_URL);if(panel)url.searchParams.set('view','panel');void window.loadURL(url.href);}else void window.loadFile(fileURLToPath(new URL('../renderer/index.html',import.meta.url)),panel?{query:{view:'panel'}}:{});}
-function openPanel(){if(panelWindow){panelWindow.show();panelWindow.focus();return;}panelWindow=new BrowserWindow({width:1180,height:860,minWidth:420,minHeight:560,show:true,autoHideMenuBar:true,title:'Hunch',backgroundColor:nativeTheme.shouldUseDarkColors?'#0F141C':'#F7F8FA',webPreferences:preferences()});panelWindow.center();panelWindow.show();panelWindow.focus();panelWindow.on('closed',()=>{panelWindow=null;});load(panelWindow,true);}
+function openPanel(){if(panelWindow){panelWindow.show();panelWindow.focus();return;}panelWindow=new BrowserWindow({width:1180,height:860,minWidth:420,minHeight:560,show:true,autoHideMenuBar:true,title:'Hunch',backgroundColor:nativeTheme.shouldUseDarkColors?'#0E1512':'#F3F5F2',webPreferences:preferences()});panelWindow.center();panelWindow.show();panelWindow.focus();panelWindow.on('closed',()=>{panelWindow=null;});load(panelWindow,true);}
 function createPet(){petWindow=new BrowserWindow({width:200,height:230,transparent:true,frame:false,alwaysOnTop:true,skipTaskbar:true,resizable:false,show:true,webPreferences:preferences()});petWindow.setAlwaysOnTop(true,'floating');petWindow.show();petWindow.on('closed',()=>{petWindow=null;});load(petWindow,false);}
 async function declare(input:Declaration){if(!core||!bridge)return {ok:false,message:'Hunch could not start its activity log, so the session did not start.'};try{const result=await declareLocally(input,core.store,{deviceId:core.settings.deviceId,schemaVersion:SCHEMA_VERSION,nowMs:Date.now()});if(!result)return {ok:false,message:'Choose a valid categorized task and duration.'};bridge.bus.setDeclaredSession(result.session);return {ok:true,message:result.persisted?'Focus session started.':'Focus session started. Storage is paused, so it will not be saved.'};}catch{return {ok:false,message:'Storage is unavailable, so the session did not start.'};}}
 const updaterDeps: UpdaterDeps = {
@@ -136,6 +138,9 @@ ipcMain.on('open-panel',event=>{if(trusted(event))openPanel();});
 ipcMain.handle('ui-snapshot',event=>{if(!trusted(event))throw Error('unauthorized');const now=Date.now();if(core&&now-historyAt>=30000&&!historyRead){historyAt=now;historyRead=readObservedToday(app.getPath('userData'),now).then(value=>{history=value;}).catch(()=>{history={minutes:null,provenance:'observed',label:'No data: focus history could not be read'};}).finally(()=>{historyRead=null;});}const value=bridge?.snapshot(history)??{inputs:{local:null,collector:'unknown',remote:null,declaredSession:null,storagePaused:true},pet:{behavior:null,availability:'no_data',label:'No data: collector could not start',heldCount:null,calibration:'rule-based, not calibrated'},focus:history,pairing:{status:'not_paired',label:'Not paired'},diagnostics:{paused:true},ts:now,demo:false};const reaction=bridge&&petReaction&&!value.demo?petReaction.snapshot(value.inputs,now):undefined;if(reaction&&petWindow){const cursor=screen.getCursorScreenPoint(),b=petWindow.getBounds();reaction.gaze={x:Math.sign(cursor.x-b.x-b.width/2),y:Math.sign(cursor.y-b.y-b.height/2)};}if(reaction&&petWindow&&petPosition&&reaction.level!==visualStage){visualStage=reaction.level;const cursor=screen.getCursorScreenPoint(),display=screen.getDisplayNearestPoint(cursor),a=display.workArea,b=petWindow.getBounds();const edge=cursor.x<a.x+a.width/2?a.x+8:a.x+a.width-b.width-8;if(reaction.level>=3&&reaction.motion)petPosition.springTo(a.x+(a.width-b.width)/2,Math.max(a.y+8,Math.min(a.y+a.height-b.height-8,cursor.y)));else if(reaction.level===2&&!petReaction?.calm)petPosition.springTo(edge+(edge<a.x+a.width/2?70:-70),b.y);else if(reaction.level===0)petPosition.dock();}return {...value,reaction,demo:value.demo||reaction?.simulated===true,engine:sidecar?.status??'offline',ingest:ingestSnapshot(),...(sync?{pairing:sync.pairingSnapshot(),sync:sync.snapshot()}:{})};});
 ipcMain.handle('declare-session',(event,input:unknown)=>{if(!trusted(event)||!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).sort().join(',')!=='plannedMin,strict,task')return {ok:false,message:'Invalid session request.'};return declare(input as Declaration);});
 ipcMain.handle('end-session',event=>{if(!trusted(event)||!bridge)return false;bridge.bus.setDeclaredSession(null);return true;});
+ipcMain.handle('session-history',event=>{if(!trusted(event))throw Error('unauthorized');return sessions?.read()??{notify:true,sessions:[]};});
+ipcMain.handle('session-history-clear',event=>trusted(event)&&sessions?sessions.clear():false);
+ipcMain.handle('session-notify',(event,on:unknown)=>trusted(event)&&sessions&&typeof on==='boolean'?sessions.setNotify(on):false);
 ipcMain.handle('engine-request',(event,call:unknown)=>{if(!trusted(event))throw Error('unauthorized');const parsed=parseEngineCall(call);return parsed&&sidecar?sidecar.request(parsed.method,parsed.path,parsed.body):null;});
 ipcMain.handle('open-external',async(event,url:unknown)=>{if(!trusted(event)||!isWebLink(url))return false;await shell.openExternal(url);return true;});
 ipcMain.handle('label-process',async(event,process:unknown,category:unknown)=>{if(!trusted(event)||!core||typeof process!=='string'||typeof category!=='string')return false;return core.labels.labelOnce(process,category).catch(()=>false);});
@@ -176,6 +181,11 @@ app.whenReady().then(async()=>{
    console.log('[Dhyan] Sidecar initialized');
   }catch(e){console.warn('[Dhyan] Sidecar err:',e);}
   bridge=new PetBridge(core.pipeline);
+  sessions=new SessionLog(app.getPath('userData'),record=>{if(!Notification.isSupported())return;const note=new Notification({title:'Focus session complete',body:`${record.focusedMin} minutes done. Time for a short break.`});note.on('click',openPanel);note.show();});
+  await sessions.load();
+  bridge.bus.subscribe(inputs=>sessions?.observe(inputs.declaredSession));
+  // Ends the session on time even when no activity arrives.
+  setInterval(()=>bridge?.expireSession(),1000);
   petReaction=new PetReactionController(core.pipeline);
   if(!app.isPackaged&&process.env.DHYAN_DEV_PET_LEVEL){
    const level=Number(process.env.DHYAN_DEV_PET_LEVEL);

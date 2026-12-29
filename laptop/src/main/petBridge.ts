@@ -12,7 +12,7 @@ export class PetBridge {
  }
  private updateLocal(){this.expireSession();if(!this.local)return;const collector=this.lastGap>=this.local.ts&&this.lastGap>=this.lastActivity?'silent':this.lastActivity>=this.lastGap&&this.now()-this.lastActivity<15000?'healthy':'unknown';this.bus.setLocal(this.local,collector);}
  /** A declared session ends by itself, so it can never keep the phone in focus mode forever. */
- private expireSession(){const session=this.bus.snapshot().declaredSession;if(session&&this.now()>=session.startedTs+session.plannedMin*60000)this.bus.setDeclaredSession(null);}
+ expireSession(){const session=this.bus.snapshot().declaredSession;if(session&&this.now()>=session.startedTs+session.plannedMin*60000)this.bus.setDeclaredSession(null);}
  simulate(behavior:PipBehavior|null){this.demo=behavior;}
  snapshot(focus:UiSnapshot['focus']):UiSnapshot {
   this.bus.setStoragePaused(this.pipeline.diagnostics.paused);let inputs=this.bus.snapshot();

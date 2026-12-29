@@ -1,7 +1,8 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { flowAudioEngine, type FlowAudioState } from './audio/flowAudioEngine';
+import React, { useState } from 'react';
+import { SessionList } from './sessions';
+import type { SessionHistory } from '../shared/sessions';
 import type { EngineStatus } from '../main/sidecar';
-import { enginePost, formatMinutes, useEngine, type Circadian, type HumanSummary, type WeekSummary } from './engine';
+import { enginePost, formatMinutes, useEngine, type HumanSummary, type WeekSummary } from './engine';
 
 interface Snapshot { file_path?: string; line_number?: number; workspace_name?: string; enclosing_symbol?: string; git_stat_summary?: string; last_build_summary?: string; user_note?: string }
 interface ParkedTab { tab_id: string; url: string; title?: string; paused_badge?: string }
@@ -9,48 +10,8 @@ interface DeskItem { id: string; item_type: string; content: string; url?: strin
 interface Update { updateAvailable?: boolean; latestVersion?: string; downloadUrl?: string; releaseHtmlUrl?: string }
 
 const RELEASES = 'https://github.com/abhigyan24-ops/hunch-attention-twin/releases';
-const SOUNDS = [['off', 'Off'], ['brown', 'Brown noise'], ['binaural', 'Binaural tone']] as const;
 
-function FocusSound() {
-  const [audio, setAudio] = useState<FlowAudioState>(flowAudioEngine.getState());
-  const { data: circadian } = useEngine<Circadian>('/v1/wellbeing/circadian', 60_000);
-  const { data: call } = useEngine<{ in_call: boolean }>('/v1/flow/call-state', 10_000);
-  const { data: build } = useEngine<{ active: boolean }>('/v1/flow/compile-shield', 5_000);
-  const building = useRef(false);
-  useEffect(() => flowAudioEngine.subscribe(setAudio), []);
-  useEffect(() => { flowAudioEngine.setWindDownActive(Boolean(circadian?.windDownActive)); }, [circadian]);
-  useEffect(() => { flowAudioEngine.setCallActive(Boolean(call?.in_call)); }, [call]);
-  useEffect(() => {
-    if (building.current && build && !build.active) flowAudioEngine.setBuildCompleted();
-    building.current = Boolean(build?.active);
-  }, [build]);
-
-  const state = audio.mode === 'off' ? 'Made on your laptop. No download or streaming.'
-    : audio.isDucked ? (audio.duckReason === 'call' ? 'Quieter while you are on a call.' : 'Quieter because your build finished.')
-    : audio.isFadingForBedtime ? 'Fading out for bedtime.'
-    : audio.isMuted ? 'Muted.' : 'Playing.';
-  return (
-    <section className="card">
-      <h2>Focus sound</h2>
-      <p className="muted">{state}</p>
-      <div className="actions">
-        <div className="segmented" role="radiogroup" aria-label="Focus sound">
-          {SOUNDS.map(([mode, label]) => (
-            <button key={mode} role="radio" aria-checked={audio.mode === mode} onClick={() => flowAudioEngine.setMode(mode)}>{label}</button>
-          ))}
-        </div>
-        {audio.mode !== 'off' && (
-          <>
-            <input type="range" className="slider" aria-label="Volume" min="0" max="1" step="0.05" value={audio.volume} onChange={(e) => flowAudioEngine.setVolume(parseFloat(e.target.value))} />
-            <button className="button small" onClick={() => flowAudioEngine.setMuted(!audio.isMuted)}>{audio.isMuted ? 'Unmute' : 'Mute'}</button>
-          </>
-        )}
-      </div>
-    </section>
-  );
-}
-
-export function InsightsTab({ engine }: { engine: EngineStatus | undefined }) {
+export function InsightsTab({ engine, history }: { engine: EngineStatus | undefined; history: SessionHistory | null }) {
   const { data: summary } = useEngine<HumanSummary>('/v1/insights/human-summary', 15_000);
   const { data: week } = useEngine<WeekSummary>('/v1/insights/weekly-wrapped', 30_000);
   const { data: snap } = useEngine<{ snapshot: Snapshot | null }>('/v1/insights/context-snapshot', 15_000);
@@ -80,7 +41,8 @@ export function InsightsTab({ engine }: { engine: EngineStatus | undefined }) {
 
   if (!summary) {
     return (
-      <section className="card narrow">
+      <div className="stack narrow">
+      <section className="card">
         <h1>Insights</h1>
         <p className="muted">
           {engine === 'port_in_use' ? 'Another app is using port 8765, so the learning engine cannot start. Close that app, then restart Hunch.'
@@ -88,6 +50,8 @@ export function InsightsTab({ engine }: { engine: EngineStatus | undefined }) {
             : 'Loading your insights.'}
         </p>
       </section>
+      <SessionList history={history} />
+      </div>
     );
   }
 
@@ -173,7 +137,7 @@ export function InsightsTab({ engine }: { engine: EngineStatus | undefined }) {
           </ul>
         </section>
       )}
-      <FocusSound />
+      <SessionList history={history} />
     </div>
   );
 }

@@ -51,4 +51,5 @@ These stay in the engine's database on your computer. They are never sent to the
 
 ## 2. Retention and Data Deletion
 - **Local Storage:** Phone records are persisted in on-device Room SQLite databases (`dhyan.db`).
+- **Desktop Session History:** The Windows app keeps the last 200 focus sessions (kind of task, start and end time, planned and focused minutes) in `sessions.json` on your computer. Settings has a "Delete history" button.
 - **One-Tap Reset:** Settings features a "Delete everything on this phone" action that deletes decisions, held notifications, events and learned parameters from the phone. The laptop keeps its own data.

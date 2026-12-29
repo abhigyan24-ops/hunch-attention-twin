@@ -2,15 +2,11 @@ import React, { useEffect, useRef, useState } from 'react';
 import { CloudSpiritCanvas, type SpiritEmotion } from '../pet/CloudSpiritCanvas';
 import type { UiSnapshot } from '../shared/ui';
 import type { PetView } from '../pet/petStateMachine';
+import { FocusSound } from './FocusSound';
+import { PRESETS, taskLabel } from './presets';
+import { GoalCard, SessionDone } from './sessions';
+import type { SessionRecord } from '../shared/sessions';
 import { formatMinutes, useEngine, type HumanSummary, type WeekSummary } from './engine';
-
-/** Task names must match the `declared_session` values in core-spec/event.schema.json. */
-const PRESETS = [
-  { task: 'coding', label: 'Coding', minutes: 45, tone: 'mint' },
-  { task: 'studying', label: 'Studying', minutes: 25, tone: 'lavender' },
-  { task: 'writing', label: 'Writing', minutes: 30, tone: 'sand' },
-  { task: 'unknown', label: 'Something else', minutes: 25, tone: 'sky' },
-] as const;
 
 const MIN = 5;
 const MAX = 180;
@@ -90,24 +86,54 @@ const EMOTION: Partial<Record<NonNullable<PetView['behavior']>, SpiritEmotion>> 
   deep_focus: 'FOCUSED', recovering: 'HAPPY', second_screen_overlap: 'HAPPY', distracted: 'DISTRACTED', fatigued: 'SLEEPY', drifting: 'SLEEPY',
 };
 
-function ActiveSession({ session, onEnd }: { session: NonNullable<UiSnapshot['inputs']['declaredSession']>; onEnd: () => void }) {
+type Session = NonNullable<UiSnapshot['inputs']['declaredSession']>;
+
+function useTimeLeft(session: Session | null) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
+    if (!session) return;
+    setNow(Date.now());
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
-  }, []);
+  }, [session?.startedTs]);
+  if (!session) return null;
   const totalMs = session.plannedMin * 60000;
-  const left = Math.max(0, session.startedTs + totalMs - now);
-  const clock = `${Math.floor(left / 60000)}:${String(Math.floor(left / 1000) % 60).padStart(2, '0')}`;
-  const label = PRESETS.find((p) => p.task === session.task && p.task !== 'unknown')?.label;
+  const left = Math.min(totalMs, Math.max(0, session.startedTs + totalMs - now));
+  return {
+    clock: `${Math.floor(left / 60000)}:${String(Math.floor(left / 1000) % 60).padStart(2, '0')}`,
+    percent: 100 - (left / totalMs) * 100,
+  };
+}
+
+/** Pip's sky: the status at a glance, and the countdown while a session runs. */
+function Sky({ data, unavailable, bubble, session, onEnd }: {
+  data: UiSnapshot | null; unavailable: boolean; bubble: string | null; session: Session | null; onEnd: () => void;
+}) {
+  const time = useTimeLeft(session);
   return (
-    <section className="card session-active">
-      <h2>{label ?? 'Focus session'}</h2>
-      <p className="session-clock" role="timer">{clock}</p>
-      <div className="meter" role="progressbar" aria-label="Session progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(100 - (left / totalMs) * 100)}>
-        <span style={{ width: `${100 - (left / totalMs) * 100}%` }} />
+    <section className={session ? 'sky-stage running' : 'sky-stage'}>
+      <div className="orbit">
+        {time && (
+          <svg viewBox="0 0 200 200" role="progressbar" aria-label="Session progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(time.percent)}>
+            <circle cx="100" cy="100" r="94" pathLength="100" />
+            <circle className="fill" cx="100" cy="100" r="94" pathLength="100" strokeDasharray={`${Math.max(0.5, time.percent)} 100`} />
+          </svg>
+        )}
+        <CloudSpiritCanvas emotion={(data?.pet.behavior && EMOTION[data.pet.behavior]) || 'CURIOUS'} width={180} height={128} interactive />
       </div>
-      <button className="button" onClick={onEnd}>End session</button>
+      {time && session ? (
+        <>
+          <p className="session-clock" role="timer">{time.clock}</p>
+          <h1>{session.task === 'unknown' ? 'Focus session' : `${taskLabel(session.task)} session`}</h1>
+          <p aria-live="polite">{bubble ?? petStatus(data?.pet, unavailable)}</p>
+          <button className="button on-sky" onClick={onEnd}>End session</button>
+        </>
+      ) : (
+        <>
+          <h1>Pip</h1>
+          <p aria-live="polite">{bubble ?? petStatus(data?.pet, unavailable)}</p>
+        </>
+      )}
     </section>
   );
 }
@@ -138,8 +164,9 @@ function WeekChart({ week }: { week: WeekSummary | null }) {
   );
 }
 
-export function FocusTab({ data, unavailable, bubble, summary, onConnect }: {
+export function FocusTab({ data, unavailable, bubble, summary, onConnect, goalMin, finished, onFinishedSeen }: {
   data: UiSnapshot | null; unavailable: boolean; bubble: string | null; summary: HumanSummary | null; onConnect: () => void;
+  goalMin: number; finished: SessionRecord | null; onFinishedSeen: () => void;
 }) {
   const [task, setTask] = useState<string>(PRESETS[0].task);
   const [minutes, setMinutes] = useState<number>(PRESETS[0].minutes);
@@ -150,6 +177,9 @@ export function FocusTab({ data, unavailable, bubble, summary, onConnect }: {
   const remote = data?.inputs.remote;
   const remoteFresh = Boolean(remote?.connected && Date.now() - remote.ts < 30000);
   const session = data?.inputs.declaredSession ?? null;
+
+  // "Session started" is old news once that session is over.
+  useEffect(() => { if (!session) setNotice((old) => (old.includes('started') && !old.startsWith('Break') ? '' : old)); }, [session?.startedTs]);
 
   const start = async () => {
     const result = await window.dhyan.declareSession({ task, plannedMin: minutes, strict: true });
@@ -180,15 +210,12 @@ export function FocusTab({ data, unavailable, bubble, summary, onConnect }: {
   return (
     <div className="columns">
       <div className="stack">
-        <section className="card pet-card">
-          <div>
-            <h1>Pip</h1>
-            <p aria-live="polite">{bubble ?? petStatus(data?.pet, unavailable)}</p>
-          </div>
-          <CloudSpiritCanvas emotion={(data?.pet.behavior && EMOTION[data.pet.behavior]) || 'CURIOUS'} width={180} height={128} interactive />
-        </section>
+        <Sky data={data} unavailable={unavailable} bubble={bubble} session={session} onEnd={() => void end()} />
 
-        {session ? <ActiveSession session={session} onEnd={() => void end()} /> : (
+        {finished && !session && (
+          <SessionDone record={finished} onClose={onFinishedSeen} onBreak={() => { void window.dhyan.petAction('break15'); setNotice('Break started. Pip will not nudge you for 15 minutes.'); onFinishedSeen(); }} />
+        )}
+        {!session && (
           <section className="card">
             <h2>Start a focus session</h2>
             <div className="presets" role="radiogroup" aria-label="What are you working on?">
@@ -221,11 +248,9 @@ export function FocusTab({ data, unavailable, bubble, summary, onConnect }: {
       </div>
 
       <aside className="stack">
-        <div className="tiles">
-          <div className="tile"><span>Focus today</span><strong>{today === null ? '–' : formatMinutes(today)}</strong></div>
-          <div className="tile"><span>Longest streak this week</span><strong>{week ? formatMinutes(week.longestStreakMinutes) : '–'}</strong></div>
-        </div>
+        <GoalCard todayMin={today} goalMin={goalMin} week={week} />
         <WeekChart week={week} />
+        <FocusSound />
         {remoteFresh && remote && (
           <section className="card">
             <div className="card-head">

@@ -9,7 +9,7 @@
  * - Manual mute and volume are strictly independent of ducking and bedtime fade.
  */
 
-export type FlowAudioMode = 'off' | 'brown' | 'binaural';
+export type FlowAudioMode = 'off' | 'brown' | 'rain' | 'binaural';
 
 export interface FlowAudioState {
   mode: FlowAudioMode;
@@ -95,6 +95,8 @@ export class FlowAudioEngine {
         this.stopGenerators();
         if (mode === 'brown') {
           this.startBrownNoise();
+        } else if (mode === 'rain') {
+          this.startRain();
         } else if (mode === 'binaural') {
           this.startBinauralPulse();
         }
@@ -271,6 +273,42 @@ export class FlowAudioEngine {
     source.connect(lp1);
     lp1.connect(lp2);
     lp2.connect(this.duckingGain);
+
+    source.start();
+    this.noiseSource = source;
+  }
+
+  /** Steady rain: white noise with a slow random swell, kept between 400 Hz and 6 kHz. */
+  private startRain(): void {
+    if (!this.ctx || !this.duckingGain) return;
+
+    const sampleRate = this.ctx.sampleRate || 44100;
+    const bufferSize = sampleRate * 5;
+    const noiseBuffer = this.ctx.createBuffer(2, bufferSize, sampleRate);
+
+    for (let channel = 0; channel < 2; channel++) {
+      const data = noiseBuffer.getChannelData(channel);
+      let swell = 0;
+      for (let i = 0; i < bufferSize; i++) {
+        swell = swell * 0.999 + (Math.random() * 2 - 1) * 0.001;
+        data[i] = (Math.random() * 2 - 1) * (0.16 + swell * 2);
+      }
+    }
+
+    const source = this.ctx.createBufferSource();
+    source.buffer = noiseBuffer;
+    source.loop = true;
+
+    const high = this.ctx.createBiquadFilter();
+    high.type = 'highpass';
+    high.frequency.setValueAtTime(400, this.ctx.currentTime);
+    const low = this.ctx.createBiquadFilter();
+    low.type = 'lowpass';
+    low.frequency.setValueAtTime(6000, this.ctx.currentTime);
+
+    source.connect(high);
+    high.connect(low);
+    low.connect(this.duckingGain);
 
     source.start();
     this.noiseSource = source;
