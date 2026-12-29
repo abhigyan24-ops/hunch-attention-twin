@@ -237,7 +237,7 @@ app.whenReady().then(async()=>{
   bridge=new PetBridge(core.pipeline);
   modes=new ModeStore(app.getPath('userData'));
   await modes.load();
-  sessions=new SessionLog(app.getPath('userData'),record=>{const rest=MODES[modeState(record.task).active].breakMin;if(rest&&petReaction)petReaction.breakUntil=Date.now()+rest*60000;if(!Notification.isSupported())return;const note=new Notification({title:'Focus session complete',body:rest?`${record.focusedMin} minutes done. Take a ${rest} minute break.`:`${record.focusedMin} minutes done. Time for a short break.`});note.on('click',openPanel);note.show();});
+  sessions=new SessionLog(app.getPath('userData'),(record,notify)=>{const rest=MODES[modeState(record.task).active].breakMin;if(rest&&petReaction)petReaction.breakUntil=Date.now()+rest*60000;if(!notify||!Notification.isSupported())return;const note=new Notification({title:'Focus session complete',body:rest?`${record.focusedMin} minutes done. Take a ${rest} minute break.`:`${record.focusedMin} minutes done. Time for a short break.`});note.on('click',openPanel);note.show();});
   await sessions.load();
   bridge.bus.subscribe(inputs=>sessions?.observe(inputs.declaredSession));
   const autoFocus=new AutoFocus();
