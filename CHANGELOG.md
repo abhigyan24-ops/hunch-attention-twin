@@ -9,23 +9,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed: Windows pet
-- Pip is now a small dot matrix display. It shows the time left in a session, a live trace when idle, a warning when you drift and how many alerts are held.
+- The floating pet is now a small dot matrix display. It shows the time left in a session, a live trace when idle, a warning when you drift and how many alerts are held.
 
 ### Fixed: Windows pet
 - Pip can be dragged to any part of the screen and onto other monitors, and a drag no longer opens Hunch by mistake.
 
 ### Changed: new look everywhere
-- A new logo: Pip the cloud in a night sky, with an amber dot for a held alert. It is used on the phone, Windows, the browser extension and the VS Code extension. The rules are in `brand/BRAND.md`.
-- The phone app has a redesigned home and running screen, a welcome screen, a daily focus goal and new colors.
-- The website uses the same colors and logo, with a new share picture.
+- A developer-tool look on the phone, Windows, website and extensions: a dot matrix display, a new icon, one monospace face, flat panels and a dark theme by default. The rules are in `brand/BRAND.md`.
+- The Windows app has a status line for connections, numbered navigation, tasks shown as a menu and session length as a level meter.
+- The phone app has the display on its home and running screens, a welcome screen and a daily focus goal.
 
 ### Added: desktop app
-- A redesigned Focus screen. Pip has a night-sky stage that shows the countdown as a ring during a session.
-- A daily focus goal with a progress ring, and a count of the days you reached it in the past week.
+- A redesigned Focus screen with the display at the top.
+- A daily focus goal with a progress bar, and a count of the days you reached it in the past week.
 - Session history, kept only on your computer, with a button to delete it. A Windows notification tells you when a session ends.
 - Ctrl+K search for every action, Ctrl+1 to 5 for the tabs, a welcome screen and a Settings tab with light and dark themes.
 - A rain focus sound. Focus sound moved to the Focus screen and now reacts to calls and builds on every tab.
-- Faster to open (the window's code is less than half the size), sharper Pip on scaled screens, a still Pip when Windows animations are off, and a page language for screen readers.
+- Faster to open (the window's code is less than half the size), a sharper display on scaled screens, a still display when Windows animations are off, and a page language for screen readers.
 
 ### Fixed: phone
 - The model now judges real alerts. App categories used different names in two places, so most alerts were rejected and never got an estimate.

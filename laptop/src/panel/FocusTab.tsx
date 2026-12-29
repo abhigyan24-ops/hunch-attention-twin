@@ -182,7 +182,7 @@ export function FocusTab({ data, unavailable, bubble, summary, goalMin, finished
         <Display data={data} unavailable={unavailable} bubble={bubble} session={session} onEnd={() => void end()} />
 
         {finished && !session && (
-          <SessionDone record={finished} onClose={onFinishedSeen} onBreak={() => { void window.dhyan.petAction('break15'); setNotice('Break started. Pip will not nudge you for 15 minutes.'); onFinishedSeen(); }} />
+          <SessionDone record={finished} onClose={onFinishedSeen} onBreak={() => { void window.dhyan.petAction('break15'); setNotice('Break started. Hunch will not nudge you for 15 minutes.'); onFinishedSeen(); }} />
         )}
         {!session && (
           <section className="card">
