@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Session history, kept only on your computer, with a button to delete it. A Windows notification tells you when a session ends.
 - Ctrl+K search for every action, Ctrl+1 to 5 for the tabs, a welcome screen and a Settings tab with light and dark themes.
 - A rain focus sound. Focus sound moved to the Focus screen and now reacts to calls and builds on every tab.
+- Faster to open (the window's code is less than half the size), sharper Pip on scaled screens, a still Pip when Windows animations are off, and a page language for screen readers.
 
 ### Fixed: phone
 - The model now judges real alerts. App categories used different names in two places, so most alerts were rejected and never got an estimate.

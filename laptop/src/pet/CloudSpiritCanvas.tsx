@@ -271,6 +271,17 @@ export function CloudSpiritCanvas({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
+    // Draw at the screen's own resolution, so Pip stays sharp on scaled displays.
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    // People who turn animation off in Windows get a still Pip, which also costs nothing.
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      renderCloudSpirit(ctx, width, height, 0, 0, 1, 1, emotion);
+      return;
+    }
+
     let time = 0;
     const render = () => {
       time += 0.04;
@@ -374,9 +385,10 @@ export function CloudSpiritCanvas({
   return (
     <canvas
       ref={canvasRef}
-      width={width}
-      height={height}
+      aria-hidden="true"
       style={{
+        width,
+        height,
         display: 'block',
         margin: '0 auto',
         cursor: interactive ? 'pointer' : 'default',
