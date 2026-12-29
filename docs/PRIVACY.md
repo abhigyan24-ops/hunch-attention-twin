@@ -37,6 +37,8 @@ These stay in the engine's database on your computer. They are never sent to the
 
 **Hunch: Pause Tracking** stops new VS Code activity, resume points and task names. The `dhyan.exclude.*` settings leave out matching files, and an excluded workspace also has its task and workspace names left out. Notes you type yourself are saved either way.
 
+The desktop app keeps a log of warnings and crashes in its `logs` folder, up to about 2 MB. Keys, tokens and user folder names are blanked. It is never sent anywhere. **Settings, Delete all my data** removes everything the desktop app and engine have stored, including this log.
+
 ## 1. Privacy Principles
 1. **Counts first:** Learning uses counts of edits, app switches and notifications, and lengths of active spans.
 2. **Salted hashes:** VS Code task keys use `HMAC-SHA256` with a random 32-byte salt. The phone stores senders as a truncated `SHA-256` of a random per-install salt and the name. A hash hides a name from casual reading, but someone who has both the database and the salt could test guesses against it.

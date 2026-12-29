@@ -10,6 +10,7 @@ export function SettingsTab({ prefs, update, history, refresh }: {
   prefs: Prefs; update: (change: Partial<Prefs>) => void; history: SessionHistory | null; refresh: () => Promise<void>;
 }) {
   const [confirm, setConfirm] = useState(false);
+  const [wiping, setWiping] = useState(false);
   const [notice, setNotice] = useState('');
   return (
     <div className="stack narrow">
@@ -47,6 +48,24 @@ export function SettingsTab({ prefs, update, history, refresh }: {
           <button className="button" disabled={!history?.sessions.length} onClick={() => setConfirm(true)}>Delete history</button>
         )}
         <p className="notice" role="status">{notice}</p>
+      </section>
+      <section className="card">
+        <h1>If something goes wrong</h1>
+        <p className="muted">Hunch writes warnings and crashes to a file on this computer. Attach it when you report a problem, after reading it through.</p>
+        <button className="button" onClick={() => void window.dhyan.openLogs()}>Open log folder</button>
+      </section>
+      <section className="card">
+        <h1>Your data</h1>
+        <p className="muted">Removes everything Hunch has stored on this computer, unpairs your phone and restarts the app. Your phone keeps its own data.</p>
+        {wiping ? (
+          <div className="actions">
+            <span>Delete everything? This cannot be undone.</span>
+            <button className="button danger" onClick={() => void window.dhyan.deleteAllData().then((ok) => { if (!ok) { setWiping(false); setNotice('Could not delete your data.'); } })}>Delete everything</button>
+            <button className="button" onClick={() => setWiping(false)}>Keep</button>
+          </div>
+        ) : (
+          <button className="button" onClick={() => setWiping(true)}>Delete all my data</button>
+        )}
       </section>
       <section className="card">
         <h1>Keyboard shortcuts</h1>

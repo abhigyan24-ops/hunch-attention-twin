@@ -1,4 +1,7 @@
 import {SyncCoordinator} from '../sync/coordinator';
+import {createErrorLog} from './errorLog';
+import {requestWipe,wipeIfRequested} from './wipe';
+import {mkdir} from 'node:fs/promises';
 import {isTrustedUiUrl} from './trustedUi';
 import {loadIngestToken} from '../ingest/tokenStore';
 import {IngestServer} from '../ingest/IngestServer';
@@ -154,6 +157,28 @@ ipcMain.handle('sync-confirm',(event,matches:unknown,confirmationId:unknown)=>tr
 ipcMain.handle('sync-unpair',async event=>trusted(event)&&sync?sync.unpair().catch(()=>false):false);
 ipcMain.handle('sync-command',(event,cmd:unknown,args:unknown)=>{if(!trusted(event)||!sync||typeof cmd!=='string'||!args||typeof args!=='object'||Array.isArray(args))return false;return sync.sendCommand(cmd,args as Record<string,unknown>);});
 app.on('second-instance',openPanel);
+if(ownsLock)wipeIfRequested(app.getPath('userData'),app.getPath('home'));
+const errorLog=createErrorLog(join(app.getPath('userData'),'logs'));
+for(const level of ['warn','error'] as const){const original=console[level].bind(console);console[level]=(...parts:unknown[])=>{errorLog.write(level,...parts);original(...parts);};}
+process.on('uncaughtExceptionMonitor',error=>errorLog.write('error','Crash:',error));
+process.on('unhandledRejection',reason=>console.error('Unhandled rejection:',reason));
+app.on('render-process-gone',(_event,_contents,details)=>console.error('A window stopped:',details.reason,details.exitCode));
+app.on('child-process-gone',(_event,details)=>console.error('A helper process stopped:',details.type,details.reason,details.exitCode));
+app.on('web-contents-created',(_event,contents)=>contents.on('console-message',details=>{if(details.level==='error')errorLog.write('error','Window:',details.message);}));
+ipcMain.handle('open-logs',async event=>{if(!trusted(event))return false;await mkdir(errorLog.directory,{recursive:true});return await shell.openPath(errorLog.directory)==='';});
+ipcMain.handle('delete-all-data',async event=>{
+ if(!trusted(event))return false;
+ try{
+  requestWipe(app.getPath('userData'));
+  // Empties the engine even if its file cannot be removed, forgets the phone and the window's saved choices.
+  await sidecar?.request('POST','/reset',{});
+  await sync?.unpair().catch(()=>false);
+  await event.sender.session.clearStorageData();
+  app.relaunch();
+  app.quit();
+  return true;
+ }catch(error){console.error('Delete all data failed:',error);return false;}
+});
 app.whenReady().then(async()=>{
  if(!ownsLock)return;
  console.log('[Dhyan] app.whenReady starting...');
