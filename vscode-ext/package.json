@@ -1,4 +1,5 @@
 {
+  "icon": "resources/icon.png",
   "name": "dhyan-vscode",
   "displayName": "Hunch: Focus Companion",
   "type": "module",
