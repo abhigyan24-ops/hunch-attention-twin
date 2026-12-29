@@ -174,8 +174,8 @@ class SyncManager(
         observePairingOutcomes()
     }
 
-    private suspend fun loadStoredCredentialsAndConnect() {
-        val savedUrl = settingsDao.get("sync_relay_url")
+    private suspend fun loadStoredCredentialsAndConnect(override: String? = null) {
+        val savedUrl = override ?: settingsDao.get("sync_relay_url")
         if (!savedUrl.isNullOrBlank()) {
             _relayUrl.value = savedUrl
         }
@@ -216,7 +216,8 @@ class SyncManager(
     private suspend fun initializeSession(pk: ByteArray, sidHex: String, url: String) = initializationMutex.withLock {
         if (initializedSid == sidHex && relayClient != null) return@withLock
         val isLoopback = url.startsWith("ws://127.0.0.1") || url.startsWith("ws://localhost") || url.startsWith("ws://10.0.2.2")
-        if (url.startsWith("ws://", ignoreCase = true) && !isLoopback) {
+        val isLan = url.startsWith("ws://") && RelayEndpoint.isAllowed(url, false)
+        if (url.startsWith("ws://", ignoreCase = true) && !isLoopback && !isLan) {
             throw IllegalArgumentException("Cleartext WebSocket is prohibited for non-loopback endpoints. Use wss://")
         }
         relayClient?.disconnect()
@@ -389,7 +390,22 @@ class SyncManager(
         }
     }
 
+    /** The laptop's address on the Wi-Fi can change. Reconnects to the new one without pairing again. */
+    fun changeRelayUrl(url: String) {
+        if (!RelayEndpoint.isAllowed(url, com.dhyan.app.BuildConfig.DEBUG)) return
+        setRelayUrl(url)
+        scope.launch {
+            initializationMutex.withLock {
+                relayClient?.disconnect()
+                relayClient = null
+                initializedSid = null
+            }
+            loadStoredCredentialsAndConnect(url)
+        }
+    }
+
     fun startPairing(code: String, url: String = _relayUrl.value) {
+        if (!RelayEndpoint.isAllowed(url, com.dhyan.app.BuildConfig.DEBUG)) return
         setRelayUrl(url)
         pairingController.startPairing(code, url)
     }

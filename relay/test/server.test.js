@@ -17,3 +17,19 @@ test('real relay pairs mock peers in both roles, establishes encrypted session a
 
 test('third client in rendezvous cancels existing pairing without replacing a role',async t=>{const s=await setup(t),a=await connect(s);send(a,offer);await until(()=>s.rooms.get(room)?.offer);const b=new WebSocket(s.url+`?room=${room}&device=phone`);const retained=once(b,'message');await once(b,'open');await retained;const cancellation=once(a,'message'),third=await connect(s,'phone');assert.equal((await once(third,'close'))[0],1008);assert.equal(JSON.parse((await cancellation)[0]).t,'pair_cancel');assert.equal(s.rooms.size,0);});
 test('a room nobody spoke in is dropped when the socket leaves',async t=>{const s=await setup(t),a=await connect(s);assert.equal(s.rooms.size,1);a.close();await until(()=>s.rooms.size===0);});
+
+test('rooms and connections are capped', async t => {
+ const relay = createRelayServer({ port: 0, host: '127.0.0.1', logger: () => {}, maxRooms: 1, maxConnectionsPerIp: 2 });
+ await relay.ready;
+ t.after(() => relay.close());
+ const attempt = (room, device) => new Promise(resolve => {
+  const ws = new WebSocket(`ws://127.0.0.1:${relay.address().port}/ws?room=${room.repeat(64)}&device=${device}`);
+  ws.once('open', () => resolve('open'));
+  ws.once('unexpected-response', (_request, response) => resolve(response.statusCode));
+  ws.on('error', () => {});
+ });
+ assert.equal(await attempt('a', 'laptop'), 'open');
+ assert.equal(await attempt('b', 'laptop'), 503);
+ assert.equal(await attempt('a', 'phone'), 'open');
+ assert.equal(await attempt('a', 'phone'), 429);
+});

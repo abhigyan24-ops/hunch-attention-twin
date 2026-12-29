@@ -92,6 +92,10 @@ class SettingsViewModel(
         }
     }
 
+    fun changeRelayUrl(url: String) {
+        syncManager?.changeRelayUrl(url)
+    }
+
     fun startPairing(code: String, url: String) {
         syncManager?.startPairing(code, url)
     }

@@ -1,5 +1,7 @@
 package com.dhyan.app.ui.settings
 
+import com.dhyan.app.BuildConfig
+import com.dhyan.app.sync.RelayEndpoint
 import com.dhyan.app.vault.RecoveryVaultControls
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -198,7 +200,10 @@ fun CrossDeviceSyncSection(viewModel: SettingsViewModel) {
     val paired by viewModel.hasStoredCredentials.collectAsState()
     val session by viewModel.activeDeclaredSession.collectAsState()
     val commands by viewModel.recentCommands.collectAsState()
-    var url by remember(relay) { mutableStateOf(relay) }
+    // The loopback default is only useful to developers.
+    var url by remember(relay) {
+        mutableStateOf(if (relay.startsWith("ws://127.") || relay.startsWith("ws://10.0.2.2")) "" else RelayEndpoint.forDisplay(relay))
+    }
     var code by remember { mutableStateOf("") }
     var unpair by remember { mutableStateOf(false) }
     var details by remember { mutableStateOf(false) }
@@ -229,12 +234,16 @@ fun CrossDeviceSyncSection(viewModel: SettingsViewModel) {
                 Text(if (showPairingSheet) "Hide" else "Pair a laptop")
             }
             if (showPairingSheet) {
-                OutlinedTextField(url, { url = it }, label = { Text("Relay address") },
+                Text("On the laptop, open Connect and choose Pair a phone. Both must be on the same Wi-Fi.",
+                    style = MaterialTheme.typography.bodyMedium)
+                OutlinedTextField(url, { url = it }, label = { Text("Laptop address shown on screen") },
                     modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(code, { if (it.length <= 6) code = it.uppercase(Locale.ROOT) },
                     label = { Text("Six-character pairing code") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                Button(modifier = Modifier.fillMaxWidth(), enabled = code.length == 6 && url.isNotBlank(),
-                    onClick = { viewModel.startPairing(code.trim(), url.trim()); code = "" }) { Text("Pair laptop") }
+                val target = RelayEndpoint.fromInput(url)
+                Button(modifier = Modifier.fillMaxWidth(),
+                    enabled = code.length == 6 && RelayEndpoint.isAllowed(target, BuildConfig.DEBUG),
+                    onClick = { viewModel.startPairing(code.trim(), target); code = "" }) { Text("Pair laptop") }
             }
         }
         if (paired) TextButton(onClick = { unpair = true }) { Text("Unpair laptop") }
@@ -245,7 +254,15 @@ fun CrossDeviceSyncSection(viewModel: SettingsViewModel) {
         }
         TextButton(onClick = { details = !details }) { Text(if (details) "Hide details" else "Connection details") }
         if (details) {
-            Text(relay, style = MaterialTheme.typography.bodySmall)
+            if (paired) {
+                OutlinedTextField(url, { url = it }, label = { Text("Laptop address") },
+                    modifier = Modifier.fillMaxWidth(), singleLine = true)
+                val target = RelayEndpoint.fromInput(url)
+                TextButton(enabled = target != relay && RelayEndpoint.isAllowed(target, BuildConfig.DEBUG),
+                    onClick = { viewModel.changeRelayUrl(target) }) { Text("Use this address") }
+            } else {
+                Text(relay, style = MaterialTheme.typography.bodySmall)
+            }
             (status as? SyncUiStatus.Connected)?.let { Text("Last event received: ${it.peerLastSeq}", style = MaterialTheme.typography.bodySmall) }
             Text("Recent remote commands", style = MaterialTheme.typography.titleSmall)
             if (commands.isEmpty()) Text("No remote commands received.", style = MaterialTheme.typography.bodySmall)

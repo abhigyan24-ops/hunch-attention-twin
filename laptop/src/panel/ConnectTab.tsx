@@ -24,6 +24,10 @@ export function ConnectTab({ data }: { data: UiSnapshot | null }) {
 
   const pairing = data?.pairing;
   const paired = pairing?.status === 'paired';
+  const addresses = data?.sync?.phoneAddresses ?? [];
+  const begin = (target: string) => {
+    void window.dhyan.beginPairing(target).then((ok) => setPairNotice(ok ? '' : target === 'local' ? 'Pairing could not start. Another program may be using the port.' : 'Pairing could not start. Check the relay address.'));
+  };
   const saveIds = async () => {
     const list = ids.split(/[\s,]+/).filter(Boolean);
     if (!list.every((id) => /^[a-p]{32}$/.test(id))) {
@@ -39,18 +43,28 @@ export function ConnectTab({ data }: { data: UiSnapshot | null }) {
         <h1>Phone</h1>
         <p className="muted">{pairing?.label ?? 'Not paired'}{paired && data?.sync ? `. ${data.sync.label}.` : ''}</p>
         {!paired && pairing?.status !== 'pending' && (
-          <form
-            className="field-row"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void window.dhyan.beginPairing(relay.trim()).then((ok) => setPairNotice(ok ? '' : 'Pairing could not start. Check the relay address.'));
-            }}
-          >
-            <label htmlFor="relay">Relay address</label>
-            <input id="relay" className="input" value={relay} onChange={(e) => setRelay(e.target.value)} placeholder="wss://your-relay.example/ws" spellCheck={false} />
-            <button className="button primary" type="submit" disabled={!relay.trim()}>Pair a phone</button>
-          </form>
+          <>
+            <p className="muted">Put your phone on the same Wi-Fi as this computer. Nothing goes through the internet.</p>
+            <div className="actions">
+              <button className="button primary" onClick={() => begin('local')}>Pair a phone</button>
+            </div>
+            <details>
+              <summary>Use a relay server instead</summary>
+              <form className="field-row" onSubmit={(e) => { e.preventDefault(); begin(relay.trim()); }}>
+                <label htmlFor="relay">Relay address</label>
+                <input id="relay" className="input" value={relay} onChange={(e) => setRelay(e.target.value)} placeholder="wss://your-relay.example/ws" spellCheck={false} />
+                <button className="button" type="submit" disabled={!relay.trim()}>Pair with this relay</button>
+              </form>
+            </details>
+          </>
         )}
+        {pairing?.code && addresses.length > 0 && (
+          <p>On your phone, enter <strong className="code">{addresses[0].split(':')[0]}</strong> as the laptop address. If Windows asks, allow Hunch on private networks.</p>
+        )}
+        {paired && addresses.length > 0 && data?.sync?.status !== 'connected' && (
+          <p className="muted">This computer’s address is {addresses.map((a) => a.split(':')[0]).join(' or ')}. If your phone shows a different one, change it there.</p>
+        )}
+        {pairing?.code && data?.sync?.relayUrl === 'local' && addresses.length === 0 && <p className="notice">Connect this computer to Wi-Fi first.</p>}
         {pairing?.code && <p>Type this code on your phone: <strong className="code">{pairing.code}</strong></p>}
         {pairing?.sas && <p>Check that your phone shows the same digits: <strong className="code">{pairing.sas}</strong></p>}
         {pairing?.confirmationNeeded && (
