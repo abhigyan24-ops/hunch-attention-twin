@@ -246,7 +246,7 @@
     #pipHeroStageContainer[data-visible="false"] .animate-spin-slow { animation-play-state: paused; }
     #pipHeroStageContainer[data-emotion="SLEEPY"] .animate-spin-slow { opacity: .35; }
     .pip-hero-btn { min-height: 34px; transition: background-color var(--motion-fast), border-color var(--motion-fast); }
-    .hero-secondary { grid-column: 1 / -1; width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+    .hero-secondary { grid-column: 1 / -1; min-width: 0; width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 20px; }
     .secondary-actions { display: flex; flex-wrap: wrap; gap: 12px; }
     .secondary-actions a { padding: 10px 14px; font-size: 12px; box-shadow: none; }
     .terminal-shimmer { position: relative; overflow: hidden; margin: 0; max-width: 480px; }
@@ -362,7 +362,7 @@
       .device-boundary { padding: 16px; }
     }
     @media (max-width: 767px) {
-      #hero { grid-template-columns: 1fr; padding-top: 108px; text-align: center; gap: 20px; }
+      #hero { grid-template-columns: minmax(0, 1fr); padding-top: 108px; text-align: center; gap: 20px; }
       #hero h1 { font-size: clamp(28px, 8vw, 38px); margin-bottom: 12px; }
       .hero-copy > a { margin-bottom: 14px; font-size: 11px; padding: 6px 12px; }
       .hero-copy > p { font-size: 14px; line-height: 1.6; margin-bottom: 16px; }
@@ -2025,7 +2025,9 @@
       ctx.fillStyle = bodyGrad;
       ctx.beginPath();
       ctx.arc(-42 * s, 12 * s, 45 * s, 0, Math.PI * 2); // Left puff
+      ctx.moveTo(87 * s, 12 * s);
       ctx.arc(42 * s, 12 * s, 45 * s, 0, Math.PI * 2);  // Right puff
+      ctx.moveTo(54 * s, -22 * s);
       ctx.arc(0, -22 * s, 54 * s, 0, Math.PI * 2);      // Top center dome
       if (ctx.roundRect) {
         ctx.roundRect(-62 * s, -10 * s, 124 * s, 62 * s, 31 * s);
@@ -2605,6 +2607,8 @@
       const ua = navigator.userAgent;
       if (/Windows/i.test(ua)) return 'windows';
       if (/Android/i.test(ua)) return 'android';
+      // iPads report a Mac user agent, so touch support tells them apart from Macs.
+      if (/iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1)) return 'ios';
       return 'vscode';
     }
     (function initReleaseHeroCard() {
@@ -2625,6 +2629,12 @@
           spec: 'Android 8 or newer  ·  .apk sideload',
           label: 'Download .apk for Android',
           href: 'https://github.com/abhigyan24-ops/hunch-attention-twin/releases/download/v1.0.0-beta.1/Hunch-1.0.0-beta.1-debug-signed.apk'
+        },
+        ios: {
+          name: 'Windows and Android only',
+          spec: 'There is no iPhone or iPad app',
+          label: 'See all releases',
+          href: 'https://github.com/abhigyan24-ops/hunch-attention-twin/releases/tag/v1.0.0-beta.1'
         },
         vscode: {
           name: 'VS Code Extension',
