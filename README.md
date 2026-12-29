@@ -41,7 +41,7 @@ The full list is in [PRIVACY.md](docs/PRIVACY.md).
 
 ## Run it from source
 
-You need Python 3.10 or 3.11, Node.js 22, and for the phone app Android Studio (JDK 17 or newer). Settings are optional and listed in [.env.example](.env.example).
+You need Python 3.11, Node.js 22, and for the phone app Android Studio (JDK 17 or newer). Settings are optional and listed in [.env.example](.env.example).
 
 ```bash
 git clone https://github.com/abhigyan24-ops/hunch-attention-twin.git

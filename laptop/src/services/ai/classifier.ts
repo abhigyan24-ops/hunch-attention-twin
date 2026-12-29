@@ -189,7 +189,8 @@ export async function tryTier2Gemini(
   if (!apiKey) return null;
 
   try {
-    const ai = new GoogleGenAI({ apiKey });
+    // @google/genai 3 defaults to v1; these calls were written for v1beta.
+    const ai = new GoogleGenAI({ apiKey, apiVersion: 'v1beta' });
     const promptText = `Goal: ${input.declaredGoal || 'Unspecified'}\nApp: ${input.app || 'Unknown'}\nTitle: ${input.title || ''}\nCategory: ${input.category || ''}\nVisible snippet: ${(input.visibleText || '').slice(0, 300)}`;
 
     const contents: Array<string | { inlineData: { mimeType: string; data: string } }> = [];

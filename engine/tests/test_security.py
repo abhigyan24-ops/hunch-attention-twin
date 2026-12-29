@@ -3,7 +3,6 @@
 import sys
 
 import pytest
-from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 
 from engine.twin.api import security
@@ -20,10 +19,10 @@ def client(monkeypatch):
 
 
 def _routes():
-    for route in app.routes:
-        if isinstance(route, APIRoute):
-            for method in route.methods:
-                yield method, route.path
+    # The schema lists routes from included routers too; app.routes no longer does.
+    for path, operations in app.openapi()["paths"].items():
+        for method in operations:
+            yield method.upper(), path
 
 
 @pytest.mark.parametrize("method,path", sorted(r for r in _routes() if r[1] not in PUBLIC))

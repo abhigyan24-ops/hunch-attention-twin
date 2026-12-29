@@ -15,7 +15,7 @@ class CounterfactualEngine(private val bootstrapB:Int=1000,private val seed:Long
             val model=if(modelRows.isEmpty())null else LabeledNumber(modelRows.sumOf{(it.predictedShowMin-it.predictedSuppressMin)/modelRows.size},"simulated")
             val sufficient=used.size>=20&&used.any{it.arm==Arm.SHOW}&&used.any{it.arm==Arm.SUPPRESS}
             if(!sufficient)CounterfactualReport(key,EstimateStatus.MODEL_BASED_ONLY,rows.size,used.size,filters,model,null,null,null,emptyMap(),null,emptyList(),null,0,
-                if(used.size<20)"fewer_than_20"else"missing_sampled_arm")
+                if(used.size<20)"fewer_than_20" else "missing_sampled_arm")
             else {
                 val overlap=Diagnostics.overlap(used);val bootstrap=Bootstrap.run(used,PolicyRng.notificationSeed(seed,key,0),bootstrapB)
                 val sensitivity=listOf(null,20.0,10.0,5.0).map{cap->Sensitivity(cap,IpwEstimator.hajek(used,cap),IpwEstimator.horvitzThompson(used,cap),DoublyRobustEstimator.delta(used,cap),Diagnostics.overlap(used,cap))}
