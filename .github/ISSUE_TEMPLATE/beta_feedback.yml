@@ -1,0 +1,46 @@
+name: Beta feedback
+description: Tell us how Hunch worked for you, even if nothing broke
+title: "Beta feedback: "
+labels: ["beta"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for testing Hunch. This page is **public**, so leave out names, message text and anything personal. A few short answers are enough. For something broken, use **Bug report** instead.
+  - type: input
+    id: setup
+    attributes:
+      label: What did you use?
+      description: Phone model and Android version, Windows version, and the Hunch version.
+      placeholder: "Pixel 7a, Android 15, Windows 11, Hunch 1.0.0-beta.1"
+    validations:
+      required: true
+  - type: dropdown
+    id: setup-ease
+    attributes:
+      label: How was setup?
+      options: [Easy, Took some effort, Got stuck but finished, Could not finish]
+    validations:
+      required: true
+  - type: dropdown
+    id: decisions
+    attributes:
+      label: Did Hunch hold or show the right alerts?
+      options: [Mostly right, Held alerts I needed, Showed too much, Too early to say]
+    validations:
+      required: true
+  - type: textarea
+    id: liked
+    attributes:
+      label: What was useful?
+  - type: textarea
+    id: confusing
+    attributes:
+      label: What was confusing or annoying?
+    validations:
+      required: true
+  - type: dropdown
+    id: keep
+    attributes:
+      label: Will you keep using it?
+      options: ["Yes", "Maybe", "No"]
