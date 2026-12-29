@@ -38,7 +38,7 @@ export function createRelayServer(options={}){
    const reject=reason=>{stats.rejected++;log(id,device,'rejected',0,reason);ws.close(1008,reason);};
    if(room.clients.has(device)||room.clients.size>=2){stats.roleCollisions++;reject('role_collision');if(room.type==='rendezvous'){for(const peer of room.clients.values())if(peer.readyState===WebSocket.OPEN)peer.send(JSON.stringify({v:1,t:'pair_cancel',reason:'third_client'}));destroy(id,room,'third_client');}return;}
    room.clients.set(device,ws);const arrivals=[];
-   ws.on('close',()=>{if(room.clients.get(device)===ws)room.clients.delete(device);if(room.type===null&&!room.clients.size&&rooms.get(id)===room)rooms.delete(id);}); // a room nobody spoke in is not kept
+   ws.on('close',()=>{if(room.clients.get(device)===ws)room.clients.delete(device);if(room.type!=='rendezvous'&&!room.clients.size&&rooms.get(id)===room)rooms.delete(id);}); // only a pairing offer waits in an empty room
    ws.on('message',(data,binary)=>{
     if(ws.readyState!==WebSocket.OPEN||rooms.get(id)!==room||room.clients.get(device)!==ws)return;
     expireIdleRooms();if(rooms.get(id)!==room)return;
