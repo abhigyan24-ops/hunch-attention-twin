@@ -43,3 +43,8 @@ test('a socket that stops answering pings is dropped and its place can be taken 
   await new Promise(resolve=>setTimeout(resolve,200));
   assert.equal(back.readyState,WebSocket.OPEN);back.close();
 });
+test('session rooms left empty are freed, so strangers cannot use up the room cap',async t=>{
+  const s=await setup(t,{maxRooms:2,maxConnectionsPerIp:1});
+  const until2=async check=>{for(let i=0;i<200&&!check();i++)await new Promise(resolve=>setTimeout(resolve,5));assert.ok(check());};
+  for(const id of ['1','2','3','4']){const ws=await connect(s,'laptop',id.repeat(64));ws.send(JSON.stringify(encrypted()));await until2(()=>s.rooms.get(id.repeat(64))?.type==='session');ws.close();await until2(()=>s.rooms.size===0);}
+});
