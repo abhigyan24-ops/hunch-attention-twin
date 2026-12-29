@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import type { DhyanUi, UiSnapshot } from '../shared/ui';
+import { IS_MAC } from '../shared/platform';
 
 type Config = Awaited<ReturnType<DhyanUi['ingestConfiguration']>>;
 
@@ -59,7 +60,7 @@ export function ConnectTab({ data }: { data: UiSnapshot | null }) {
           </>
         )}
         {pairing?.code && addresses.length > 0 && (
-          <p>On your phone, enter <strong className="code">{addresses[0].split(':')[0]}</strong> as the laptop address. If Windows asks, allow Hunch on private networks.</p>
+          <p>On your phone, enter <strong className="code">{addresses[0].split(':')[0]}</strong> as the laptop address. {IS_MAC ? 'If macOS asks, allow Hunch to accept incoming connections.' : 'If Windows asks, allow Hunch on private networks.'}</p>
         )}
         {paired && addresses.length > 0 && data?.sync?.status !== 'connected' && (
           <p className="muted">This computer’s address is {addresses.map((a) => a.split(':')[0]).join(' or ')}. If your phone shows a different one, change it there.</p>

@@ -11,7 +11,7 @@ Hunch is a student project in public beta. It was designed and directed by one p
 | Folder | What it is |
 | :--- | :--- |
 | `phone/` | Android app (Kotlin, Jetpack Compose, Room). Reads notification metadata and makes the decision. |
-| `laptop/` | Windows app (Electron, React, TypeScript). Tracks focus sessions and shows insights. |
+| `laptop/` | Windows and macOS app (Electron, React, TypeScript). Tracks focus sessions and shows insights. |
 | `engine/` | Local Python service (FastAPI, SQLite). Learns how long your focus usually lasts. |
 | `vscode-ext/` | VS Code extension. Reports coding activity counts and helps you resume after a break. |
 | `browser-ext/` | Chrome and Edge extension. Shows a notice on Shorts and feeds, supports study mode, parks tabs. |
@@ -52,7 +52,7 @@ pip install -r engine/requirements.lock.txt
 ```
 
 ```bash
-# Windows app. It starts the engine itself, using .venv if it exists.
+# Desktop app (Windows or macOS). It starts the engine itself, using .venv if it exists.
 cd laptop
 npm ci
 npm run dev
@@ -82,6 +82,8 @@ npm ci
 npm run dist:win                   # writes laptop/dist-installer/Hunch-Setup-<version>.exe
 ```
 
+**macOS app.** Run the same engine and extension steps on a Mac, after `brew install libomp` (the learning library needs it), then `npm run dist:mac` in `laptop/`. The `.dmg` and `.zip` land in `laptop/dist-installer/`, built for the kind of Mac you ran it on. The [Mac app workflow](.github/workflows/mac.yml) builds both Apple Silicon and Intel.
+
 **Android APK.** Set the four `ANDROID_*` signing variables from [.env.example](.env.example), then run `./gradlew assembleRelease` in `phone/`. The APK is in `phone/app/build/outputs/apk/release/`. Without the variables it is unsigned and will not install. Keep the keystore safe and out of git: updates must be signed with the same key.
 
 **Browser extension.** No build step. Load `browser-ext/` unpacked, or use the zip from a release.
@@ -108,7 +110,7 @@ On Render, Railway or a similar host, deploy the whole repository (the relay rea
 
 The host provides `PORT` and TLS. Then enter `wss://<your-host>/ws` as the relay address in the Windows app (Connect tab) and in the phone app (Settings). Hosted deployment has not been tried yet. Restarting the relay clears its rooms, and behind a host's proxy all users share one pairing rate limit.
 
-For your own Linux server with Caddy and systemd, see [relay/README.md](relay/README.md).
+For AWS, [relay/aws/README.md](relay/aws/README.md) sets it up with one command. For your own Linux server with Caddy and systemd, see [relay/README.md](relay/README.md).
 
 ### Website
 

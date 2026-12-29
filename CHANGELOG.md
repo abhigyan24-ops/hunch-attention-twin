@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added: relay on AWS
+- `relay/aws/` sets up the relay on Amazon Lightsail with one command, with TLS, a budget alert and a teardown script.
+- The relay drops connections that stop answering, so a phone that changed networks can rejoin.
+
 ### Added: devices connect by themselves
 - The browser extension asks the Windows app to connect. You compare a code and allow it once.
 - The phone finds the laptop on the Wi-Fi, so there is no address to type, and reconnects when the laptop's address changes.
@@ -51,6 +55,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed: desktop, extensions and engine
 - Insights no longer shows a made-up focus length or cause before you have finished a focus streak.
+- Insights names a best or riskiest hour only when that hour had focused time or a distraction.
 - Insights says when it cannot read your data, instead of loading forever.
 - The VS Code and browser extensions connect to the desktop app. Each installation has its own token.
 - The focus model trains on real laptop activity. Earlier versions never sent it any outcomes, so it stayed on its starting weights.

@@ -32,6 +32,7 @@ export function createRelayServer(options={}){
   if(wss.clients.size>=maxConnections||(!rooms.has(id)&&rooms.size>=maxRooms)){stats.capped++;socket.end('HTTP/1.1 503 Service Unavailable\r\n\r\n');return;}
   if((open.get(ip)??0)>=perIp){stats.capped++;socket.end('HTTP/1.1 429 Too Many Requests\r\n\r\n');return;}
   wss.handleUpgrade(req,socket,head,ws=>{
+   wss.emit('connection',ws,req);
    open.set(ip,(open.get(ip)??0)+1);ws.once('close',()=>{const left=open.get(ip)-1;if(left)open.set(ip,left);else open.delete(ip);});
    ws.on('error',()=>{});let room=rooms.get(id);if(!room){room={type:null,createdAt:now(),lastActivity:now(),clients:new Map(),offer:null,joined:false,revealed:false};rooms.set(id,room);}
    const reject=reason=>{stats.rejected++;log(id,device,'rejected',0,reason);ws.close(1008,reason);};
@@ -63,8 +64,11 @@ export function createRelayServer(options={}){
   });
  });
  const timer=setInterval(expireIdleRooms,Math.min(1000,ttl,idle));timer.unref();
+ // A phone that loses its network says nothing. Drop sockets that stop answering, so it can rejoin.
+ const alive=new WeakSet();wss.on('connection',ws=>{alive.add(ws);ws.on('pong',()=>alive.add(ws));});
+ const heartbeat=setInterval(()=>{for(const ws of wss.clients){if(!alive.has(ws)){ws.terminate();continue;}alive.delete(ws);ws.ping();}},limit(options.heartbeatMs,30000));heartbeat.unref();
  const ready=new Promise((resolve,reject)=>{server.once('error',reject);server.listen(options.port??Number(process.env.PORT??8080),options.host??'127.0.0.1',()=>{server.off('error',reject);resolve(server.address());});});
- let closing;function close(){return closing??=new Promise(resolve=>{clearInterval(timer);for(const ws of wss.clients)ws.terminate();rooms.clear();wss.close(()=>server.close(resolve));});}
+ let closing;function close(){return closing??=new Promise(resolve=>{clearInterval(timer);clearInterval(heartbeat);for(const ws of wss.clients)ws.terminate();rooms.clear();wss.close(()=>server.close(resolve));});}
  return {server,wss,rooms,stats,ready,close,expireIdleRooms,address:()=>server.address()};
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){const relay=createRelayServer({host:process.env.HOST??'0.0.0.0'});relay.ready.catch(()=>{console.error('Relay startup failed');process.exitCode=1;});for(const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>void relay.close());}

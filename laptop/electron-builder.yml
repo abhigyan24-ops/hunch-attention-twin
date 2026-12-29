@@ -13,6 +13,17 @@ extraResources:
     filter: ["**/*"]
   - from: ../vscode-ext/dhyan.vsix
     to: companions/dhyan.vsix
+mac:
+  category: public.app-category.productivity
+  target:
+    - dmg
+    - zip
+  artifactName: Hunch-${version}-mac-${arch}.${ext}
+  # No Apple Developer certificate yet: build/adhocSign.cjs signs for this case.
+  hardenedRuntime: false
+  extendInfo:
+    NSLocalNetworkUsageDescription: Hunch connects to your phone over your Wi-Fi.
+afterPack: build/adhocSign.cjs
 win:
   target:
     - target: nsis

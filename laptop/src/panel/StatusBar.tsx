@@ -1,5 +1,6 @@
 import React from 'react';
 import type { UiSnapshot } from '../shared/ui';
+import { IS_MAC, modKey } from '../shared/platform';
 
 /** Only the VS Code window in front stays connected, so one in the background is normal. */
 const seenLately = (ts: number | null | undefined) => (ts && Date.now() - ts < 30 * 60_000 ? 'In the background' : 'Not connected');
@@ -31,7 +32,7 @@ export function StatusBar({ data, onConnect, onSearch, mark }: { data: UiSnapsho
           );
         })}
       </ul>
-      <button className="search" onClick={onSearch} aria-keyshortcuts="Control+K"><span aria-hidden="true">&gt;</span> Run a command <kbd>Ctrl K</kbd></button>
+      <button className="search" onClick={onSearch} aria-keyshortcuts={IS_MAC ? 'Meta+K' : 'Control+K'}><span aria-hidden="true">&gt;</span> Run a command <kbd>{modKey('K')}</kbd></button>
     </header>
   );
 }

@@ -29,7 +29,8 @@ Flip to focus, the earbuds prompt and the quick pickup check are off until you t
 
 ## Platforms
 
-- Windows 10 and 11, and Android 8 or later. The phone app has been checked on an Android 14 emulator and with unit tests. Other versions and phone brands need testing. macOS and Linux builds are not published. iOS does not allow an app to read other apps' notifications.
+- Windows 10 and 11, and Android 8 or later. The phone app has been checked on an Android 14 emulator and with unit tests. Other versions and phone brands need testing. The macOS build is checked on GitHub's Mac machines, not yet on a personal Mac, and no macOS or Linux build is published yet. iOS does not allow an app to read other apps' notifications.
 - The Windows installer is not code-signed, so SmartScreen shows a warning. Check downloads against `SHA256SUMS.txt`.
+- The Mac app is signed ad hoc, not with an Apple Developer certificate: Gatekeeper blocks the first launch, it cannot update itself, and macOS may not show its notifications.
 - The Android app is installed as an APK. Google Play restricts the Accessibility access that the app blocker and the feed timer use.
 - "Delete everything on this phone" clears the phone only. The laptop keeps its own data.

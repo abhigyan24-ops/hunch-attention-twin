@@ -155,10 +155,12 @@ export class SidecarManager {
   const packagedDir = process.resourcesPath ? join(process.resourcesPath, 'engine') : '';
   const frozenExe = packagedDir ? join(packagedDir, process.platform === 'win32' ? 'dhyan-engine.exe' : 'dhyan-engine') : '';
   const frozen = Boolean(frozenExe && existsSync(frozenExe));
+  // Outside Windows, killTree signals the engine's process group, so the engine needs one of its own.
+  const ownGroup = process.platform !== 'win32';
   const child = frozen
-   ? spawn(frozenExe, [], {cwd: packagedDir, env: this.engineEnv(true), stdio: ['ignore', 'ignore', 'pipe']})
+   ? spawn(frozenExe, [], {cwd: packagedDir, env: this.engineEnv(true), stdio: ['ignore', 'ignore', 'pipe'], detached: ownGroup})
    : spawn(this.pythonPath(), ['-m', 'uvicorn', 'engine.twin.api.app:app', '--host', '127.0.0.1', '--port', String(this.port), '--no-access-log'],
-     {cwd: this.projectRoot, env: this.engineEnv(false), stdio: ['ignore', 'ignore', 'pipe']});
+     {cwd: this.projectRoot, env: this.engineEnv(false), stdio: ['ignore', 'ignore', 'pipe'], detached: ownGroup});
   this.process = child;
   child.stderr?.on('data', (d: Buffer) => {
    const text = d.toString().trim();

@@ -1,6 +1,6 @@
 name: Bug report
 description: Something is not working
-labels: ["bug", "triage"]
+labels: ["bug"]
 body:
   - type: markdown
     attributes:
@@ -10,14 +10,15 @@ body:
     id: component
     attributes:
       label: Component
-      options: [Laptop Desktop app, Android Phone app, VS Code extension, Engine, Relay, Installer / update, Documentation]
+      options: [Windows app, Android app, Phone and laptop pairing, Browser extension, VS Code extension, Installer or update, Website or documentation, Engine or relay, Not sure]
     validations:
       required: true
   - type: input
     id: version
     attributes:
       label: Version
-      placeholder: "v1.0.0-beta.1"
+      description: The number in the name of the file you installed.
+      placeholder: "for example 1.0.0-beta.1"
     validations:
       required: true
   - type: input
@@ -42,5 +43,5 @@ body:
   - type: textarea
     id: logs
     attributes:
-      label: Redacted logs or diagnostics
-      render: text
+      label: Screenshots, logs or diagnostics
+      description: Blur or crop anything personal first. This page is public.
