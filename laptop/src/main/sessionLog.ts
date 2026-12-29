@@ -30,7 +30,7 @@ export class SessionLog {
   private history: SessionHistory = { notify: true, sessions: [] };
   private writes: Promise<unknown> = Promise.resolve();
 
-  constructor(private directory: string, private onComplete: (record: SessionRecord) => void = () => {}, private now = Date.now) {}
+  constructor(private directory: string, private onComplete: (record: SessionRecord, notify: boolean) => void = () => {}, private now = Date.now) {}
 
   async load(): Promise<void> {
     try {
@@ -51,7 +51,8 @@ export class SessionLog {
     if (!record) return;
     this.history.sessions = [...this.history.sessions, record].slice(-KEEP);
     void this.save();
-    if (record.completed && this.history.notify) this.onComplete(record);
+    // The notify setting only silences the message. A mode's break still has to start.
+    if (record.completed) this.onComplete(record, this.history.notify);
   }
 
   /** Newest first. */

@@ -36,3 +36,11 @@ test('saved display choices are validated',async()=>{
  assert.equal(parsePrefs('oops').theme,'dark');
  assert.equal(parsePrefs('{"theme":"dark","goalMin":60}').goalMin,60);
 });
+
+test('a finished session is reported with notifications off, marked as silent',async t=>{
+ const dir=await folder(t);let now=ts;const calls=[];
+ const log=new SessionLog(dir,(r,notify)=>calls.push([r.completed,notify]),()=>now);await log.load();
+ await log.setNotify(false);
+ log.observe(session);now+=25*60_000;log.observe(null);
+ assert.deepEqual(calls,[[true,false]]);
+});
