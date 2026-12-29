@@ -14,6 +14,10 @@ from .ingest.db import Database
 from .logical_day import get_logical_day_key, get_logical_day_start_ts
 
 
+# Focused time an hour of the day needs before it can be called the best one.
+MIN_FOCUS_SECONDS = 5 * 60
+
+
 def _format_hour_12h(hour: int) -> str:
     h = hour % 24
     period = "AM" if h < 12 else "PM"
@@ -102,9 +106,17 @@ class DistractionPredictor:
             switches = max(1, (row.get("total_app_switches", 0) or 0) + (row.get("total_phone_unlocks", 0) or 0))
             return float(coding / switches)
 
-        best_hour = max(hourly_stats, key=flow_score)["hour_of_day"] if hourly_stats else None
+        # An hour is only named for something that happened in it. Without this, a tie at zero
+        # would pick whichever hour comes first.
+        focus_hours = [h for h in hourly_stats if (h.get("total_coding_s") or 0) >= MIN_FOCUS_SECONDS]
+        best_hour = max(focus_hours, key=flow_score)["hour_of_day"] if focus_hours else None
+        risk_hours = [
+            h for h in hourly_stats
+            if h["hour_of_day"] != best_hour
+            and ((h.get("total_distracted") or 0) > 0 or (h.get("total_phone_unlocks") or 0) > 0)
+        ]
 
-        if hourly_stats and is_calibrated:
+        if risk_hours and is_calibrated:
             # Score risk: high app switches, phone unlocks, or was_distracted
             def risk_score(row: Dict[str, Any]) -> float:
                 distracted = row.get("total_distracted", 0) or 0
@@ -113,7 +125,7 @@ class DistractionPredictor:
                 coding = max(1, (row.get("total_coding_s", 0) or 0) // 60)
                 return float(distracted * 10 + (switches + unlocks * 2) / coding)
 
-            worst_hour = max((h for h in hourly_stats if h["hour_of_day"] != best_hour), key=risk_score)["hour_of_day"]
+            worst_hour = max(risk_hours, key=risk_score)["hour_of_day"]
             next_high_risk = _format_hour_window(worst_hour, (worst_hour + 1) % 24)
         else:
             next_high_risk = "Not enough history yet" if is_calibrated else "Calibrating (30m activity required)"
@@ -145,7 +157,7 @@ class DistractionPredictor:
         }
 
         # 3. Peak Focus Window
-        if hourly_stats and is_calibrated:
+        if best_hour is not None and is_calibrated:
             peak_window_label = _format_hour_window(best_hour, (best_hour + 2) % 24)
             peak_headline = f"Your deepest focus usually happens between {peak_window_label}."
         else:
