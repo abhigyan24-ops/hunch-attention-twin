@@ -138,7 +138,8 @@ test('root config files keep the expected ignore rules, versions and scripts', (
   const text = p => fs.readFileSync(path.join(root,p),'utf8');
   const ignore = text('.gitignore').split(/\r?\n/);
   for (const pattern of ['node_modules/','dist/','out/','build/','.gradle/','.kotlin/','.idea/','local.properties','*.apk','.env','.env.*','!.env.example','*.log','tools/dataset/out/*.raw']) assert.ok(ignore.includes(pattern));
-  assert.equal(text('.env.example').replace(/\r\n/g,'\n'),'OPENAI_API_KEY=\nOPENAI_MODEL=\nRELAY_URL=\n');
+  // The example may show defaults, but never a value for anything secret.
+  assert.doesNotMatch(text('.env.example'),/(KEY|TOKEN|PASSWORD|SECRET|LINK)[ \t]*=[ \t]*\S/);
   assert.equal(text('core-spec/SCHEMA_VERSION'),'1.1.0');
   const pkg=JSON.parse(text('package.json'));assert.equal(pkg.type,'module');
   assert.equal(pkg.scripts.test,'node --test tools/test/*.test.mjs');

@@ -19,4 +19,5 @@ pytest==8.3.4
 requests==2.32.3
 httpx==0.28.1
 pyinstaller==6.11.1
+backports.tarfile==1.2.0; python_version < "3.12"
 cryptography==46.0.7
