@@ -263,6 +263,10 @@ class SettingsViewModel(
             SimulateViewModel.personaStoreCache.clear()
             PrivacyLedgerManager.getInstance(context).resetToday()
             PocketParkManager.getInstance(context).clearAll()
+            // Text shared to the desk and waiting to be sent, and the pet's record of dismissals.
+            for (name in listOf("hunch_desk_queue", "dhyan_pet_telemetry")) {
+                context.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear().commit()
+            }
             DeviceIdProvider.resetDeviceId(context)
             loadVips()
             _uiState.value = _uiState.value.copy(wiped = true)

@@ -17,7 +17,8 @@ export class IngestServer {
  private allowed(origin:string){return [...this.ids].some(id=>origin==='chrome-extension://'+id);}
  private validToken(value:string){return timingSafeEqual(createHash('sha256').update(value).digest(),createHash('sha256').update(this.options.token).digest());}
  private async listen(){
-  this.http.on('upgrade',(req,socket,head)=>{if(req.url==='/ext'){this.upgradeExt(req,socket,head);return;}const origin=req.headers.origin;if(origin!==undefined&&!this.allowed(origin)){this.count('origin_rejected');socket.end('HTTP/1.1 403 Forbidden\r\n\r\n');return;}if(req.url!=='/ingest'){socket.end('HTTP/1.1 404 Not Found\r\n\r\n');return;}if(this.now()<this.blockedUntil){this.count('blocked');socket.end('HTTP/1.1 403 Forbidden\r\n\r\n');return;}
+  this.http.on('upgrade',(req,socket,head)=>{socket.on('error',()=>this.count('frame_error'));// a client that resets mid-refusal must not crash the app
+   if(req.url==='/ext'){this.upgradeExt(req,socket,head);return;}const origin=req.headers.origin;if(origin!==undefined&&!this.allowed(origin)){this.count('origin_rejected');socket.end('HTTP/1.1 403 Forbidden\r\n\r\n');return;}if(req.url!=='/ingest'){socket.end('HTTP/1.1 404 Not Found\r\n\r\n');return;}if(this.now()<this.blockedUntil){this.count('blocked');socket.end('HTTP/1.1 403 Forbidden\r\n\r\n');return;}
    this.wss.handleUpgrade(req,socket,head,ws=>this.connect(ws,origin));});
   await new Promise<void>((resolve,reject)=>{this.http.once('error',()=>reject(Error('ingest_bind_failed')));this.http.listen(this.options.port,'127.0.0.1',resolve);});
  }

@@ -135,6 +135,25 @@ export function activate(
   const vscodeApi = customVscode ?? (typeof vscode !== 'undefined' ? vscode : (context as any).vscode);
   currentCapabilities = probeCapabilities(vscodeApi);
 
+  // The user's exclusions, read now and again whenever they change.
+  const loadExclusions = () => {
+    const config = vscodeApi?.workspace?.getConfiguration?.('dhyan');
+    const list = (key: string): string[] => {
+      const value = config?.get?.(key);
+      return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
+    };
+    privacyFilter?.updateConfig({
+      languages: list('exclude.languages'),
+      globs: list('exclude.globs'),
+      workspaces: list('exclude.workspaces')
+    });
+  };
+  loadExclusions();
+  const exclusionWatcher = vscodeApi?.workspace?.onDidChangeConfiguration?.((event: any) => {
+    if (event?.affectsConfiguration?.('dhyan.exclude')) loadExclusions();
+  });
+  if (exclusionWatcher) context?.subscriptions?.push(exclusionWatcher);
+
   // 3. Initialize Status Bar
   statusBar = new DhyanStatusBar(vscodeApi);
 
@@ -247,7 +266,10 @@ export function activate(
   breakDetector = new BreakDetector(clock);
 
   // Phase 4: Resume Tracker & Feature Manager
-  buildShieldManager = new BuildShieldManager(vscodeApi);
+  // Task and workspace names stay in the editor while tracking is paused or the workspace is excluded.
+  buildShieldManager = new BuildShieldManager(vscodeApi, () =>
+    Boolean(privacyFilter?.isExcluded({ uri: vscodeApi?.workspace?.workspaceFolders?.[0]?.uri }))
+  );
   thrashDetector = new ThrashDetector(vscodeApi);
   resumeTracker = new ResumeTracker(clock);
   resumeManager = new ResumeManager({
