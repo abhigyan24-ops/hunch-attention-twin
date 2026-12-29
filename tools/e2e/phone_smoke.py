@@ -84,6 +84,9 @@ adb("shell", "appops", "set", PKG, "GET_USAGE_STATS", "allow")
 adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity")
 time.sleep(8)
 show("01-first-launch")
+# A fresh install opens on the welcome screen.
+if tap(r"Start using Hunch", scrolls=1, required=False):
+    show("01b-after-welcome")
 
 if tap(r"Start \d+ minutes"):
     show("02-session-running")
@@ -105,7 +108,7 @@ if tap(r"Start \d+ minutes"):
             problems.append("alerts were still waiting after the session ended")
 
 top()
-for name, pattern in (("07-insights", r"Insights.*"), ("08-lab", r"Lab")):
+for name, pattern in (("07-insights", r"Insights.*"), ("08-what-if", r"What-if")):
     if tap(pattern, scrolls=0):
         show(name)
         swipe()
