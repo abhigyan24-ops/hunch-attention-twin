@@ -4,6 +4,8 @@ import type { UiSnapshot } from '../shared/ui';
 import type { PetView } from '../pet/petStateMachine';
 import { FocusSound } from './FocusSound';
 import { PRESETS, taskLabel } from './presets';
+import { ModeCard } from './ModeCard';
+import { MODES, resolveMode, type ModeId } from '../shared/modes';
 import { GoalCard, SessionDone } from './sessions';
 import type { SessionRecord } from '../shared/sessions';
 import { formatMinutes, useEngine, type HumanSummary, type WeekSummary } from './engine';
@@ -146,6 +148,14 @@ export function FocusTab({ data, unavailable, bubble, summary, goalMin, finished
   const [task, setTask] = useState<string>(PRESETS[0].task);
   const [minutes, setMinutes] = useState<number>(PRESETS[0].minutes);
   const [notice, setNotice] = useState('');
+  // The choice shows at once; the snapshot catches up on the next poll.
+  const [picked, setPicked] = useState<ModeId | null>(null);
+  const selected = picked ?? data?.mode?.selected ?? 'standard';
+  const mode = { selected, active: resolveMode(selected, new Date().getHours(), data?.inputs.declaredSession?.task ?? task) };
+  const modeMinutes = MODES[mode.active].minutes;
+  useEffect(() => { setMinutes(modeMinutes ?? PRESETS.find((p) => p.task === task)!.minutes); }, [modeMinutes, task]);
+  const selectMode = (id: ModeId) => { setPicked(id); void window.dhyan.petAction(`mode:${id}`); };
+  useEffect(() => { if (picked && data?.mode?.selected === picked) setPicked(null); }, [data?.mode?.selected, picked]);
   const { data: week } = useEngine<WeekSummary>('/v1/insights/weekly-wrapped', 30_000);
 
   const phoneOn = data?.pairing.status === 'paired' && data.sync?.status === 'connected';
@@ -194,10 +204,10 @@ export function FocusTab({ data, unavailable, bubble, summary, goalMin, finished
                   role="radio"
                   aria-checked={task === preset.task}
                   className="preset"
-                  onClick={() => { setTask(preset.task); setMinutes(preset.minutes); }}
+                  onClick={() => { setTask(preset.task); setMinutes(modeMinutes ?? preset.minutes); }}
                 >
                   <span>{preset.label}</span>
-                  <small>{preset.minutes} min</small>
+                  <small>{modeMinutes ?? preset.minutes} min</small>
                 </button>
               ))}
             </div>
@@ -217,6 +227,7 @@ export function FocusTab({ data, unavailable, bubble, summary, goalMin, finished
       </div>
 
       <aside className="stack">
+        <ModeCard mode={mode} onSelect={selectMode} />
         <GoalCard todayMin={today} goalMin={goalMin} week={week} />
         <WeekChart week={week} />
         <FocusSound />

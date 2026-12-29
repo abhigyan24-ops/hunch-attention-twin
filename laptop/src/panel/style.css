@@ -309,3 +309,19 @@ dialog::backdrop { background: rgb(3, 8, 7 / 0.7); }
 /* Notes from the chip are dark in either theme, so they never flash white over your work. */
 #pip-hitbox .pip-bubble, #pip-hitbox .pip-actions button { background: #0b1112; color: #e8fbf6; border: 1px solid #2a5b54; border-radius: 6px; box-shadow: 0 6px 14px -6px #000c; }
 #pip-hitbox .pip-actions button:hover { border-color: #52f5cf; }
+
+/* Modes recolour the accent and the lamps. Standard is the look above. */
+:root[data-mode="deep"] { --strong: #5b3fc4; --mint-accent: #7c5ce0; --mint-text: #4a32a8; --mint-bg: #ece8fc; }
+:root[data-mode="deep"][data-theme="dark"] { --strong: #c4b5fd; --mint-accent: #a78bfa; --mint-text: #ddd6fe; --mint-bg: #211b3d; --on-strong: #1a0f3d; --led: #c4b5fd; }
+@media (prefers-color-scheme: dark) { :root[data-mode="deep"]:not([data-theme="light"]) { --strong: #c4b5fd; --mint-accent: #a78bfa; --mint-text: #ddd6fe; --mint-bg: #211b3d; --on-strong: #1a0f3d; --led: #c4b5fd; } }
+:root[data-mode="deep"] .chip:not(.chip-alert) { --lamp: #a78bfa; }
+:root[data-mode="sprint"] { --strong: #14599e; --mint-accent: #2f7fd6; --mint-text: #124a85; --mint-bg: #e2effd; }
+:root[data-mode="sprint"][data-theme="dark"] { --strong: #93c5ff; --mint-accent: #5aa8ff; --mint-text: #cfe3ff; --mint-bg: #12243d; --on-strong: #06213f; --led: #93c5ff; }
+@media (prefers-color-scheme: dark) { :root[data-mode="sprint"]:not([data-theme="light"]) { --strong: #93c5ff; --mint-accent: #5aa8ff; --mint-text: #cfe3ff; --mint-bg: #12243d; --on-strong: #06213f; --led: #93c5ff; } }
+:root[data-mode="sprint"] .chip:not(.chip-alert) { --lamp: #5aa8ff; }
+:root[data-mode="quiet"] { --strong: #475a6e; --mint-accent: #657d94; --mint-text: #38495a; --mint-bg: #e6ecf2; }
+:root[data-mode="quiet"][data-theme="dark"] { --strong: #b8c9d9; --mint-accent: #9fb4c8; --mint-text: #d6e0ea; --mint-bg: #1d2630; --on-strong: #111a24; --led: #b8c9d9; }
+@media (prefers-color-scheme: dark) { :root[data-mode="quiet"]:not([data-theme="light"]) { --strong: #b8c9d9; --mint-accent: #9fb4c8; --mint-text: #d6e0ea; --mint-bg: #1d2630; --on-strong: #111a24; --led: #b8c9d9; } }
+:root[data-mode="quiet"] .chip:not(.chip-alert) { --lamp: #9fb4c8; }
+:root[data-mode="quiet"] .pip-avatar { opacity: .45; transition: opacity .2s; }
+:root[data-mode="quiet"] .pip-avatar:hover, :root[data-mode="quiet"] .pip-avatar:focus-visible, :root[data-mode="quiet"] .pip-container[data-level]:not([data-level="0"]) .pip-avatar { opacity: 1; }

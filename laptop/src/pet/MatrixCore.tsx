@@ -1,3 +1,4 @@
+import { MODES, type ActiveModeId } from '../shared/modes';
 import React, { useEffect, useRef, useState } from 'react';
 export type SpiritEmotion = 'CURIOUS' | 'FOCUSED' | 'HAPPY' | 'SLEEPY' | 'DISTRACTED' | 'SURPRISED' | 'POUTING';
 
@@ -79,7 +80,8 @@ export function matrixFrame({ emotion, timer }: MatrixState, t: number): number[
 function draw(ctx: CanvasRenderingContext2D, state: MatrixState, t: number, width: number, height: number) {
   const pitch = width / COLS;
   const alert = state.emotion === 'DISTRACTED' || state.emotion === 'POUTING' || state.emotion === 'SURPRISED';
-  const [core, glow] = alert ? ['#ffe2bd', '#ff9a3d'] : ['#f3fefc', '#75f9df'];
+  const mode = (typeof document === 'undefined' ? 'standard' : document.documentElement.dataset.mode ?? 'standard') as ActiveModeId;
+  const [core, glow] = alert ? ['#ffe2bd', '#ff9a3d'] : mode !== 'standard' && MODES[mode] ? ['#f6f8ff', MODES[mode].lamp] : ['#f3fefc', '#75f9df'];
   ctx.clearRect(0, 0, width, height);
   matrixFrame(state, t).forEach((level, i) => {
     const x = (i % COLS + 0.5) * pitch;
