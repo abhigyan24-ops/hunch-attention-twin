@@ -16,7 +16,7 @@ from engine.twin.lan_resolver import is_virtual_or_unreachable_ip, get_reachable
 from engine.twin.logical_day import get_logical_day_key, get_logical_day_start_ts, clamp_monotonic_duration
 from engine.twin.ml_model import MLManager, extract_features
 from engine.twin.distraction_predictor import DistractionPredictor
-from engine.twin.api.app import app
+from engine.twin.api.app import app, ENGINE_VERSION
 import engine.twin.api.app as app_module
 
 
@@ -240,7 +240,7 @@ def test_v1_health_and_pairing_endpoints(client):
     h_data = res_health.json()
     assert h_data["status"] == "ok"
     assert h_data["service"] == "hunch-engine"
-    assert h_data["version"] in ("1.0.0", "2.0.0")
+    assert h_data["version"] == ENGINE_VERSION
 
     res_pair = client.get("/v1/sync/pairing-info")
     assert res_pair.status_code == 200

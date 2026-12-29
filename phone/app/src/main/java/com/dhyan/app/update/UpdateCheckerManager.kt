@@ -1,5 +1,6 @@
 package com.dhyan.app.update
 
+import com.dhyan.app.BuildConfig
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -39,7 +40,7 @@ object UpdateCheckerManager {
     const val KEY_RELEASE_NOTES = "release_notes"
 
     const val DEFAULT_MIN_INTERVAL_MILLIS = 86_400_000L // 24 hours
-    const val CURRENT_APP_VERSION = "2.0.0"
+    const val CURRENT_APP_VERSION = BuildConfig.VERSION_NAME
 
     /**
      * Parses a SemVer string such as "v2.0.0", "1.0.0-beta.1", or "2.1.0"

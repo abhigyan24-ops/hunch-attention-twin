@@ -116,7 +116,7 @@ For your own Linux server with Caddy and systemd, see [relay/README.md](relay/RE
 
 ### Publishing a release
 
-Follow [RELEASING.md](docs/RELEASING.md). Pushing a `v*.*.*` tag builds every artifact and creates a **draft** GitHub release. The version must match `laptop/package.json` and `vscode-ext/package.json`. The phone app's `versionName` and `versionCode` are set by hand in `phone/app/build.gradle.kts`.
+Follow [RELEASING.md](docs/RELEASING.md). Pushing a `v*.*.*` tag builds every artifact and creates a **draft** GitHub release. Set the version everywhere first with `node tools/set-version.mjs <version>`; the workflow refuses a tag that disagrees.
 
 ## Tests
 

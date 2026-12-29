@@ -4,7 +4,7 @@
   "displayName": "Hunch: Focus Companion",
   "type": "module",
   "description": "Shares editing rhythm (counts only, never code) with the Hunch desktop app, and helps you pick up where you left off.",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "publisher": "dhyan",
   "repository": {
     "type": "git",
