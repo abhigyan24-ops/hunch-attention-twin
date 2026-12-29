@@ -1,5 +1,6 @@
 package com.dhyan.app.ui
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -26,7 +27,7 @@ fun WelcomeScreen(onDone: () -> Unit) {
             Point("Start a session", "Alerts wait until you finish. Calls, codes and trusted senders still come through.")
             Point("Nothing leaves without you", "Hunch never reads the text of a notification or what you type.")
             Point("Access is your choice", "Each permission is optional, and Hunch explains it before Android asks.")
-            Button(onClick = onDone, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Start using Hunch") }
+            Button(shape = MaterialTheme.shapes.small, onClick = onDone, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Start using Hunch") }
         }
     }
 }

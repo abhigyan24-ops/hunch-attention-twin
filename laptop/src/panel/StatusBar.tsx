@@ -9,7 +9,7 @@ export function links(data: UiSnapshot | null) {
   return [
     { key: 'engine', name: 'Learning engine', on: data?.engine === 'ready', off: data?.engine === 'port_in_use' ? 'Port 8765 is in use by another app' : data?.engine === 'starting' ? 'Starting' : 'Not running' },
     { key: 'phone', name: 'Phone', on: phoneOn, off: data?.pairing.status === 'paired' ? 'Paired, not connected' : 'Not paired' },
-    { key: 'vscode', name: 'VS Code', on: Boolean(data?.ingest?.vscode.online), off: seenLately(data?.ingest?.vscode.lastSeenTs) },
+    { key: 'vs code', name: 'VS Code', on: Boolean(data?.ingest?.vscode.online), off: seenLately(data?.ingest?.vscode.lastSeenTs) },
     { key: 'browser', name: 'Browser', on: Boolean(data?.ingest?.browser.online), off: seenLately(data?.ingest?.browser.lastSeenTs) },
   ];
 }

@@ -58,7 +58,7 @@ fun SimulateTab(viewModel: SimulateViewModel, modifier: Modifier = Modifier) {
                             modifier = Modifier.weight(1f).testTag("task-${task.lowercase()}").semantics {
                                 selected = state.taskType.equals(task, true)
                                 role = Role.RadioButton
-                            }, shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
+                            }, shape = androidx.compose.foundation.shape.RoundedCornerShape(6.dp),
                             color = pastelSurface(listOf(PastelTone.SAGE, PastelTone.LAVENDER, PastelTone.SAND, PastelTone.SKY)[(row * 2 + column) % 4]),
                             border = androidx.compose.foundation.BorderStroke(if (state.taskType.equals(task, true)) 2.dp else 0.dp,
                                 if (state.taskType.equals(task, true)) MaterialTheme.colorScheme.onSurface else androidx.compose.ui.graphics.Color.Transparent)) {

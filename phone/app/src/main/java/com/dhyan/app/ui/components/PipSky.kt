@@ -42,12 +42,12 @@ fun PipSky(
     content: @Composable ColumnScope.() -> Unit
 ) {
     Column(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+        modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
             .background(Brush.verticalGradient(listOf(Sky.Top, Sky.Bottom))),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         val time = rememberMatrixTime(emotion)
-        Box(Modifier.padding(12.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Sky.Screen)
+        Box(Modifier.padding(12.dp).fillMaxWidth().clip(RoundedCornerShape(6.dp)).background(Sky.Screen)
             .padding(horizontal = 8.dp, vertical = 10.dp)) {
             Canvas(Modifier.fillMaxWidth().aspectRatio(31f / 11f).semantics {
                 contentDescription = "Pip, ${emotion.name.lowercase()}"

@@ -1,5 +1,6 @@
 package com.dhyan.app.ui.settings
 
+import androidx.compose.material3.MaterialTheme
 import com.dhyan.app.vault.RecoveryVaultControls
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -43,7 +44,7 @@ fun SettingsBottomSheet(viewModel: SettingsViewModel, onDismiss: () -> Unit) {
         onDismissRequest = viewModel::dismissLiveDialog,
         title = { Text("Enable live holds?") },
         text = { Text("Live mode may hold alerts even outside a focus session. Try Dry run first to see what it would do.") },
-        confirmButton = { Button(onClick = viewModel::confirmLiveMode) { Text("Enable live") } },
+        confirmButton = { Button(shape = MaterialTheme.shapes.small, onClick = viewModel::confirmLiveMode) { Text("Enable live") } },
         dismissButton = { TextButton(onClick = viewModel::dismissLiveDialog) { Text("Keep current mode") } }
     )
 
@@ -53,7 +54,7 @@ fun SettingsBottomSheet(viewModel: SettingsViewModel, onDismiss: () -> Unit) {
         text = { Text("Alerts still waiting are shown first. Then Hunch deletes its history, trusted senders, parked thoughts, what it learned and the laptop pairing from this phone. This cannot be undone. Your settings stay as they are, and the laptop keeps its own data.") },
         confirmButton = {
             Button(
-                onClick = {
+                shape = MaterialTheme.shapes.small, onClick = {
                     viewModel.wipeAndResetMyData(context)
                     showResetDialog = false
                 },
@@ -114,7 +115,7 @@ fun SettingsBottomSheet(viewModel: SettingsViewModel, onDismiss: () -> Unit) {
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
                     Text("These need the accessibility service, which is off.", style = MaterialTheme.typography.bodyMedium)
-                    OutlinedButton(onClick = { permissionDisclosure = true }) { Text("Turn it on") }
+                    OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { permissionDisclosure = true }) { Text("Turn it on") }
                 }
             }
             SettingsCard("Break times") {
@@ -154,7 +155,7 @@ fun SettingsBottomSheet(viewModel: SettingsViewModel, onDismiss: () -> Unit) {
                 Text("Everything Hunch knows is stored on this phone, and on your laptop if you paired one.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedButton(
-                    onClick = { showResetDialog = true },
+                    shape = MaterialTheme.shapes.small, onClick = { showResetDialog = true },
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
                 ) {
@@ -173,7 +174,7 @@ fun SettingsBottomSheet(viewModel: SettingsViewModel, onDismiss: () -> Unit) {
                 Text("Test alert", style = MaterialTheme.typography.titleMedium)
                 Text("Start a focus session, then send one. It should wait in the Focus tab until the session ends.",
                     style = MaterialTheme.typography.bodySmall)
-                OutlinedButton(onClick = { sendTestAlert(context) }) { Text("Send test alert") }
+                OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { sendTestAlert(context) }) { Text("Send test alert") }
             }
             SettingsCard(stringResource(R.string.about_title)) {
                 Text(HunchBrand.PRODUCT_NAME, style = MaterialTheme.typography.titleMedium)
@@ -216,8 +217,8 @@ fun CrossDeviceSyncSection(viewModel: SettingsViewModel) {
             Text(sas.sasDigits.replace(" ", "").chunked(3).joinToString(" "), style = MaterialTheme.typography.headlineLarge)
             Text("Confirm only if both codes match.", style = MaterialTheme.typography.bodyMedium)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = viewModel::rejectSas) { Text("Codes differ") }
-                Button(onClick = viewModel::confirmSas) { Text("Codes match") }
+                OutlinedButton(shape = MaterialTheme.shapes.small, onClick = viewModel::rejectSas) { Text("Codes differ") }
+                Button(shape = MaterialTheme.shapes.small, onClick = viewModel::confirmSas) { Text("Codes match") }
             }
         }
         val pairingActive = status is SyncUiStatus.Joining || status is SyncUiStatus.WaitingOffer ||
