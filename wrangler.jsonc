@@ -1,0 +1,14 @@
+// For a Cloudflare project connected to the whole repository: deploys the relay in relay-worker/, and
+// nothing else. Keep the objects and migrations in step with relay-worker/wrangler.jsonc.
+{
+  "name": "hunch-attention-twin",
+  "main": "relay-worker/src/index.js",
+  "compatibility_date": "2026-07-01",
+  "durable_objects": {
+    "bindings": [
+      { "name": "ROOMS", "class_name": "Room" },
+      { "name": "LIMITS", "class_name": "Limiter" }
+    ]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room", "Limiter"] }]
+}
