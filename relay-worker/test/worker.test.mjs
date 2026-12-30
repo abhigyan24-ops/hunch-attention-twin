@@ -88,3 +88,10 @@ test('the frame rules match the shared schemas',async()=>{
  const types=JSON.parse(fs.readFileSync(new URL('encrypted_frame.schema.json',schemas))).properties.t.enum;
  for(const type of types)assert.ok(source.includes(`'${type}'`),type);
 });
+
+test('the repository root deploys the same relay',()=>{
+ const read=name=>JSON.parse(fs.readFileSync(new URL(name,import.meta.url),'utf8').replace(/^\s*\/\/.*$/gm,''));
+ const own=read('../wrangler.jsonc'),root=read('../../wrangler.jsonc');
+ assert.equal(root.main,`relay-worker/${own.main}`);
+ for(const key of ['compatibility_date','durable_objects','migrations'])assert.deepEqual(root[key],own[key]);
+});

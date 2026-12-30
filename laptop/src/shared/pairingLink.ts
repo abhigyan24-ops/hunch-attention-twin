@@ -1,8 +1,8 @@
 /**
  * The relay on the internet that new pairings use, so the phone works on any network.
- * Empty until one is deployed (see relay-worker/README.md); pairing then stays on the local Wi-Fi.
+ * It is relay-worker/ and passes only encrypted frames. Set to '' to keep pairing on the local Wi-Fi.
  */
-export const HOSTED_RELAY='';
+export const HOSTED_RELAY:string='wss://hunch-attention-twin.s-24-gyani.workers.dev/ws';
 
 /** What the QR code on the Connect screen says: the pairing code and every address the relay answers on. */
 export function pairingLink(code:string,relayUrl:string,phoneAddresses:string[]):string|null{
