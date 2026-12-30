@@ -110,6 +110,7 @@ dependencies {
  implementation(libs.work.runtime)
  implementation(libs.coroutines.android)
  implementation(libs.okhttp)
+ implementation(libs.play.code.scanner)
  implementation(libs.koin.android)
  implementation(libs.koin.compose)
  testImplementation(libs.junit)

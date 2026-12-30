@@ -33,11 +33,13 @@ Check a download against `SHA256SUMS.txt` on the same page. In PowerShell: `Get-
 
 ## Pair your phone with your laptop
 
-Both must be on the same Wi-Fi.
+You do this once. The two reconnect by themselves afterwards.
 
 1. In the Windows app, open **Connect** and choose **Pair a phone**. Allow Hunch if Windows asks about the network.
-2. On the phone, open **Settings** and choose **Pair a laptop**. It finds the laptop by itself. Enter the code.
+2. On the phone, open **Settings**, choose **Pair a laptop**, then **Scan QR code**, and point it at the computer.
 3. Check that both show the same digits and confirm on both.
+
+Both must be on the same Wi-Fi, unless the app uses a relay server on the internet. If scanning does not work, type the address and code shown under **Can't scan?**
 
 After that they reconnect by themselves, also when the laptop's address changes. Some guest and campus networks stop devices from finding each other; then type the address the laptop shows, or use your own relay ([`relay/README.md`](../relay/README.md), `wss://` only).
 

@@ -14,11 +14,21 @@ export function isLoopbackAddress(ip:string){return ip==='::1'||/^(::ffff:)?127\
 /** Private IPv4 ranges: the addresses a home or office network hands out. */
 export function isPrivateAddress(ip:string){return /^(::ffff:)?(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip);}
 
-/** This computer's addresses on the local network, real adapters before virtual ones. */
+/**
+ * The addresses a phone on the same network could reach, Wi-Fi first. Adapters made by virtual machines,
+ * WSL and VPNs are left out whenever a real one exists. Windows often calls VirtualBox's adapter just
+ * "Ethernet 3", so its hardware address and default range are checked as well as the name.
+ */
 export function lanAddresses(interfaces=os.networkInterfaces()){
- const virtual=/vethernet|virtual|vmware|vbox|wsl|hyper-v|docker|tailscale|zerotier|^tun|^tap/i;
- return Object.entries(interfaces).sort(([a],[b])=>Number(virtual.test(a))-Number(virtual.test(b)))
-  .flatMap(([,list])=>(list??[]).filter(entry=>entry.family==='IPv4'&&!entry.internal&&isPrivateAddress(entry.address)).map(entry=>entry.address));
+ const virtualName=/vethernet|virtual|vmware|vmnet|vbox|wsl|hyper-v|docker|tailscale|zerotier|^tun|^tap|^utun|^bridge/i;
+ const virtualMac=/^(0a:00:27|00:50:56|00:15:5d)/i;
+ const found=Object.entries(interfaces).flatMap(([name,list])=>(list??[])
+  .filter(entry=>entry.family==='IPv4'&&!entry.internal&&isPrivateAddress(entry.address))
+  .map(entry=>({address:entry.address,
+   virtual:virtualName.test(name)||virtualMac.test(entry.mac??'')||entry.address.startsWith('192.168.56.'),
+   wifi:/wi-?fi|wlan|wireless|^wl|^en0$/i.test(name)})));
+ const real=found.filter(entry=>!entry.virtual);
+ return (real.length?real:found).sort((a,b)=>Number(b.wifi)-Number(a.wifi)).map(entry=>entry.address);
 }
 
 export interface LocalRelay{port:number;close():Promise<void>}

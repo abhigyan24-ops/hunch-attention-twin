@@ -1,5 +1,9 @@
 package com.dhyan.app.ui.settings
 
+import kotlinx.coroutines.launch
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
+import com.dhyan.app.sync.PairingLink
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.material3.MaterialTheme
 import com.dhyan.app.helpers.Helper
 import com.dhyan.app.helpers.SmartHelpers
@@ -220,6 +224,8 @@ fun CrossDeviceSyncSection(viewModel: SettingsViewModel) {
         mutableStateOf(if (relay.startsWith("ws://127.") || relay.startsWith("ws://10.0.2.2")) "" else RelayEndpoint.forDisplay(relay))
     }
     var code by remember { mutableStateOf("") }
+    var typed by remember { mutableStateOf(false) }
+    var found by remember { mutableStateOf(false) }
     var unpair by remember { mutableStateOf(false) }
     var details by remember { mutableStateOf(false) }
     if (unpair) AlertDialog(onDismissRequest = { unpair = false }, title = { Text("Unpair laptop?") },
@@ -251,15 +257,52 @@ fun CrossDeviceSyncSection(viewModel: SettingsViewModel) {
             if (showPairingSheet) {
                 // Nobody has to type an address: ask the Wi-Fi until the laptop that is waiting answers.
                 LaunchedEffect(Unit) {
-                    while (url.isBlank()) {
-                        LaptopFinder.findForPairing()?.let { if (url.isBlank()) url = RelayEndpoint.forDisplay(it) }
-                        kotlinx.coroutines.delay(2_000)
+                    found = false
+                    while (!found && !typed) {
+                        val answer = LaptopFinder.findForPairing()
+                        if (answer != null && !typed) {
+                            url = LaptopFinder.fill(url, typed, answer)
+                            found = true
+                        } else {
+                            kotlinx.coroutines.delay(2_000)
+                        }
                     }
                 }
-                Text(if (url.isBlank()) "Looking for your laptop..." else "Found the laptop. Enter the code it shows.")
-                Text("On the laptop, open Connect and choose Pair a phone. Both must be on the same Wi-Fi.",
-                    style = MaterialTheme.typography.bodyMedium)
-                OutlinedTextField(url, { url = it }, label = { Text("Laptop address, filled in when found") },
+                val context = LocalContext.current
+                val scope = rememberCoroutineScope()
+                var scanProblem by remember { mutableStateOf<String?>(null) }
+                Button(
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = {
+                        scanProblem = null
+                        GmsBarcodeScanning.getClient(context).startScan()
+                            .addOnSuccessListener { barcode ->
+                                val link = PairingLink.parse(barcode.rawValue.orEmpty(), BuildConfig.DEBUG)
+                                if (link == null) {
+                                    scanProblem = "That is not a Hunch pairing code."
+                                } else {
+                                    scope.launch {
+                                        val target = link.reachableRelay()
+                                        url = RelayEndpoint.forDisplay(target)
+                                        typed = true
+                                        viewModel.startPairing(link.code, target)
+                                    }
+                                }
+                            }
+                            .addOnFailureListener { scanProblem = "The scanner could not open. Type the details below instead." }
+                    },
+                ) { Text("Scan QR code") }
+                scanProblem?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                Text("On the laptop, open Connect and choose Pair a phone.", style = MaterialTheme.typography.bodyMedium)
+                Text("Or type it in", style = MaterialTheme.typography.titleSmall)
+                Text(
+                    when {
+                        found && !typed -> "Found the laptop. Enter the code it shows."
+                        url.isBlank() -> "Looking for your laptop..."
+                        else -> "Enter the code the laptop shows."
+                    },
+                )
+                OutlinedTextField(url, { url = it; typed = true }, label = { Text("Laptop address, filled in when found") },
                     modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(code, { if (it.length <= 6) code = it.uppercase(Locale.ROOT) },
                     label = { Text("Six-character pairing code") }, modifier = Modifier.fillMaxWidth(), singleLine = true)

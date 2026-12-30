@@ -135,6 +135,8 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/hunch_flow_widget_info" />
         </receiver>
+        <!-- Fetches Google's QR scanner at install, so the first scan does not wait for it. -->
+        <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="barcode_ui" />
     </application>
 
 </manifest>

@@ -32,7 +32,16 @@ test('a phone pairs through the built-in relay with no relay server',async t=>{
 
 test('only private network addresses are offered to the phone, real adapters first',()=>{
  const entry=(address,internal=false)=>({family:'IPv4',address,internal});
- assert.deepEqual(c.lanAddresses({'vEthernet (WSL)':[entry('172.22.0.1')],Loopback:[entry('127.0.0.1',true)],'Wi-Fi':[entry('192.168.1.7')],Cellular:[entry('100.80.1.2')]}),['192.168.1.7','172.22.0.1']);
+ assert.deepEqual(c.lanAddresses({'vEthernet (WSL)':[entry('172.22.0.1')],Loopback:[entry('127.0.0.1',true)],'Wi-Fi':[entry('192.168.1.7')],Cellular:[entry('100.80.1.2')]}),['192.168.1.7']);
+});
+
+test('a VirtualBox adapter with an ordinary name is not offered to the phone',()=>{
+ const entry=(address,mac='a4:5e:60:11:22:33')=>({family:'IPv4',address,mac,internal:false});
+ const box=entry('192.168.56.1','0a:00:27:00:00:12'),wifi=entry('192.168.29.40'),wired=entry('10.0.0.5');
+ assert.deepEqual(c.lanAddresses({'Ethernet 3':[box],Ethernet:[wired],'Wi-Fi':[wifi]}),['192.168.29.40','10.0.0.5']);
+ assert.deepEqual(c.lanAddresses({'Ethernet 3':[entry('192.168.99.1','0A:00:27:00:00:01')],'Wi-Fi':[wifi]}),['192.168.29.40']);
+ // With nothing else, it is still offered rather than nothing.
+ assert.deepEqual(c.lanAddresses({'Ethernet 3':[box]}),['192.168.56.1']);
 });
 
 test('text shared on the phone reaches the laptop and is acknowledged only once stored',async t=>{
