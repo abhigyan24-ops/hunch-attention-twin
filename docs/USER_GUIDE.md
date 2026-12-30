@@ -39,9 +39,9 @@ You do this once. The two reconnect by themselves afterwards.
 2. On the phone, open **Settings**, choose **Pair a laptop**, then **Scan QR code**, and point it at the computer.
 3. Check that both show the same digits and confirm on both.
 
-Both must be on the same Wi-Fi, unless the app uses a relay server on the internet. If scanning does not work, type the address and code shown under **Can't scan?**
+The phone and computer can be on any network, including mobile data. To keep everything on your own Wi-Fi instead, choose **Use this Wi-Fi only**; if scanning does not work there, type the address and code shown under **Can't scan?**
 
-After that they reconnect by themselves, also when the laptop's address changes. Some guest and campus networks stop devices from finding each other; then type the address the laptop shows, or use your own relay ([`relay/README.md`](../relay/README.md), `wss://` only).
+After that they reconnect by themselves. With **Use this Wi-Fi only**, some guest and campus networks stop devices from finding each other; pair the normal way there.
 
 To stop, choose **Unpair** on either device.
 
@@ -72,6 +72,6 @@ In the desktop app, **Settings** has **Delete history** for past sessions and **
 | An alert did not arrive | Check the held list in the app, then **Bring all back** |
 | Hunch stops in the background | Allow it to ignore battery optimisation. Some phone brands need more |
 | Browser extension says not connected | Check that the Windows app is open, then press Connect on the extension's page |
-| Phone will not pair | Check that both are on the same Wi-Fi, that Windows has it set as a Private network and that it allowed Hunch, then start again for a new code |
+| Phone will not pair | Check that both have internet, then start again for a new code. With Use this Wi-Fi only, both must be on the same Private network and Windows must allow Hunch |
 
 For more help, see [Support](../SUPPORT.md). Report security problems as [SECURITY.md](../SECURITY.md) describes.
