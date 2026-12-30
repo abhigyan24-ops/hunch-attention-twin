@@ -1,5 +1,6 @@
 package com.dhyan.app.ui.components
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -44,7 +45,7 @@ fun PocketParkCard(modifier: Modifier = Modifier) {
                 placeholder = { Text("Look this up later…", style = MaterialTheme.typography.bodySmall) },
                 modifier = Modifier.weight(1f),
                 singleLine = true,
-                shape = RoundedCornerShape(16.dp)
+                shape = RoundedCornerShape(6.dp)
             )
 
             Button(
@@ -55,7 +56,7 @@ fun PocketParkCard(modifier: Modifier = Modifier) {
                         thoughts = manager.getParkedThoughts()
                     }
                 },
-                shape = RoundedCornerShape(16.dp)
+                shape = RoundedCornerShape(6.dp)
             ) {
                 Text("Park")
             }
@@ -66,7 +67,7 @@ fun PocketParkCard(modifier: Modifier = Modifier) {
                 thoughts.take(4).forEach { item ->
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(6.dp),
                         color = MaterialTheme.colorScheme.surface,
                         border = androidx.compose.foundation.BorderStroke(
                             1.dp,
@@ -136,7 +137,7 @@ fun StudyPassCard(modifier: Modifier = Modifier) {
             else "Watching a lecture or tutorial? This opens YouTube and Reddit for an hour, even during a session.",
             style = MaterialTheme.typography.bodyMedium
         )
-        OutlinedButton(onClick = {
+        OutlinedButton(shape = MaterialTheme.shapes.small, onClick = {
             val now = System.currentTimeMillis()
             if (active) timer.disableStudyPass() else timer.enableStudyPass(now)
             minutesLeft = timer.studyPassMinutesLeft(now)
@@ -156,7 +157,7 @@ fun HunchUpdateCard(modifier: Modifier = Modifier) {
         PastelSquircleCard(modifier = modifier, tone = PastelTone.SAND) {
             Text("Hunch ${latest.latestVersionTag} is out", style = MaterialTheme.typography.titleMedium)
             if (latest.releaseNotes.isNotBlank()) Text(latest.releaseNotes, style = MaterialTheme.typography.bodySmall)
-            Button(onClick = {
+            Button(shape = MaterialTheme.shapes.small, onClick = {
                 context.startActivity(UpdateCheckerManager.createDownloadUpdateIntent(latest.apkDownloadUrl))
             }) { Text("Download") }
         }

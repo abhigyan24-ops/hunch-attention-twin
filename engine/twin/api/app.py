@@ -10,9 +10,11 @@ import urllib.request
 from contextlib import asynccontextmanager
 from typing import Any, Dict, List, Optional
 
-from fastapi import Depends, FastAPI, HTTPException, Query, status
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, status
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from ..causal.abduction import AbductionEngine
 from ..causal.cate import CausalForestDML
@@ -32,10 +34,26 @@ from ..policy.nudge_backoff import NudgeBackoffEngine
 from ..simulator.simulate import AttentionSimulator
 from ..simulator.stages import SimulatorStages
 from ..ml_model import MIN_TRAINING_STEPS, MLManager, extract_features
+from ..nudges import NudgeBook
+from ..parent_watch import watch_parent
 from ..lan_resolver import get_reachable_lan_ips
 from ..logical_day import get_logical_day_key, get_logical_day_start_ts
 
 from .security import ALLOWED_ORIGIN_REGEX, TWIN_TOKEN, RequestGuard, verify_token
+from .validation import (
+    ContextValues,
+    EventItem,
+    Features,
+    InputSummaryItem,
+    NotificationItem,
+    NotificationValues,
+    SampleCount,
+    SqlInt,
+    TimestampMs,
+    Weights,
+    WeightMatrix,
+    checked,
+)
 from .vault_routes import router as vault_router
 
 # Global singleton engine states
@@ -98,10 +116,11 @@ def refresh_learners() -> None:
 async def lifespan(app: FastAPI):
     # Startup: ensure DB exists and fit all 6 learners from real DB data (0 fake pre-seeding)
     refresh_learners()
+    watch_parent(os.environ.get("HUNCH_PARENT_PID"))
     yield
 
 
-ENGINE_VERSION = "2.0.0"
+ENGINE_VERSION = "2.1.0"
 
 app = FastAPI(
     title="Hunch Attention Digital Twin Sidecar API",
@@ -110,6 +129,13 @@ app = FastAPI(
 )
 
 app.include_router(vault_router)
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid_request(request: Request, exc: RequestValidationError) -> JSONResponse:
+    # Leave the rejected input out of the reply. It can hold private text, or NaN, which JSON cannot encode.
+    detail = [{key: error[key] for key in ("type", "loc", "msg")} for error in exc.errors()]
+    return JSONResponse({"detail": detail}, status_code=422)
 
 app.add_middleware(
     CORSMiddleware,
@@ -126,10 +152,26 @@ app.add_middleware(RequestGuard)
 
 class BatchIngestRequest(BaseModel):
     device_id: str = "laptop"
-    client_send_ts: int
+    client_send_ts: TimestampMs
     events: List[Dict[str, Any]] = Field(default_factory=list)
     input_summaries: List[Dict[str, Any]] = Field(default_factory=list)
     notifications: List[Dict[str, Any]] = Field(default_factory=list)
+
+    # The whole batch is checked first, so a bad item never leaves it half stored.
+    @field_validator("events")
+    @classmethod
+    def check_events(cls, items):
+        return checked(EventItem, items)
+
+    @field_validator("input_summaries")
+    @classmethod
+    def check_input_summaries(cls, items):
+        return checked(InputSummaryItem, items)
+
+    @field_validator("notifications")
+    @classmethod
+    def check_notifications(cls, items):
+        return checked(NotificationItem, items)
 
 
 class WhatIfRequest(BaseModel):
@@ -143,10 +185,20 @@ class DecideRequest(BaseModel):
     notification: Dict[str, Any]
     context: Dict[str, Any] = Field(default_factory=dict)
 
+    @field_validator("notification")
+    @classmethod
+    def check_notification(cls, value):
+        return checked(NotificationValues, [value])[0]
+
+    @field_validator("context")
+    @classmethod
+    def check_context(cls, value):
+        return checked(ContextValues, [value])[0]
+
 
 class FeedbackRequest(BaseModel):
     action: str  # "accepted", "dismissed", "forget_range", or "wipe_reset"
-    stage: int = 2
+    stage: SqlInt = 2
     context: str = ""
     notif_id: Optional[str] = None
 
@@ -157,27 +209,64 @@ class FocusLeaseRequest(BaseModel):
 
 
 class MLSyncWeightsRequest(BaseModel):
-    weights: List[float] = Field(..., description="12-element hazard model weights vector")
-    grad_squares: Optional[List[float]] = Field(default=None, description="12-element AdaGrad sum of squared gradients")
-    trained_samples_count: int = Field(default=1, ge=0)
-    thetas: Optional[List[List[float]]] = Field(default=None, description="4x12 LinUCB theta matrix")
-    counts: Optional[List[List[float]]] = Field(default=None, description="4x12 LinUCB count matrix")
+    weights: Weights = Field(..., description="12-element hazard model weights vector")
+    grad_squares: Optional[Weights] = Field(default=None, description="12-element AdaGrad sum of squared gradients")
+    trained_samples_count: SampleCount = 1
+    thetas: Optional[WeightMatrix] = Field(default=None, description="4x12 LinUCB theta matrix")
+    counts: Optional[WeightMatrix] = Field(default=None, description="4x12 LinUCB count matrix")
+
+    @field_validator("grad_squares")
+    @classmethod
+    def check_grad_squares(cls, value):
+        if value and min(value) < 0:
+            raise ValueError("values must not be negative")
+        return value
+
+    @field_validator("counts")
+    @classmethod
+    def check_counts(cls, value):
+        if value and any(cell <= 0 for row in value for cell in row):
+            raise ValueError("counts must be positive")
+        return value
+
+    @field_validator("thetas", "counts")
+    @classmethod
+    def check_rows(cls, value):
+        if value and any(len(row) != 12 for row in value):
+            raise ValueError("every row needs exactly 12 elements")
+        return value
 
 
 class MLRecordOutcomeRequest(BaseModel):
-    features: Optional[List[float]] = None
+    features: Optional[Features] = None
     context: Optional[Dict[str, Any]] = None
     actual_distracted: bool = False
     selected_arm: Optional[str] = None
-    reward: Optional[float] = None
+    reward: Optional[float] = Field(default=None, allow_inf_nan=False)
+
+    @field_validator("features")
+    @classmethod
+    def check_features(cls, value):
+        if value and len(value) != 12:
+            raise ValueError("features needs exactly 12 elements")
+        return value
+
+    @field_validator("context")
+    @classmethod
+    def check_context(cls, value):
+        try:
+            extract_features(value or {})
+        except (TypeError, ValueError, OverflowError):
+            raise ValueError("context values must be numbers") from None
+        return value
 
 
 class SyncHandshakeRequest(BaseModel):
     device_id: str
     device_type: str = "phone"
     app_version: Optional[str] = "1.0.0"
-    trained_samples_count: int = 0
-    weights: Optional[List[float]] = None
+    trained_samples_count: int = Field(default=0, le=1_000_000_000)
+    weights: Optional[Weights] = None
     client_ts: Optional[int] = None
 
 
@@ -289,9 +378,9 @@ def system_update_check(force: bool = False, _: bool = Depends(verify_token)) ->
             with urllib.request.urlopen(req, timeout=3.5) as resp:
                 if resp.status == 200:
                     data = json.loads(resp.read().decode("utf-8"))
-                    tag_name = data.get("tag_name", "").strip()
-                    html_url = data.get("html_url", "").strip()
-                    body = data.get("body", "").strip()
+                    tag_name = (data.get("tag_name") or "").strip()
+                    html_url = (data.get("html_url") or "").strip()
+                    body = (data.get("body") or "").strip()  # GitHub sends null for empty notes
                     notes = (body[:240].strip() + "...") if len(body) > 240 else body
 
                     # Pick matching platform installer
@@ -877,51 +966,51 @@ def privacy_status(_: bool = Depends(verify_token)) -> Dict[str, Any]:
 
 
 class ActivityBucketRequest(BaseModel):
-    bucket_start_ts: int
-    hour_of_day: Optional[int] = None
-    day_of_week: Optional[int] = None
-    coding_active_seconds: int = 0
-    app_switch_count: int = 0
-    phone_unlock_count: int = 0
-    notifications_held_count: int = 0
+    bucket_start_ts: TimestampMs
+    hour_of_day: Optional[SqlInt] = None
+    day_of_week: Optional[SqlInt] = None
+    coding_active_seconds: SqlInt = 0
+    app_switch_count: SqlInt = 0
+    phone_unlock_count: SqlInt = 0
+    notifications_held_count: SqlInt = 0
     was_distracted: bool = False
 
 
 class FocusStreakRequest(BaseModel):
     streak_id: str
-    started_at_ts: int
-    ended_at_ts: int
-    duration_minutes: int
-    hour_of_day: Optional[int] = None
+    started_at_ts: TimestampMs
+    ended_at_ts: TimestampMs
+    duration_minutes: SqlInt
+    hour_of_day: Optional[SqlInt] = None
     broke_by_source: str = "natural_break"
 
 
 class ContextSnapshotRequest(BaseModel):
     snapshot_id: str
-    created_at_ts: Optional[int] = None
+    created_at_ts: Optional[TimestampMs] = None
     workspace_name: str = ""
     file_path: str = ""
-    line_number: int = 0
-    column_number: int = 0
+    line_number: SqlInt = 0
+    column_number: SqlInt = 0
     git_branch: str = ""
     user_note: str = ""
     enclosing_symbol: str = ""
     git_stat_summary: str = ""
     last_build_summary: str = ""
-    resumed_at_ts: Optional[int] = None
+    resumed_at_ts: Optional[TimestampMs] = None
 
 
 class ContextResumeRequest(BaseModel):
     snapshot_id: str
-    resumed_at_ts: Optional[int] = None
+    resumed_at_ts: Optional[TimestampMs] = None
 
 
 class HeldNotificationRequest(BaseModel):
     id: str
-    arrived_at_ts: Optional[int] = None
+    arrived_at_ts: Optional[TimestampMs] = None
     app_label: str
     category: str = "general"
-    count: int = 1
+    count: SqlInt = 1
     delivered_at_break: bool = False
 
 
@@ -933,7 +1022,7 @@ class CallStateRequest(BaseModel):
 class CompileShieldRequest(BaseModel):
     active: bool
     task_name: str = "build"
-    duration_ms: int = 0
+    duration_ms: SqlInt = 0
     last_outcome: str = "success"
 
 
@@ -941,12 +1030,12 @@ class ParkTabRequest(BaseModel):
     url: str
     title: str = ""
     from_workspace: str = ""
-    resumeTimestampSeconds: Optional[int] = None
+    resumeTimestampSeconds: Optional[SqlInt] = None
 
 
 class StudyModeRequest(BaseModel):
     active: bool = True
-    durationMinutes: int = 60
+    durationMinutes: int = Field(default=60, le=525_600)
     source: str = "user"
     topicTitle: Optional[str] = None
 
@@ -977,8 +1066,8 @@ class FileAttentionLogRequest(BaseModel):
     file_path: str
     workspace_name: Optional[str] = ""
     is_fatigued_edit: bool = False
-    interruption_count: int = 0
-    thrash_events_count: int = 0
+    interruption_count: SqlInt = 0
+    thrash_events_count: SqlInt = 0
     context_note: Optional[str] = ""
 
 
@@ -988,6 +1077,8 @@ class ShareToDeskRequest(BaseModel):
     url: Optional[str] = None
     title: Optional[str] = None
     note: Optional[str] = None
+    # Set by the phone link, so an item that is sent twice is stored once.
+    client_id: Optional[str] = Field(default=None, max_length=64, pattern=r"^[A-Za-z0-9-]+$")
 
 
 class ConsumeSharedItemRequest(BaseModel):
@@ -1115,6 +1206,8 @@ def get_human_summary(
         "session_elapsed_mins": current_streak_minutes,
         "mins_since_last_break": current_streak_minutes,
         "switches_last_15m": activity["switches_last_15m"],
+        "unlocks_last_15m": activity["unlocks_last_15m"],
+        "notifications_last_15m": activity["notifications_last_15m"],
         "last_night_sleep_mins": _last_night_sleep_minutes(),
     }
     ml_status = mgr.get_status(eval_ctx)
@@ -1473,7 +1566,7 @@ def get_pre_commit_audit(
 
 @app.post("/v1/flow/share-to-desk")
 def share_to_desk(req: ShareToDeskRequest, _: bool = Depends(verify_token)) -> Dict[str, Any]:
-    item_id = f"desk_{int(time.time() * 1000)}_{secrets.token_hex(4)}"
+    item_id = f"desk_{req.client_id}" if req.client_id else f"desk_{int(time.time() * 1000)}_{secrets.token_hex(4)}"
 
     # Auto-detect URL if present in content
     url = req.url
@@ -1584,6 +1677,40 @@ def get_ml_status(
     """Returns real-time on-device ML status, predictions, and recommended LinUCB action."""
     mgr = get_ml_manager()
     return mgr.get_status()
+
+
+# --- Nudges: the bandit suggests, the person's answer teaches it ---
+
+router_nudges = NudgeBook()
+
+
+class NudgeAnswer(BaseModel):
+    id: str = Field(max_length=64)
+    response: str = Field(pattern=r"^(accepted|dismissed|ignored)$")
+
+
+@app.get("/v1/flow/nudge")
+def get_nudge(
+    session_minutes: int = Query(default=0, ge=0, le=1440),
+    _: bool = Depends(verify_token),
+) -> Dict[str, Any]:
+    """At most one suggestion for the running focus session, or none."""
+    activity = current_activity(db)
+    now = datetime.datetime.now()
+    features = extract_features({
+        **activity,
+        "hour_of_day": now.hour,
+        "minute_of_hour": now.minute,
+        "session_elapsed_mins": session_minutes,
+        "mins_since_last_break": session_minutes,
+        "last_night_sleep_mins": _last_night_sleep_minutes(),
+    })
+    return {"nudge": router_nudges.offer(get_ml_manager(), features, session_minutes)}
+
+
+@app.post("/v1/flow/nudge/answer")
+def answer_nudge(req: NudgeAnswer, _: bool = Depends(verify_token)) -> Dict[str, Any]:
+    return {"learned": router_nudges.answer(get_ml_manager(), req.id, req.response)}
 
 
 # --- Cross-Device Pairing, Re-Hydration & Telemetry Pruning ---

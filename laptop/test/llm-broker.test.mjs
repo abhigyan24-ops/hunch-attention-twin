@@ -21,6 +21,7 @@ describe('LLM Broker Privacy & Redaction Engine', () => {
 
     assert.equal(cleaned.includes('sk-live-1234567890abcdef'), false);
     assert.equal(cleaned.includes('superSecretPassword123'), false);
+    assert.equal(cleaned.includes('api_key=[REDACTED]'), true);
 
     assert.equal(cleaned.includes('/admin/users?token=secret123'), false);
     assert.equal(cleaned.includes('https://internal.company.corp/[PATH_REDACTED]'), true);

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as fs from 'node:fs/promises';
 import os from 'node:os';
+import http from 'node:http';
 import path from 'node:path';
 import {pathToFileURL,fileURLToPath} from 'node:url';
 import {once} from 'node:events';
@@ -39,3 +40,18 @@ test('review: allowlist revocation drops already queued messages immediately',as
 test('review: repeated unfocused states cannot fabricate a focus return',()=>{const feed=new VsCodeFeed(()=>1000);feed.connect();feed.accept(heartbeat(1));feed.accept({kind:'vscode_state',ts:10,state:'flowing',windowFocused:false});feed.accept({kind:'vscode_state',ts:20,state:'flowing',windowFocused:false});feed.accept({kind:'resume_first_edit',ts:21,delayMs:1});assert.equal(feed.snapshot().resumeWindow,null);feed.accept({kind:'vscode_state',ts:30,state:'flowing',windowFocused:true});feed.accept({kind:'resume_first_edit',ts:31,delayMs:1});assert.deepEqual(feed.snapshot().resumeWindow,{lostTs:10,returnedTs:30,observedTs:31,delayMs:1});});
 
 test('review: token IPC trusts only exact renderer documents in dev and production',()=>{const file='file:///C:/Dhyan/out/renderer/index.html',dev='http://localhost:5173/';for(const url of [file,file+'?view=panel',file+'#section'])assert.equal(isTrustedUiUrl(url,file),true);for(const url of ['https://example.invalid/',file+'?view=panel&other=1','file:///C:/other/index.html','file://server/C:/Dhyan/out/renderer/index.html','about:blank','not a URL'])assert.equal(isTrustedUiUrl(url,file),false);for(const url of [dev,dev+'?view=panel'])assert.equal(isTrustedUiUrl(url,file,dev),true);for(const url of [dev+'other',dev.replace('5173','5174'),dev.replace('localhost','localhost.attacker.invalid'),dev.replace('localhost','name:secret@localhost'),file])assert.equal(isTrustedUiUrl(url,file,dev),false);});
+
+test('a browser extension is let in only after the person allows it',async t=>{
+ const fresh='c'.repeat(32),origin='chrome-extension://'+fresh;let answer=false;const asked=[];
+ const s=await server(t,{onPairRequest:async(extension,code)=>{asked.push([extension,code]);return answer;}});
+ const request=()=>new Promise(resolve=>{const ws=new WebSocket(`ws://127.0.0.1:${s.port}/pair`,{origin}),got=[];ws.on('message',data=>got.push(JSON.parse(data)));ws.on('close',()=>resolve(got));});
+ // A broken handshake must not leave the door marked as busy.
+ await new Promise((resolve,reject)=>{const q=http.request({host:'127.0.0.1',port:s.port,path:'/pair',headers:{connection:'Upgrade',upgrade:'websocket',origin,'sec-websocket-key':'bad','sec-websocket-version':'13'}});q.on('response',res=>{res.resume();assert.equal(res.statusCode,400);resolve();});q.on('error',reject);q.end();});
+ assert.equal(asked.length,0);
+ assert.equal(await rejected(s,'/pair'),403);assert.equal(await rejected(s,'/pair','https://evil.example'),403);
+ const denied=await request();assert.match(denied[0].code,/^\d{4}$/);assert.equal(denied[1].kind,'denied');assert.equal(JSON.stringify(denied).includes(token),false);
+ assert.equal(await rejected(s,'/ingest',origin),403);
+ answer=true;const allowed=await request();assert.deepEqual(allowed[1],{kind:'paired',token});assert.equal(asked[1][1],allowed[0].code);
+ (await login(s,'browser',{origin})).close();
+ answer=false;await request();await request();assert.equal(await rejected(s,'/pair',origin),403);
+});

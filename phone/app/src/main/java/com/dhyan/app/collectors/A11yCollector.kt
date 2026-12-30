@@ -188,7 +188,7 @@ class A11yCollector : AccessibilityService() {
     }
 
     private fun checkAndEnforceFocusShield(pkg: String, appCat: String, surface: String, nowMs: Long) {
-        if (!focusShieldEnabled) return
+        if (!focusShieldEnabled || com.dhyan.app.helpers.SmartHelpers.inCall(this)) return
 
         // Respect essential utilities and custom whitelist
         if (pkg in ESSENTIAL_WHITELIST_PACKAGES || pkg in customAllowedPackages) {
@@ -236,7 +236,7 @@ class A11yCollector : AccessibilityService() {
 
     private fun sampleFeedTime(nowMs: Long) {
         val screenOn = (getSystemService(Context.POWER_SERVICE) as? PowerManager)?.isInteractive == true
-        if (!screenOn || currentPkg.isBlank()) {
+        if (!screenOn || currentPkg.isBlank() || com.dhyan.app.helpers.SmartHelpers.inCall(this)) {
             feedTimer.reset()
             lastBrakeStage = DoomscrollStage.NONE
             return

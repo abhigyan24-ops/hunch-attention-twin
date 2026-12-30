@@ -10,8 +10,9 @@ android {
   applicationId = "com.dhyan.app"
   minSdk = 26
   targetSdk = 37
-  versionCode = 2
-  versionName = "2.0.0"
+  // The release workflow sets both. The defaults are for local builds; change them with tools/set-version.mjs.
+  versionCode = System.getenv("VERSION_CODE")?.toInt() ?: 2010099
+  versionName = System.getenv("VERSION_NAME") ?: "2.1.0"
   testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   // Export Room schemas for migration verification
   ksp {

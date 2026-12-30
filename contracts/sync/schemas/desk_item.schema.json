@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DeskItemBody",
+  "description": "Text the person chose to send from the phone with Share. Phone to laptop only.",
+  "type": "object",
+  "properties": {
+    "id": { "type": "string", "format": "uuid" },
+    "itemType": { "enum": ["url", "code_snippet", "note"] },
+    "content": { "type": "string", "minLength": 1, "maxLength": 8000 },
+    "title": { "type": ["string", "null"], "maxLength": 1024 },
+    "createdTs": { "type": "integer", "minimum": 0 }
+  },
+  "required": ["id", "itemType", "content", "title", "createdTs"],
+  "additionalProperties": false
+}

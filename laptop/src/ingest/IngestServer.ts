@@ -1,10 +1,11 @@
-import http from 'node:http';import {WebSocket,WebSocketServer} from 'ws';import {createHash,timingSafeEqual} from 'node:crypto';
+import http from 'node:http';import {WebSocket,WebSocketServer} from 'ws';import {createHash,randomInt,timingSafeEqual} from 'node:crypto';
 import {validateIngest} from './validate';import {EXT_MAX_PAYLOAD,ExtLedger} from './extLink';import type {ClientKind,FeedMessage} from './types';
-export interface IngestOptions {port:number;token:string;allowedExtensionIds:string[];now?:()=>number;authTimeoutMs?:number;onMessage:(client:ClientKind,message:FeedMessage)=>void;onConnection?:(client:ClientKind,connected:boolean)=>void}
+export interface IngestOptions {port:number;token:string;allowedExtensionIds:string[];now?:()=>number;authTimeoutMs?:number;onMessage:(client:ClientKind,message:FeedMessage)=>void;onConnection?:(client:ClientKind,connected:boolean)=>void;/** Asks the person whether this browser extension may connect. True also remembers it. */onPairRequest?:(extensionId:string,code:string)=>Promise<boolean>}
 export class IngestServer {
  private http=http.createServer((req,res)=>{res.writeHead(404);res.end();});private wss=new WebSocketServer({noServer:true,maxPayload:4096});
  private extWss=new WebSocketServer({noServer:true,maxPayload:EXT_MAX_PAYLOAD});private ext=new Set<WebSocket>();private ledger=new ExtLedger();private extState:string|null=null;private extDigest:string|null=null;private extVersion=0;
  private ids:Set<string>;private clients=new Map<ClientKind,WebSocket>();private origins=new Map<WebSocket,string|undefined>();
+ private pairing=false;private refusals=0;
  private failures:number[]=[];private blockedUntil=0;private counters:Record<string,number>={};private closed=false;
  private constructor(private options:IngestOptions){this.ids=new Set(options.allowedExtensionIds);}
  static async start(options:IngestOptions){const server=new IngestServer(options);await server.listen();return server;}
@@ -17,7 +18,8 @@ export class IngestServer {
  private allowed(origin:string){return [...this.ids].some(id=>origin==='chrome-extension://'+id);}
  private validToken(value:string){return timingSafeEqual(createHash('sha256').update(value).digest(),createHash('sha256').update(this.options.token).digest());}
  private async listen(){
-  this.http.on('upgrade',(req,socket,head)=>{if(req.url==='/ext'){this.upgradeExt(req,socket,head);return;}const origin=req.headers.origin;if(origin!==undefined&&!this.allowed(origin)){this.count('origin_rejected');socket.end('HTTP/1.1 403 Forbidden\r\n\r\n');return;}if(req.url!=='/ingest'){socket.end('HTTP/1.1 404 Not Found\r\n\r\n');return;}if(this.now()<this.blockedUntil){this.count('blocked');socket.end('HTTP/1.1 403 Forbidden\r\n\r\n');return;}
+  this.http.on('upgrade',(req,socket,head)=>{socket.on('error',()=>this.count('frame_error'));// a client that resets mid-refusal must not crash the app
+   if(req.url==='/ext'){this.upgradeExt(req,socket,head);return;}if(req.url==='/pair'){this.upgradePair(req,socket,head);return;}const origin=req.headers.origin;if(origin!==undefined&&!this.allowed(origin)){this.count('origin_rejected');socket.end('HTTP/1.1 403 Forbidden\r\n\r\n');return;}if(req.url!=='/ingest'){socket.end('HTTP/1.1 404 Not Found\r\n\r\n');return;}if(this.now()<this.blockedUntil){this.count('blocked');socket.end('HTTP/1.1 403 Forbidden\r\n\r\n');return;}
    this.wss.handleUpgrade(req,socket,head,ws=>this.connect(ws,origin));});
   await new Promise<void>((resolve,reject)=>{this.http.once('error',()=>reject(Error('ingest_bind_failed')));this.http.listen(this.options.port,'127.0.0.1',resolve);});
  }
@@ -40,6 +42,28 @@ export class IngestServer {
    try{this.options.onMessage(client,value);}catch{error('schema_invalid','handler_failed');}
   });
   ws.on('close',()=>{clearTimeout(timer);this.origins.delete(ws);if(client&&this.clients.get(client)===ws){this.clients.delete(client);try{this.options.onConnection?.(client,false);}catch{this.count('handler_failed');}}});
+ }
+ /**
+  * A new browser extension asks to connect. The person compares the code in the extension with the one
+  * on this computer and allows it once. Nothing is handed out without that click.
+  */
+ private upgradePair(req:http.IncomingMessage,socket:import('node:stream').Duplex,head:Buffer){
+  const id=/^chrome-extension:\/\/([a-p]{32})$/.exec(req.headers.origin??'')?.[1],ask=this.options.onPairRequest;
+  // One question at a time, and no more after three refusals, so nothing can nag its way in.
+  if(!id||!ask||this.pairing||this.refusals>=3){this.count('pair_rejected');socket.end('HTTP/1.1 403 Forbidden\r\n\r\n');return;}
+  // Set inside the callback: a malformed request is turned away without ever reaching it.
+  this.wss.handleUpgrade(req,socket,head,ws=>{
+   this.pairing=true;
+   const code=String(randomInt(10000)).padStart(4,'0');
+   const send=(message:object)=>{if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify(message));};
+   ws.on('error',()=>this.count('frame_error'));
+   send({kind:'pair_code',code});
+   ask(id,code).catch(()=>false).then(yes=>{
+    this.pairing=false;
+    if(yes){this.ids.add(id);send({kind:'paired',token:this.options.token});}else{this.refusals++;send({kind:'denied'});}
+    ws.close(1000);
+   });
+  });
  }
  /** The VS Code extension's channel: a bearer token on the upgrade, then hello, batched events and acknowledgements. */
  private upgradeExt(req:http.IncomingMessage,socket:import('node:stream').Duplex,head:Buffer){

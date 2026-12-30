@@ -2,10 +2,10 @@
 const READ=new Set([
  '/v1/insights/human-summary','/v1/insights/context-snapshot','/v1/insights/held-notifications','/v1/insights/weekly-wrapped',
  '/v1/flow/parked-tabs','/v1/flow/shared-desk-items','/v1/flow/compile-shield','/v1/flow/call-state',
- '/v1/wellbeing/circadian','/v1/system/update-check',
+ '/v1/wellbeing/circadian','/v1/system/update-check','/v1/flow/nudge',
  '/profile/focus','/profile/interruptions','/profile/fragmentation','/twin/maturity','/policy/cache','/simulate/apps',
 ]);
-const WRITE=new Set(['/whatif','/v1/flow/park-tab/consume','/v1/flow/shared-desk-items/consume']);
+const WRITE=new Set(['/whatif','/v1/flow/park-tab/consume','/v1/flow/shared-desk-items/consume','/v1/flow/nudge/answer']);
 
 export interface EngineCall{method:'GET'|'POST';path:string;body?:unknown}
 

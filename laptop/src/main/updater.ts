@@ -22,6 +22,8 @@ let readyVersion: string | undefined;
 
 export function initAutoUpdater(deps: UpdaterDeps): void {
   if (!app.isPackaged) return; // development: skip (use forceDevUpdateConfig for local tests)
+  // macOS only installs updates for apps signed with an Apple Developer certificate, which Hunch does not have yet.
+  if (process.platform === 'darwin') return;
   autoUpdater.channel = deps.beta ? 'beta' : 'latest';
   autoUpdater.allowPrerelease = deps.beta;
 

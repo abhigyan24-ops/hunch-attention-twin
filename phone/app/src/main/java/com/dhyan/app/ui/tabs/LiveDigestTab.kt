@@ -1,12 +1,29 @@
 package com.dhyan.app.ui.tabs
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import android.app.AppOpsManager
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Process
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.ui.semantics.Role
+import com.dhyan.app.ui.model.HunchMode
+import com.dhyan.app.ui.model.ModeChoice
+import com.dhyan.app.ui.theme.LocalLamp
+import com.dhyan.app.ui.components.DailyGoalCard
+import com.dhyan.app.ui.components.PipSky
+import com.dhyan.app.ui.components.Sky
+import com.dhyan.app.ui.components.pastelSurface
+import com.dhyan.app.ui.pet.PetEmotion
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -174,12 +191,18 @@ fun LiveDigestContent(
             RunningSessionCard(
                 task = session.task.wire,
                 secondsLeft = (sessionEndMs - nowMs) / 1000L,
+                progress = ((nowMs - session.startedTs) / (session.plannedMin * 60_000.0)).toFloat(),
                 blockerOn = blockerOn,
                 canHold = trustStatus.notificationAccess && !uiState.killSwitchActive,
                 onTurnOnBlocking = { trustPrompt = TrustCapability.ADVANCED_CONTEXT },
                 onEnd = onEndFocusSession
             )
         } else {
+            PipSky(PetEmotion.CURIOUS) {
+                Text("Ready when you are", style = MaterialTheme.typography.titleLarge)
+                Text("Start a session when you want quiet.", style = MaterialTheme.typography.bodyMedium, color = Sky.Muted)
+            }
+            ModeCard()
             StartSessionCard(onStartFocusSession)
         }
 
@@ -205,16 +228,12 @@ fun LiveDigestContent(
             }
         }
 
-        PastelSquircleCard(tone = PastelTone.SAND) {
-            Text("Today", style = MaterialTheme.typography.titleMedium)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                TodayNumber("${today.focusMinutes}", if (today.focusMinutes == 1) "minute focused" else "minutes focused", Modifier.weight(1f))
-                TodayNumber("${today.notificationsHeld}", if (today.notificationsHeld == 1) "alert held" else "alerts held", Modifier.weight(1f))
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                TodayNumber("${today.appsBlocked}", "apps blocked", Modifier.weight(1f))
-                TodayNumber("${today.scrollsInterrupted}", "long scrolls stopped", Modifier.weight(1f))
-            }
+        DailyGoalCard(today.focusMinutes)
+
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            TodayNumber("${today.notificationsHeld}", if (today.notificationsHeld == 1) "alert held" else "alerts held", PastelTone.SKY, Modifier.weight(1f))
+            TodayNumber("${today.appsBlocked}", "apps blocked", PastelTone.LAVENDER, Modifier.weight(1f))
+            TodayNumber("${today.scrollsInterrupted}", "scrolls stopped", PastelTone.SAND, Modifier.weight(1f))
         }
 
         PocketParkCard()
@@ -230,47 +249,110 @@ fun LiveDigestContent(
 
 @Composable
 private fun RunningSessionCard(
-    task: String, secondsLeft: Long, blockerOn: Boolean, canHold: Boolean,
+    task: String, secondsLeft: Long, progress: Float, blockerOn: Boolean, canHold: Boolean,
     onTurnOnBlocking: () -> Unit, onEnd: () -> Unit
 ) {
-    PastelSquircleCard(tone = PastelTone.SAGE) {
-        StatusPillBadge(task.replaceFirstChar { it.uppercase() }, active = true)
+    PipSky(PetEmotion.FOCUSED, progress = progress) {
         Text(String.format(java.util.Locale.US, "%d:%02d", secondsLeft / 60, secondsLeft % 60),
-            style = MaterialTheme.typography.displayMedium)
+            style = MaterialTheme.typography.displayLarge)
+        Text("${task.replaceFirstChar { it.uppercase() }} session", style = MaterialTheme.typography.titleLarge)
         Text(
             if (canHold) "Alerts wait until the session ends. Calls, codes and trusted senders still come through."
             else "The timer is running, but alerts are not being held.",
-            style = MaterialTheme.typography.bodyMedium
+            style = MaterialTheme.typography.bodyMedium, color = Sky.Muted
         )
-        if (!blockerOn) TextButton(onClick = onTurnOnBlocking) { Text("Also block distracting apps") }
-        OutlinedButton(onClick = onEnd, modifier = Modifier.fillMaxWidth()) { Text("End session") }
+        if (!blockerOn) TextButton(onClick = onTurnOnBlocking,
+            colors = ButtonDefaults.textButtonColors(contentColor = LocalLamp.current)) { Text("Also block distracting apps") }
+        OutlinedButton(shape = MaterialTheme.shapes.small, onClick = onEnd, modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = Sky.Text),
+            border = BorderStroke(1.dp, Sky.Text.copy(alpha = .35f))) { Text("End session") }
     }
 }
+
+private val TASKS = listOf(
+    Triple("coding", "Coding", PastelTone.SAGE),
+    Triple("studying", "Studying", PastelTone.LAVENDER),
+    Triple("writing", "Writing", PastelTone.SAND)
+)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun StartSessionCard(onStart: (Double, String) -> Unit) {
     var minutes by rememberSaveable { mutableIntStateOf(25) }
     var task by rememberSaveable { mutableStateOf("coding") }
-    PastelSquircleCard(tone = PastelTone.LAVENDER) {
-        Text("What are you\nworking on?", style = MaterialTheme.typography.headlineLarge)
-        FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-            listOf("coding" to "Coding", "studying" to "Studying", "writing" to "Writing").forEach { (wire, label) ->
-                ContextChip(label, task == wire, { task = wire })
+    val modeMinutes = ModeChoice.active(task).minutes
+    var appliedMinutes by rememberSaveable { mutableIntStateOf(0) }
+    // A mode sets the length when it changes; the length stays yours to change after that.
+    LaunchedEffect(modeMinutes) {
+        if ((modeMinutes ?: 25) != appliedMinutes) {
+            if (appliedMinutes != 0 || modeMinutes != null) minutes = modeMinutes ?: 25
+            appliedMinutes = modeMinutes ?: 25
+        }
+    }
+    PastelSquircleCard {
+        Text("What are you working on?", style = MaterialTheme.typography.titleLarge)
+        // Tasks read like a command menu: the chosen row carries the prompt mark.
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            TASKS.forEach { (wire, label, _) ->
+                val selected = task == wire
+                Surface(
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        .selectable(selected, role = Role.RadioButton, onClick = { task = wire }),
+                    shape = MaterialTheme.shapes.small,
+                    color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                    contentColor = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                    border = if (selected) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null
+                ) {
+                    Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (selected) ">" else " ", Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.titleSmall)
+                        Text(label, Modifier.padding(start = 10.dp), style = MaterialTheme.typography.titleSmall)
+                    }
+                }
             }
         }
-        FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-            listOf(15, 25, 45, 60).forEach { ContextChip("$it min", minutes == it, { minutes = it }) }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            (if (modeMinutes == 90) listOf(25, 45, 60, 90) else listOf(15, 25, 45, 60)).forEach { option ->
+                val selected = minutes == option
+                Surface(
+                    Modifier.weight(1f).heightIn(min = 48.dp)
+                        .selectable(selected, role = Role.RadioButton, onClick = { minutes = option }),
+                    shape = RoundedCornerShape(4.dp),
+                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
+                    contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                ) {
+                    Box(contentAlignment = Alignment.Center) { Text("$option min", style = MaterialTheme.typography.labelLarge) }
+                }
+            }
         }
-        Button(onClick = { onStart(minutes.toDouble(), task) }, modifier = Modifier.fillMaxWidth()) {
+        Button(shape = MaterialTheme.shapes.small, onClick = { onStart(minutes.toDouble(), task) }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
             Text("Start $minutes minutes")
         }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ModeCard() {
+    val context = LocalContext.current
+    val selected = ModeChoice.selected
+    PastelSquircleCard {
+        Text("Mode", style = MaterialTheme.typography.titleMedium)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            HunchMode.entries.forEach { mode ->
+                val on = selected == mode
+                Surface(
+                    Modifier.heightIn(min = 48.dp).selectable(on, role = Role.RadioButton) { ModeChoice.select(context, mode) },
+                    shape = MaterialTheme.shapes.small,
+                    color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
+                    contentColor = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                ) {
+                    Box(Modifier.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+                        Text(mode.label, style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+            }
+        }
+        Text(selected.blurb, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -280,10 +362,12 @@ private fun SetupChip(label: String, done: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun TodayNumber(value: String, label: String, modifier: Modifier) {
-    Column(modifier) {
-        Text(value, style = MaterialTheme.typography.headlineLarge)
-        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun TodayNumber(value: String, label: String, tone: PastelTone, modifier: Modifier) {
+    Surface(modifier, shape = RoundedCornerShape(6.dp), color = pastelSurface(tone)) {
+        Column(Modifier.padding(14.dp)) {
+            Text(value, style = MaterialTheme.typography.headlineMedium)
+            Text(label, style = MaterialTheme.typography.bodySmall)
+        }
     }
 }
 
@@ -318,7 +402,7 @@ private fun HeldAlertsCard(
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         if (uiState.heldQueue.isNotEmpty()) {
-            Button(onClick = onReleaseAll, modifier = Modifier.fillMaxWidth()) { Text("Bring all back") }
+            Button(shape = MaterialTheme.shapes.small, onClick = onReleaseAll, modifier = Modifier.fillMaxWidth()) { Text("Bring all back") }
         }
         uiState.heldQueue.forEach { item ->
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -328,7 +412,7 @@ private fun HeldAlertsCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                OutlinedButton(onClick = { onShowNow(item.keyHash) }) { Text("Show now") }
+                OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { onShowNow(item.keyHash) }) { Text("Show now") }
                 val launch = remember(item.packageName) {
                     item.packageName?.let { context.packageManager.getLaunchIntentForPackage(it) }
                 }
@@ -439,7 +523,7 @@ private fun PrivacyCard(today: LedgerSnapshot, onForgetToday: () -> Unit) {
         Text("Today Hunch noticed ${today.appTransitions} app switches and let ${today.codesPassed} codes through. " +
             "It stores the app category and time, never the text of a notification or anything you type.",
             style = MaterialTheme.typography.bodyMedium)
-        OutlinedButton(onClick = { confirming = true }) { Text("Forget today") }
+        OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { confirming = true }) { Text("Forget today") }
     }
 }
 

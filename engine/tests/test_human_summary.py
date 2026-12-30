@@ -48,6 +48,44 @@ def test_cold_start_calibration_uncalibrated(client):
     assert peak["windowLabel"] == "Calibrating"
 
 
+def test_calibrated_without_streaks_reports_no_forecast(client):
+    """Enough activity but no finished focus streak must not produce a made-up number or cause."""
+    now_ms = int(time.time() * 1000)
+    for i in range(6):
+        client.post("/v1/insights/activity-bucket", json={
+            "bucket_start_ts": now_ms - (i + 1) * 300000,
+            "coding_active_seconds": 290,
+        })
+
+    data = client.get("/v1/insights/human-summary?current_streak_minutes=27").json()
+
+    assert data["calibrationStatus"]["isCalibrated"] is True
+    forecast = data["distractionForecast"]
+    assert forecast["typicalStreakMinutes"] is None
+    assert forecast["minutesUntilLikelyDistraction"] is None
+    assert forecast["primaryTrigger"] is None
+    assert forecast["preDistractionShieldTrigger"] is False
+    assert forecast["humanHeadline"] == "Finish a focus streak to see how long you usually focus."
+
+
+def test_hours_without_focus_or_distraction_are_not_ranked(client):
+    """Activity with no focused time and no distraction must not name a best or riskiest hour."""
+    now_ms = int(time.time() * 1000)
+    for i in range(8):
+        client.post("/v1/insights/activity-bucket", json={
+            "bucket_start_ts": now_ms - (i + 1) * 300000,
+            "hour_of_day": 0 if i < 4 else 23,
+            "coding_active_seconds": 0,
+            "app_switch_count": 3,
+        })
+
+    data = client.get("/v1/insights/human-summary").json()
+
+    assert data["calibrationStatus"]["isCalibrated"] is True
+    assert data["peakFocusWindow"]["windowLabel"] == "Not enough history yet"
+    assert data["distractionForecast"]["nextHighRiskWindow"] == "Not enough history yet"
+
+
 def test_activity_buckets_and_streaks_achieve_calibration(client):
     """Recording >30 minutes of real streaks achieves calibrated state and computes median."""
     now_ms = int(time.time() * 1000)

@@ -16,6 +16,7 @@ from .sessionize.activity import (
     build_buckets,
     build_segments,
     find_streaks,
+    phone_activity_before,
     switches_before,
     training_rows,
 )
@@ -38,6 +39,7 @@ def learn_from_activity(
         since = max(db.last_streak_end_ts(), now_ms - LOOKBACK_MS)
         events = db.get_laptop_events(since)
         finished, _ = find_streaks(build_segments(events, now_ms))
+        phone = db.get_phone_events(since)
         new_streaks = steps = 0
         for streak in finished:
             started = datetime.datetime.fromtimestamp(streak.start_ts / 1000)
@@ -52,7 +54,7 @@ def learn_from_activity(
             if not is_new:
                 continue
             new_streaks += 1
-            for context, distracted in training_rows(streak, events, sleep_minutes):
+            for context, distracted in training_rows(streak, events, sleep_minutes, phone):
                 ml.hazard_model.train_online_step(extract_features(context), distracted)
                 steps += 1
         if steps:
@@ -74,4 +76,5 @@ def current_activity(db: Database, now_ms: Optional[int] = None) -> Dict[str, An
     return {
         "streak_minutes": int(running.minutes) if running else 0,
         "switches_last_15m": switches_before(events, now_ms),
+        **phone_activity_before(db.get_phone_events(now_ms - 15 * MINUTE_MS), now_ms),
     }

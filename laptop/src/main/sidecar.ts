@@ -35,6 +35,11 @@ export interface TwinState {
  ts: number;
 }
 
+/** What the engine wrote that is worth a warning: everything except its routine lines, which arrive in colour. */
+export function engineProblems(output: string): string {
+ return output.replace(/\x1b\[[0-9;]*m/g, '').split(/\r?\n/).filter(line => line.trim() && !/^\s*INFO\b/.test(line)).join('\n').trim();
+}
+
 /** Events kept while the engine is down. At one event every few seconds this covers a couple of hours. */
 const MAX_BUFFERED = 5000;
 const BATCH = 200;
@@ -114,7 +119,8 @@ export class SidecarManager {
  }
 
  engineEnv(frozen: boolean, baseEnv: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
-  const env: NodeJS.ProcessEnv = {...baseEnv, TWIN_TOKEN: this.token};
+  // HUNCH_PARENT_PID lets the engine stop by itself if this app crashes or is forced to close.
+  const env: NodeJS.ProcessEnv = {...baseEnv, TWIN_TOKEN: this.token, HUNCH_PARENT_PID: String(process.pid)};
   if (this.dbPath) env.DHYAN_DB_PATH = this.dbPath;
   if (!frozen) Object.assign(env, {PYTHONPATH: this.projectRoot, PYTHONUNBUFFERED: '1'});
   return env;
@@ -155,14 +161,16 @@ export class SidecarManager {
   const packagedDir = process.resourcesPath ? join(process.resourcesPath, 'engine') : '';
   const frozenExe = packagedDir ? join(packagedDir, process.platform === 'win32' ? 'dhyan-engine.exe' : 'dhyan-engine') : '';
   const frozen = Boolean(frozenExe && existsSync(frozenExe));
+  // Outside Windows, killTree signals the engine's process group, so the engine needs one of its own.
+  const ownGroup = process.platform !== 'win32';
   const child = frozen
-   ? spawn(frozenExe, [], {cwd: packagedDir, env: this.engineEnv(true), stdio: ['ignore', 'ignore', 'pipe']})
+   ? spawn(frozenExe, [], {cwd: packagedDir, env: this.engineEnv(true), stdio: ['ignore', 'ignore', 'pipe'], detached: ownGroup})
    : spawn(this.pythonPath(), ['-m', 'uvicorn', 'engine.twin.api.app:app', '--host', '127.0.0.1', '--port', String(this.port), '--no-access-log'],
-     {cwd: this.projectRoot, env: this.engineEnv(false), stdio: ['ignore', 'ignore', 'pipe']});
+     {cwd: this.projectRoot, env: this.engineEnv(false), stdio: ['ignore', 'ignore', 'pipe'], detached: ownGroup});
   this.process = child;
   child.stderr?.on('data', (d: Buffer) => {
-   const text = d.toString().trim();
-   if (text && !text.includes('INFO:')) console.warn('[Engine]', text);
+   const text = engineProblems(d.toString());
+   if (text) console.warn('[Engine]', text);
   });
   child.on('error', error => {
    console.warn('[Engine] Could not start:', error.message);

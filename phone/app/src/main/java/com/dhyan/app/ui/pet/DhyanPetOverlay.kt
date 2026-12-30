@@ -1,5 +1,6 @@
 package com.dhyan.app.ui.pet
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -484,7 +485,7 @@ private fun SpiritInteractionLayer(
                                 .align(Alignment.TopCenter)
                                 .offset(y = (-52).dp)
                                 .widthIn(min = 160.dp, max = 210.dp),
-                            shape = RoundedCornerShape(16.dp),
+                            shape = RoundedCornerShape(6.dp),
                             color = Color(0xFF1E2229),
                             shadowElevation = 6.dp
                         ) {
@@ -508,7 +509,7 @@ private fun SpiritInteractionLayer(
                                         containerColor = Color(0xFF7AD656),
                                         contentColor = Color(0xFF121417)
                                     ),
-                                    shape = RoundedCornerShape(10.dp),
+                                    shape = RoundedCornerShape(6.dp),
                                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
                                     modifier = Modifier.height(26.dp)
                                 ) {
@@ -532,7 +533,7 @@ private fun SpiritInteractionLayer(
                                 .align(Alignment.TopCenter)
                                 .offset(y = (-66).dp)
                                 .widthIn(min = 190.dp, max = 250.dp),
-                            shape = RoundedCornerShape(18.dp),
+                            shape = RoundedCornerShape(6.dp),
                             color = Color(0xFF121417),
                             shadowElevation = 10.dp,
                             border = BorderStroke(1.dp, Color(0xFF7AD656).copy(alpha = 0.4f))
@@ -561,7 +562,7 @@ private fun SpiritInteractionLayer(
                                             containerColor = Color(0xFF7AD656),
                                             contentColor = Color(0xFF121417)
                                         ),
-                                        shape = RoundedCornerShape(12.dp),
+                                        shape = RoundedCornerShape(6.dp),
                                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
                                         modifier = Modifier.height(30.dp)
                                     ) {
@@ -573,7 +574,7 @@ private fun SpiritInteractionLayer(
                                             contentColor = Color(0xFFE2E8F0)
                                         ),
                                         border = BorderStroke(1.dp, Color(0xFF4A5568)),
-                                        shape = RoundedCornerShape(12.dp),
+                                        shape = RoundedCornerShape(6.dp),
                                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
                                         modifier = Modifier.height(30.dp)
                                     ) {

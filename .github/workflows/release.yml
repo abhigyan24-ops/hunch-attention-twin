@@ -16,7 +16,7 @@ concurrency:
 
 env:
   NODE_VERSION: '22'
-  PYTHON_VERSION: '3.10'
+  PYTHON_VERSION: '3.11'
   JAVA_VERSION: '17'
 
 jobs:
@@ -62,15 +62,7 @@ jobs:
             vscode-ext/package-lock.json
 
       - name: Package versions match the release version
-        shell: bash
-        env:
-          V: ${{ needs.meta.outputs.version }}
-        run: |
-          BASE="${V%%-*}"
-          L="$(node -p "require('./laptop/package.json').version")"
-          E="$(node -p "require('./vscode-ext/package.json').version")"
-          [ "$L" = "$V" ] || { echo "::error file=laptop/package.json::version is $L but release version is $V"; exit 1; }
-          [ "$E" = "$BASE" ] || { echo "::error file=vscode-ext/package.json::version is $E but base version is $BASE"; exit 1; }
+        run: node tools/set-version.mjs --check "${{ needs.meta.outputs.version }}"
 
       - name: Install shared test dependencies
         run: npm ci
@@ -195,7 +187,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p out-browser
-          (cd browser-ext && zip -r "../out-browser/hunch-browser-ext-${{ needs.meta.outputs.version }}.zip" manifest.json options.html options.js content.js domain-classifier.js service-worker.js)
+          (cd browser-ext && zip -r "../out-browser/hunch-browser-ext-${{ needs.meta.outputs.version }}.zip" manifest.json options.html options.js content.js domain-classifier.js service-worker.js icons)
 
       - uses: actions/upload-artifact@v4
         with:
@@ -264,6 +256,11 @@ jobs:
           retention-days: 3
           if-no-files-found: error
 
+  # ------------------------------------------------------------------ macOS app
+  mac:
+    needs: verify
+    uses: ./.github/workflows/mac.yml
+
   # ------------------------------------------------------------------ android
   android:
     needs: [meta, verify]
@@ -326,10 +323,9 @@ jobs:
           : "${ANDROID_KEY_ALIAS:?Missing signing alias}"
           : "${ANDROID_KEY_PASSWORD:?Missing signing key password}"
           chmod +x gradlew
-          BASE="${V%%-*}"
-          IFS=. read -r MA MI PA <<< "$BASE"
           export VERSION_NAME="$V"
-          export VERSION_CODE="${VERSION_CODE:-2}"
+          VERSION_CODE="$(node ../tools/set-version.mjs --code "$V")"
+          export VERSION_CODE
           ./gradlew assembleRelease --no-daemon --stacktrace
 
       - name: Locate, verify and name the APK
@@ -375,18 +371,6 @@ jobs:
           cp "$APK.idsig" "out/$NAME.apk.idsig"
           sha256sum "out/$NAME.apk" > "out/$NAME.apk.sha256"
 
-      - name: Generate verified Play Protect appeal packet
-        if: steps.android_key.outputs.ephemeral == 'false' && needs.meta.outputs.version == '2.0.0'
-        shell: bash
-        env:
-          VT_API_KEY: ${{ secrets.VT_API_KEY }}
-          V: ${{ needs.meta.outputs.version }}
-        run: |
-          python tools/generate_play_protect_appeal.py --apk "out/Hunch-$V.apk"
-          python tools/automate_play_protect_appeal.py --apk "out/Hunch-$V.apk" --skip-browser
-          cat docs/PLAY_PROTECT_APPEAL_SUBMISSION_READY.md >> "$GITHUB_STEP_SUMMARY"
-          cp docs/PLAY_PROTECT_APPEAL_SUBMISSION_READY.md docs/play_protect_appeal_payload.json out/
-
       - name: Remove temporary signing key
         if: always()
         shell: bash
@@ -399,14 +383,12 @@ jobs:
             out/*.apk
             out/*.apk.idsig
             out/*.apk.sha256
-            out/PLAY_PROTECT_APPEAL_SUBMISSION_READY.md
-            out/play_protect_appeal_payload.json
           retention-days: 3
           if-no-files-found: error
 
   # ------------------------------------------------------------------ release (single publisher, tags only)
   release:
-    needs: [meta, desktop, android, vsix]
+    needs: [meta, desktop, mac, android, vsix]
     if: needs.meta.outputs.is_tag == 'true'
     runs-on: ubuntu-latest
     permissions:
@@ -442,12 +424,12 @@ jobs:
           files: |
             artifacts/Hunch-Setup-*.exe
             artifacts/Hunch-Setup-*.exe.blockmap
+            artifacts/Hunch-*-mac-*.dmg
+            artifacts/Hunch-*-mac-*.zip
             artifacts/*.yml
             artifacts/Hunch-*.apk
             artifacts/Hunch-*.apk.idsig
             artifacts/Hunch-*.apk.sha256
             artifacts/dhyan.vsix
             artifacts/hunch-browser-ext-*.zip
-            artifacts/PLAY_PROTECT_APPEAL_SUBMISSION_READY.md
-            artifacts/play_protect_appeal_payload.json
             artifacts/SHA256SUMS.txt

@@ -34,7 +34,10 @@ fun VerdictCard(verdict: ActionVerdict, explanation: String, modifier: Modifier 
 @Composable
 fun ContextChip(label: String, isSelected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     FilterChip(selected = isSelected, onClick = onClick, label = { Text(label) },
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(4.dp),
+        colors = FilterChipDefaults.filterChipColors(
+            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer),
         modifier = modifier.heightIn(min = 48.dp))
 }
 

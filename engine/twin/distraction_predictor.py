@@ -14,6 +14,10 @@ from .ingest.db import Database
 from .logical_day import get_logical_day_key, get_logical_day_start_ts
 
 
+# Focused time an hour of the day needs before it can be called the best one.
+MIN_FOCUS_SECONDS = 5 * 60
+
+
 def _format_hour_12h(hour: int) -> str:
     h = hour % 24
     period = "AM" if h < 12 else "PM"
@@ -77,12 +81,19 @@ class DistractionPredictor:
                 "natural_break": "Natural break",
             }
             primary_trigger = trigger_labels.get(most_common, "Phone pickups")
+        elif is_calibrated:
+            # Enough activity, but no finished streak yet: there is nothing to report.
+            typical_streak = None
+            primary_trigger = None
         else:
-            typical_streak = 28 if is_calibrated else 25
-            primary_trigger = "Phone pickups" if is_calibrated else "Calibrating"
+            typical_streak = 25
+            primary_trigger = "Calibrating"
 
-        minutes_until = max(0, typical_streak - current_streak_minutes)
-        pre_distraction_trigger = bool(is_calibrated and minutes_until <= 3 and current_streak_minutes >= 5 and not in_call)
+        minutes_until = None if typical_streak is None else max(0, typical_streak - current_streak_minutes)
+        pre_distraction_trigger = bool(
+            is_calibrated and minutes_until is not None and minutes_until <= 3
+            and current_streak_minutes >= 5 and not in_call
+        )
 
         # High-risk window calculation from real_activity_buckets
         # One hour cannot be both the best and the worst, so at least two are needed to compare.
@@ -95,9 +106,17 @@ class DistractionPredictor:
             switches = max(1, (row.get("total_app_switches", 0) or 0) + (row.get("total_phone_unlocks", 0) or 0))
             return float(coding / switches)
 
-        best_hour = max(hourly_stats, key=flow_score)["hour_of_day"] if hourly_stats else None
+        # An hour is only named for something that happened in it. Without this, a tie at zero
+        # would pick whichever hour comes first.
+        focus_hours = [h for h in hourly_stats if (h.get("total_coding_s") or 0) >= MIN_FOCUS_SECONDS]
+        best_hour = max(focus_hours, key=flow_score)["hour_of_day"] if focus_hours else None
+        risk_hours = [
+            h for h in hourly_stats
+            if h["hour_of_day"] != best_hour
+            and ((h.get("total_distracted") or 0) > 0 or (h.get("total_phone_unlocks") or 0) > 0)
+        ]
 
-        if hourly_stats and is_calibrated:
+        if risk_hours and is_calibrated:
             # Score risk: high app switches, phone unlocks, or was_distracted
             def risk_score(row: Dict[str, Any]) -> float:
                 distracted = row.get("total_distracted", 0) or 0
@@ -106,13 +125,15 @@ class DistractionPredictor:
                 coding = max(1, (row.get("total_coding_s", 0) or 0) // 60)
                 return float(distracted * 10 + (switches + unlocks * 2) / coding)
 
-            worst_hour = max((h for h in hourly_stats if h["hour_of_day"] != best_hour), key=risk_score)["hour_of_day"]
+            worst_hour = max(risk_hours, key=risk_score)["hour_of_day"]
             next_high_risk = _format_hour_window(worst_hour, (worst_hour + 1) % 24)
         else:
             next_high_risk = "Not enough history yet" if is_calibrated else "Calibrating (30m activity required)"
 
         if in_call:
             human_headline = "Focus countdown paused during active call or meeting."
+        elif is_calibrated and typical_streak is None:
+            human_headline = "Finish a focus streak to see how long you usually focus."
         elif is_calibrated and current_streak_minutes <= 0:
             human_headline = f"You usually stay focused for about {typical_streak} minutes."
         elif is_calibrated:
@@ -136,7 +157,7 @@ class DistractionPredictor:
         }
 
         # 3. Peak Focus Window
-        if hourly_stats and is_calibrated:
+        if best_hour is not None and is_calibrated:
             peak_window_label = _format_hour_window(best_hour, (best_hour + 2) % 24)
             peak_headline = f"Your deepest focus usually happens between {peak_window_label}."
         else:
@@ -259,6 +280,12 @@ class DistractionPredictor:
                 if key in daily_map:
                     daily_map[key]["interruptionsHeld"] += held
                     active_seconds[key] += int(r["coding_active_seconds"] or 0)
+            # Alerts the paired phone held.
+            cur.execute("SELECT arrived_at_ts, count FROM held_notifications WHERE arrived_at_ts >= ?", (start_ts,))
+            for r in cur.fetchall():
+                key = get_logical_day_key(r["arrived_at_ts"])
+                if key in daily_map:
+                    daily_map[key]["interruptionsHeld"] += int(r["count"] or 1)
             # A day with no finished streak still counts its recorded activity, all of it.
             for key, seconds in active_seconds.items():
                 if daily_map[key]["deepWorkMinutes"] == 0:
@@ -294,4 +321,5 @@ class DistractionPredictor:
             "humanSummaryHeadline": human_headline,
             "sleepFocusInsight": sleep_insight,
             "days": ordered_days,
+            "interruptionsHeld": sum(day["interruptionsHeld"] for day in ordered_days),
         }

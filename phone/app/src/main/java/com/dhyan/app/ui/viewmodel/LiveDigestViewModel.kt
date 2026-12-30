@@ -350,7 +350,7 @@ internal fun sendTestAlert(context: Context) {
         context,
         NotifCollector.TEST_CHANNEL_ID
     )
-        .setSmallIcon(android.R.drawable.ic_dialog_info)
+        .setSmallIcon(com.dhyan.app.R.drawable.ic_stat_hunch)
         .setContentTitle("Hunch test alert")
         .setContentText("During a focus session this alert is held until the session ends.")
         .setPriority(NotificationCompat.PRIORITY_HIGH)

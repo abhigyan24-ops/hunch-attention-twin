@@ -1,8 +1,12 @@
 package com.dhyan.app.ui.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import com.dhyan.app.ui.model.HunchMode
 
 private fun scheme(p: DhyanPalette, dark: Boolean): ColorScheme {
     val base = if (dark) darkColorScheme() else lightColorScheme()
@@ -25,12 +29,29 @@ private fun scheme(p: DhyanPalette, dark: Boolean): ColorScheme {
     )
 }
 
-@Composable
-fun DhyanTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = scheme(if (darkTheme) DarkPalette else LightPalette, darkTheme),
-        typography = DhyanTypography,
-        shapes = DhyanShapes,
-        content = content
+/** The lamp colour of the display, which follows the mode. */
+val LocalLamp = staticCompositionLocalOf { Color(0xFF75F9DF) }
+
+private fun ColorScheme.forMode(mode: HunchMode, dark: Boolean): ColorScheme {
+    if (mode == HunchMode.STANDARD || mode == HunchMode.AUTO) return this
+    val accent = if (dark) mode.accent else mode.lightAccent
+    val container = lerp(surface, accent, if (dark) .18f else .12f)
+    return copy(
+        primary = accent, onPrimary = if (dark) Color(0xFF0B0D10) else Color.White,
+        primaryContainer = container, onPrimaryContainer = if (dark) accent else mode.lightAccent,
+        surfaceTint = accent
     )
+}
+
+@Composable
+fun DhyanTheme(darkTheme: Boolean = true, mode: HunchMode = HunchMode.STANDARD, content: @Composable () -> Unit) {
+    val lamp = if (mode == HunchMode.STANDARD || mode == HunchMode.AUTO) Color(0xFF75F9DF) else mode.accent
+    CompositionLocalProvider(LocalLamp provides lamp) {
+        MaterialTheme(
+            colorScheme = scheme(if (darkTheme) DarkPalette else LightPalette, darkTheme).forMode(mode, darkTheme),
+            typography = DhyanTypography,
+            shapes = DhyanShapes,
+            content = content
+        )
+    }
 }

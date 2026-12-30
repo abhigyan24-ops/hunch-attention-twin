@@ -54,7 +54,7 @@ fun BayesianCurveCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(6.dp))
             .background(SurfaceCard)
             .padding(16.dp)
     ) {
@@ -98,7 +98,7 @@ fun BayesianCurveCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(8.dp))
+                .clip(RoundedCornerShape(6.dp))
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                 .padding(10.dp),
             horizontalArrangement = Arrangement.SpaceBetween

@@ -85,7 +85,7 @@ test('exact taxonomy and starter maps', () => {
   const c = read('categories.json');
   assert.deepEqual(c.categories, 'coding docs communication social video short_video games shopping news music learning utility system unknown'.split(' '));
   assert.deepEqual(c.surfaces, 'feed shorts watch chat editor other'.split(' '));
-  for (const map of ['androidPackages','windowsProcesses','domains']) { assert.ok(Object.keys(c[map]).length); for (const value of Object.values(c[map])) assert.ok(c.categories.includes(value)); }
+  for (const map of ['androidPackages','windowsProcesses','macProcesses','domains']) { assert.ok(Object.keys(c[map]).length); for (const value of Object.values(c[map])) assert.ok(c.categories.includes(value)); }
   assert.ok(c.androidPackageNotes.every(note => note.verify === true));
 });
 test('all 20 Appendix A rows, symbols, units, ranges, and priors preserved', () => {
@@ -138,7 +138,8 @@ test('root config files keep the expected ignore rules, versions and scripts', (
   const text = p => fs.readFileSync(path.join(root,p),'utf8');
   const ignore = text('.gitignore').split(/\r?\n/);
   for (const pattern of ['node_modules/','dist/','out/','build/','.gradle/','.kotlin/','.idea/','local.properties','*.apk','.env','.env.*','!.env.example','*.log','tools/dataset/out/*.raw']) assert.ok(ignore.includes(pattern));
-  assert.equal(text('.env.example').replace(/\r\n/g,'\n'),'OPENAI_API_KEY=\nOPENAI_MODEL=\nRELAY_URL=\n');
+  // The example may show defaults, but never a value for anything secret.
+  assert.doesNotMatch(text('.env.example'),/(KEY|TOKEN|PASSWORD|SECRET|LINK)[ \t]*=[ \t]*\S/);
   assert.equal(text('core-spec/SCHEMA_VERSION'),'1.1.0');
   const pkg=JSON.parse(text('package.json'));assert.equal(pkg.type,'module');
   assert.equal(pkg.scripts.test,'node --test tools/test/*.test.mjs');

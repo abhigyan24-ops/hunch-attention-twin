@@ -1,8 +1,13 @@
 {
   "manifest_version": 3,
   "name": "Hunch",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Tells the Hunch desktop app what kind of page is open, never which one, and helps you leave distracting pages.",
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
   "permissions": [
     "tabs",
     "storage"

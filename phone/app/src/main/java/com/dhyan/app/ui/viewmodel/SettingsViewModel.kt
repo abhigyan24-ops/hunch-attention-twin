@@ -92,6 +92,10 @@ class SettingsViewModel(
         }
     }
 
+    fun changeRelayUrl(url: String) {
+        syncManager?.changeRelayUrl(url)
+    }
+
     fun startPairing(code: String, url: String) {
         syncManager?.startPairing(code, url)
     }
@@ -260,9 +264,13 @@ class SettingsViewModel(
             syncManager?.unpair()
             database.clearAllTables()
             DhyanApplication.episodeRuntime?.store?.clear()
-            SimulateViewModel.personaStoreCache.clear()
             PrivacyLedgerManager.getInstance(context).resetToday()
             PocketParkManager.getInstance(context).clearAll()
+            // Text shared to the desk and waiting to be sent, and the pet's record of dismissals.
+            for (name in listOf("hunch_desk_queue", "dhyan_pet_telemetry", "hunch_helpers",
+                "hunch_phantom_prefs", "hunch_audio_trigger_prefs")) {
+                context.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear().commit()
+            }
             DeviceIdProvider.resetDeviceId(context)
             loadVips()
             _uiState.value = _uiState.value.copy(wiped = true)

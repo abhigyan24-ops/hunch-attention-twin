@@ -1,5 +1,11 @@
 package com.dhyan.app.ui.settings
 
+import androidx.compose.material3.MaterialTheme
+import com.dhyan.app.helpers.Helper
+import com.dhyan.app.helpers.SmartHelpers
+import com.dhyan.app.BuildConfig
+import com.dhyan.app.sync.LaptopFinder
+import com.dhyan.app.sync.RelayEndpoint
 import com.dhyan.app.vault.RecoveryVaultControls
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -43,7 +49,7 @@ fun SettingsBottomSheet(viewModel: SettingsViewModel, onDismiss: () -> Unit) {
         onDismissRequest = viewModel::dismissLiveDialog,
         title = { Text("Enable live holds?") },
         text = { Text("Live mode may hold alerts even outside a focus session. Try Dry run first to see what it would do.") },
-        confirmButton = { Button(onClick = viewModel::confirmLiveMode) { Text("Enable live") } },
+        confirmButton = { Button(shape = MaterialTheme.shapes.small, onClick = viewModel::confirmLiveMode) { Text("Enable live") } },
         dismissButton = { TextButton(onClick = viewModel::dismissLiveDialog) { Text("Keep current mode") } }
     )
 
@@ -53,7 +59,7 @@ fun SettingsBottomSheet(viewModel: SettingsViewModel, onDismiss: () -> Unit) {
         text = { Text("Alerts still waiting are shown first. Then Hunch deletes its history, trusted senders, parked thoughts, what it learned and the laptop pairing from this phone. This cannot be undone. Your settings stay as they are, and the laptop keeps its own data.") },
         confirmButton = {
             Button(
-                onClick = {
+                shape = MaterialTheme.shapes.small, onClick = {
                     viewModel.wipeAndResetMyData(context)
                     showResetDialog = false
                 },
@@ -114,8 +120,19 @@ fun SettingsBottomSheet(viewModel: SettingsViewModel, onDismiss: () -> Unit) {
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
                     Text("These need the accessibility service, which is off.", style = MaterialTheme.typography.bodyMedium)
-                    OutlinedButton(onClick = { permissionDisclosure = true }) { Text("Turn it on") }
+                    OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { permissionDisclosure = true }) { Text("Turn it on") }
                 }
+            }
+            SettingsCard("Helpers") {
+                Helper.entries.forEach { helper ->
+                    var on by remember { mutableStateOf(SmartHelpers.enabled(context, helper)) }
+                    SettingSwitch(helper.title, helper.description, on) {
+                        on = it
+                        SmartHelpers.setEnabled(context, helper, it)
+                    }
+                }
+                Text("Hunch stays quiet while you are on a call.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             SettingsCard("Break times") {
                 Text("Outside sessions, alerts kept for a break come back at these intervals.",
@@ -154,7 +171,7 @@ fun SettingsBottomSheet(viewModel: SettingsViewModel, onDismiss: () -> Unit) {
                 Text("Everything Hunch knows is stored on this phone, and on your laptop if you paired one.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedButton(
-                    onClick = { showResetDialog = true },
+                    shape = MaterialTheme.shapes.small, onClick = { showResetDialog = true },
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
                 ) {
@@ -173,7 +190,7 @@ fun SettingsBottomSheet(viewModel: SettingsViewModel, onDismiss: () -> Unit) {
                 Text("Test alert", style = MaterialTheme.typography.titleMedium)
                 Text("Start a focus session, then send one. It should wait in the Focus tab until the session ends.",
                     style = MaterialTheme.typography.bodySmall)
-                OutlinedButton(onClick = { sendTestAlert(context) }) { Text("Send test alert") }
+                OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { sendTestAlert(context) }) { Text("Send test alert") }
             }
             SettingsCard(stringResource(R.string.about_title)) {
                 Text(HunchBrand.PRODUCT_NAME, style = MaterialTheme.typography.titleMedium)
@@ -198,7 +215,10 @@ fun CrossDeviceSyncSection(viewModel: SettingsViewModel) {
     val paired by viewModel.hasStoredCredentials.collectAsState()
     val session by viewModel.activeDeclaredSession.collectAsState()
     val commands by viewModel.recentCommands.collectAsState()
-    var url by remember(relay) { mutableStateOf(relay) }
+    // The loopback default is only useful to developers.
+    var url by remember(relay) {
+        mutableStateOf(if (relay.startsWith("ws://127.") || relay.startsWith("ws://10.0.2.2")) "" else RelayEndpoint.forDisplay(relay))
+    }
     var code by remember { mutableStateOf("") }
     var unpair by remember { mutableStateOf(false) }
     var details by remember { mutableStateOf(false) }
@@ -216,8 +236,8 @@ fun CrossDeviceSyncSection(viewModel: SettingsViewModel) {
             Text(sas.sasDigits.replace(" ", "").chunked(3).joinToString(" "), style = MaterialTheme.typography.headlineLarge)
             Text("Confirm only if both codes match.", style = MaterialTheme.typography.bodyMedium)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = viewModel::rejectSas) { Text("Codes differ") }
-                Button(onClick = viewModel::confirmSas) { Text("Codes match") }
+                OutlinedButton(shape = MaterialTheme.shapes.small, onClick = viewModel::rejectSas) { Text("Codes differ") }
+                Button(shape = MaterialTheme.shapes.small, onClick = viewModel::confirmSas) { Text("Codes match") }
             }
         }
         val pairingActive = status is SyncUiStatus.Joining || status is SyncUiStatus.WaitingOffer ||
@@ -229,12 +249,24 @@ fun CrossDeviceSyncSection(viewModel: SettingsViewModel) {
                 Text(if (showPairingSheet) "Hide" else "Pair a laptop")
             }
             if (showPairingSheet) {
-                OutlinedTextField(url, { url = it }, label = { Text("Relay address") },
+                // Nobody has to type an address: ask the Wi-Fi until the laptop that is waiting answers.
+                LaunchedEffect(Unit) {
+                    while (url.isBlank()) {
+                        LaptopFinder.findForPairing()?.let { if (url.isBlank()) url = RelayEndpoint.forDisplay(it) }
+                        kotlinx.coroutines.delay(2_000)
+                    }
+                }
+                Text(if (url.isBlank()) "Looking for your laptop..." else "Found the laptop. Enter the code it shows.")
+                Text("On the laptop, open Connect and choose Pair a phone. Both must be on the same Wi-Fi.",
+                    style = MaterialTheme.typography.bodyMedium)
+                OutlinedTextField(url, { url = it }, label = { Text("Laptop address, filled in when found") },
                     modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(code, { if (it.length <= 6) code = it.uppercase(Locale.ROOT) },
                     label = { Text("Six-character pairing code") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                Button(modifier = Modifier.fillMaxWidth(), enabled = code.length == 6 && url.isNotBlank(),
-                    onClick = { viewModel.startPairing(code.trim(), url.trim()); code = "" }) { Text("Pair laptop") }
+                val target = RelayEndpoint.fromInput(url)
+                Button(modifier = Modifier.fillMaxWidth(),
+                    enabled = code.length == 6 && RelayEndpoint.isAllowed(target, BuildConfig.DEBUG),
+                    onClick = { viewModel.startPairing(code.trim(), target); code = "" }) { Text("Pair laptop") }
             }
         }
         if (paired) TextButton(onClick = { unpair = true }) { Text("Unpair laptop") }
@@ -245,7 +277,15 @@ fun CrossDeviceSyncSection(viewModel: SettingsViewModel) {
         }
         TextButton(onClick = { details = !details }) { Text(if (details) "Hide details" else "Connection details") }
         if (details) {
-            Text(relay, style = MaterialTheme.typography.bodySmall)
+            if (paired) {
+                OutlinedTextField(url, { url = it }, label = { Text("Laptop address") },
+                    modifier = Modifier.fillMaxWidth(), singleLine = true)
+                val target = RelayEndpoint.fromInput(url)
+                TextButton(enabled = target != relay && RelayEndpoint.isAllowed(target, BuildConfig.DEBUG),
+                    onClick = { viewModel.changeRelayUrl(target) }) { Text("Use this address") }
+            } else {
+                Text(relay, style = MaterialTheme.typography.bodySmall)
+            }
             (status as? SyncUiStatus.Connected)?.let { Text("Last event received: ${it.peerLastSeq}", style = MaterialTheme.typography.bodySmall) }
             Text("Recent remote commands", style = MaterialTheme.typography.titleSmall)
             if (commands.isEmpty()) Text("No remote commands received.", style = MaterialTheme.typography.bodySmall)

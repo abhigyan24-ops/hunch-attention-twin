@@ -60,6 +60,8 @@ import kotlinx.coroutines.launch
  * Bridges Pairing, Session, Data Engine, Command Dispatcher, and ContextFuser.
  */
 class SyncManager(
+    private val nextDeskItem: () -> com.dhyan.app.share.SharedDeskItem? = { null },
+    private val deskDelivered: (String) -> Unit = {},
     private val db: DhyanDatabase,
     val phoneControl: PhoneControl,
     private val scope: CoroutineScope = CoroutineScope(Dispatchers.IO),
@@ -174,8 +176,8 @@ class SyncManager(
         observePairingOutcomes()
     }
 
-    private suspend fun loadStoredCredentialsAndConnect() {
-        val savedUrl = settingsDao.get("sync_relay_url")
+    private suspend fun loadStoredCredentialsAndConnect(override: String? = null) {
+        val savedUrl = override ?: settingsDao.get("sync_relay_url")
         if (!savedUrl.isNullOrBlank()) {
             _relayUrl.value = savedUrl
         }
@@ -216,7 +218,8 @@ class SyncManager(
     private suspend fun initializeSession(pk: ByteArray, sidHex: String, url: String) = initializationMutex.withLock {
         if (initializedSid == sidHex && relayClient != null) return@withLock
         val isLoopback = url.startsWith("ws://127.0.0.1") || url.startsWith("ws://localhost") || url.startsWith("ws://10.0.2.2")
-        if (url.startsWith("ws://", ignoreCase = true) && !isLoopback) {
+        val isLan = url.startsWith("ws://") && RelayEndpoint.isAllowed(url, false)
+        if (url.startsWith("ws://", ignoreCase = true) && !isLoopback && !isLan) {
             throw IllegalArgumentException("Cleartext WebSocket is prohibited for non-loopback endpoints. Use wss://")
         }
         relayClient?.disconnect()
@@ -289,6 +292,8 @@ class SyncManager(
                         engine.sendStateSnapshot(it, heldItemsView.currentHeldItems().size)
                     }
                     if (ticks % 30L == 0L) client.sendPing()
+                    // Sent again every few seconds until the laptop says it has it.
+                    if (ticks % 5L == 1L) sendNextDeskItem(client)
                     val silent = System.currentTimeMillis() - client.lastPeerFrameMs > 30_000L
                     if (silent && !peerSilent) eventStore.append("gap", "system",
                         mapOf("deviceFrom" to "laptop", "deviceTo" to "phone", "reason" to "peer_silent"), System.currentTimeMillis())
@@ -311,10 +316,48 @@ class SyncManager(
         startActuationMirroring(dispatcher)
 
         client.connect()
+        mirrorJobs.add(scope.launch { followLaptop(client, pk, sidHex, url) })
+    }
+
+    /** The laptop's address changes now and then. While the link is down, look for it and move over by itself. */
+    private suspend fun followLaptop(client: RelayClient, pk: ByteArray, sidHex: String, url: String) {
+        if (!url.startsWith("ws://") || !RelayEndpoint.isPrivateLan(java.net.URI(url).host.orEmpty())) return
+        var wait = 10_000L
+        while (true) {
+            delay(wait)
+            if (client.state.value is SessionState.Connected) {
+                wait = 10_000L
+                continue
+            }
+            val found = LaptopFinder.findPaired(sidHex, pk)
+            if (found != null && found != url) {
+                changeRelayUrl(found)
+                return
+            }
+            // Away from home there is nothing to find, so ask less and less often.
+            wait = (wait * 2).coerceAtMost(300_000L)
+        }
+    }
+
+    private fun sendNextDeskItem(client: RelayClient) {
+        val item = nextDeskItem() ?: return
+        client.sendEncrypted("desk_item", RelayClient.serializeJson(mapOf(
+            "id" to item.id,
+            "itemType" to item.itemType,
+            "content" to item.rawText.take(com.dhyan.app.share.ShareToDeskManager.MAX_TEXT),
+            "title" to item.title?.take(1024),
+            "createdTs" to item.createdAtMillis,
+        )))
     }
 
     private suspend fun handleIncomingSessionMessage(type: String, bodyJson: String) {
         when (type) {
+            "desk_ack" -> {
+                val parsed = JsonReader.parse(bodyJson) as? Map<*, *> ?: return
+                (parsed["id"] as? String)?.let(deskDelivered)
+                relayClient?.let(::sendNextDeskItem)
+            }
+
             "state" -> {
                 val parsed = JsonReader.parse(bodyJson) as? Map<*, *> ?: return
                 val lStateStr = parsed["laptopState"] as? String ?: "offline"
@@ -389,7 +432,22 @@ class SyncManager(
         }
     }
 
+    /** The laptop's address on the Wi-Fi can change. Reconnects to the new one without pairing again. */
+    fun changeRelayUrl(url: String) {
+        if (!RelayEndpoint.isAllowed(url, com.dhyan.app.BuildConfig.DEBUG)) return
+        setRelayUrl(url)
+        scope.launch {
+            initializationMutex.withLock {
+                relayClient?.disconnect()
+                relayClient = null
+                initializedSid = null
+            }
+            loadStoredCredentialsAndConnect(url)
+        }
+    }
+
     fun startPairing(code: String, url: String = _relayUrl.value) {
+        if (!RelayEndpoint.isAllowed(url, com.dhyan.app.BuildConfig.DEBUG)) return
         setRelayUrl(url)
         pairingController.startPairing(code, url)
     }

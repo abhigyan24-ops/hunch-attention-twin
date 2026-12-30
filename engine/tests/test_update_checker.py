@@ -1,6 +1,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
+from pathlib import Path
 from engine.twin.api.app import app, compare_semver, parse_semver, ENGINE_VERSION
 
 
@@ -47,15 +48,16 @@ def test_v1_health_reports_v2(client):
     data = res.json()
     assert data["status"] == "ok"
     assert data["service"] == "hunch-engine"
-    assert data["version"] == "2.0.0"
-    assert ENGINE_VERSION == "2.0.0"
+    released = (Path(__file__).parents[2] / "VERSION").read_text().strip()
+    assert data["version"] == released
+    assert ENGINE_VERSION == released
 
 
 def test_system_update_check_endpoint(client):
     res = client.get("/v1/system/update-check")
     assert res.status_code == 200
     data = res.json()
-    assert data["currentVersion"] == "2.0.0"
+    assert data["currentVersion"] == ENGINE_VERSION
     assert "updateAvailable" in data
     assert isinstance(data["updateAvailable"], bool)
     assert "downloadUrl" in data

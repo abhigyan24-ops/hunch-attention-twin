@@ -133,8 +133,25 @@ def switches_before(events: Sequence[Dict[str, Any]], ts: int, minutes: int = 15
     )
 
 
+def phone_activity_before(phone_events: Sequence[Dict[str, Any]], ts: int, minutes: int = 15) -> Dict[str, int]:
+    """Phone pickups and alerts in the window, from events the paired phone sent."""
+    counts = {"unlock": 0, "pickup": 0, "notif_posted": 0}
+    for e in phone_events:
+        kind = e.get("event_type")
+        if kind in counts and ts - minutes * MINUTE_MS < int(e["ts"]) <= ts:
+            counts[kind] += 1
+    # One unlock can be reported as both a pickup and an unlock.
+    return {
+        "unlocks_last_15m": max(counts["unlock"], counts["pickup"]),
+        "notifications_last_15m": counts["notif_posted"],
+    }
+
+
 def training_rows(
-    streak: Streak, events: Sequence[Dict[str, Any]], sleep_minutes: float = 480.0
+    streak: Streak,
+    events: Sequence[Dict[str, Any]],
+    sleep_minutes: float = 480.0,
+    phone_events: Sequence[Dict[str, Any]] = (),
 ) -> List[Tuple[Dict[str, Any], bool]]:
     """One row per five-minute step of a streak: did focus end in this step?
 
@@ -162,6 +179,7 @@ def training_rows(
                 "mins_since_last_break": k * STEP_MINUTES,
                 "switches_last_15m": switches_before(events, at),
                 "last_night_sleep_mins": sleep_minutes,
+                **phone_activity_before(phone_events, at),
             },
             distracted,
         ))

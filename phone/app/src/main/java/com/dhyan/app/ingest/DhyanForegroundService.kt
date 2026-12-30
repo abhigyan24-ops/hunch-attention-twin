@@ -38,6 +38,7 @@ class DhyanForegroundService : Service() {
     private lateinit var usageCollector: UsageCollector
     private lateinit var screenReceiver: ScreenReceiver
     private var screenReceiverRegistered = false
+    private lateinit var helpers: com.dhyan.app.helpers.SmartHelpers
 
     companion object {
         private const val CHANNEL_ID   = "dhyan_service"
@@ -56,6 +57,9 @@ class DhyanForegroundService : Service() {
             startForeground(NOTIF_ID, buildForegroundNotification())
         }
 
+        helpers = com.dhyan.app.helpers.SmartHelpers(this)
+        helpers.start()
+
         // Start usage poller
         usageCollector = UsageCollector(this)
         usageCollector.onWindow = { appCat, surface, durationMin, ts ->
@@ -68,6 +72,7 @@ class DhyanForegroundService : Service() {
         screenReceiver = ScreenReceiver()
         screenReceiver.onScreenEvent = { kind, ts ->
             onScreenEvent(kind, ts)
+            helpers.onScreenEvent(kind, ts)
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             registerReceiver(screenReceiver, ScreenReceiver.intentFilter(),
@@ -89,6 +94,7 @@ class DhyanForegroundService : Service() {
 
     override fun onDestroy() {
         usageCollector.stop()
+        helpers.stop()
         if (screenReceiverRegistered) {
             try { unregisterReceiver(screenReceiver) } catch (_: Exception) {}
             screenReceiverRegistered = false
@@ -184,7 +190,7 @@ class DhyanForegroundService : Service() {
         return builder
             .setContentTitle(getString(R.string.notif_title))
             .setContentText(getString(R.string.notif_text))
-            .setSmallIcon(android.R.drawable.ic_menu_info_details)
+            .setSmallIcon(com.dhyan.app.R.drawable.ic_stat_hunch)
             .setOngoing(true)
             .build()
     }

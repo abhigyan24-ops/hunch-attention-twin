@@ -1,16 +1,15 @@
 package com.dhyan.app.ui
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import com.dhyan.app.ui.settings.SettingsBottomSheet
 import com.dhyan.app.ui.tabs.*
 import com.dhyan.app.ui.components.FloatingCapsuleNavBar
+import com.dhyan.app.ui.components.uiPrefs
 import com.dhyan.app.R
 import androidx.compose.ui.res.stringResource
 
@@ -32,10 +31,6 @@ fun DhyanMainScreen() {
             @Suppress("UNCHECKED_CAST")
             override fun <T : androidx.lifecycle.ViewModel> create(modelClass: Class<T>): T {
                 val model: androidx.lifecycle.ViewModel = when (modelClass) {
-                    com.dhyan.app.ui.viewmodel.SimulateViewModel::class.java ->
-                        com.dhyan.app.ui.viewmodel.SimulateViewModel(
-                            db.appLabelDao(), ownStore = { com.dhyan.app.DhyanApplication.episodeRuntime?.store }
-                        )
                     com.dhyan.app.ui.viewmodel.LiveDigestViewModel::class.java ->
                         com.dhyan.app.ui.viewmodel.LiveDigestViewModel(
                             db.heldNotifDao(), db.decisionDao(), db.feedbackDao(),
@@ -62,17 +57,25 @@ fun DhyanMainScreen() {
             }
         })
     }
-    val simulate = remember(provider) { provider[com.dhyan.app.ui.viewmodel.SimulateViewModel::class.java] }
     val live = remember(provider) { provider[com.dhyan.app.ui.viewmodel.LiveDigestViewModel::class.java] }
     val insights = remember(provider) { provider[com.dhyan.app.ui.viewmodel.InsightsViewModel::class.java] }
     val settings = remember(provider) { provider[com.dhyan.app.ui.viewmodel.SettingsViewModel::class.java] }
+    var welcomed by remember { mutableStateOf(uiPrefs(context).getBoolean("welcomed", false)) }
+    if (!welcomed) {
+        WelcomeScreen {
+            uiPrefs(context).edit().putBoolean("welcomed", true).apply()
+            welcomed = true
+        }
+        return
+    }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
                 title = { Column {
                     Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge)
-                    Text(stringResource(R.string.brand_descriptor), style = MaterialTheme.typography.bodySmall,
+                    Text(greeting(java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)),
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } },
                 actions = {
@@ -91,35 +94,16 @@ fun DhyanMainScreen() {
         Box(Modifier.fillMaxSize().padding(insets)) {
             when (selectedTab) {
                 0 -> LiveDigestTab(viewModel = live)
-                1 -> InsightsTab(viewModel = insights)
-                else -> SimulateTab(viewModel = simulate)
+                else -> InsightsTab(viewModel = insights)
             }
         }
     }
     if (settingsOpen) SettingsBottomSheet(viewModel = settings, onDismiss = { settingsOpen = false })
 }
 
-@Composable
-private fun DestinationMark(index: Int) {
-    val color = LocalContentColor.current
-    Canvas(Modifier.size(24.dp)) {
-        val stroke = 2.dp.toPx()
-        when (index) {
-            0 -> {
-                drawCircle(color, radius = size.minDimension * 0.38f, style = Stroke(stroke))
-                drawCircle(color, radius = size.minDimension * 0.12f)
-            }
-            2 -> {
-                drawRoundRect(color, cornerRadius = androidx.compose.ui.geometry.CornerRadius(5.dp.toPx()),
-                    style = Stroke(stroke))
-                drawLine(color, androidx.compose.ui.geometry.Offset(size.width * .25f, size.height * .5f),
-                    androidx.compose.ui.geometry.Offset(size.width * .75f, size.height * .5f), stroke)
-            }
-            1 -> repeat(3) { bar ->
-                val x = (bar + 1) * size.width / 4
-                drawLine(color, androidx.compose.ui.geometry.Offset(x, size.height * .85f),
-                    androidx.compose.ui.geometry.Offset(x, size.height * (.65f - bar * .22f)), stroke)
-            }
-        }
-    }
+internal fun greeting(hour: Int): String = when (hour) {
+    in 5..11 -> "Good morning"
+    in 12..16 -> "Good afternoon"
+    in 17..21 -> "Good evening"
+    else -> "Late night. Be kind to yourself."
 }

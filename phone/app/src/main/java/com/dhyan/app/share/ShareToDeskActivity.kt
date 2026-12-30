@@ -13,14 +13,16 @@ class ShareToDeskActivity : Activity() {
             val text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString() ?: return
             val title = (intent.getCharSequenceExtra(Intent.EXTRA_SUBJECT)
                 ?: intent.getCharSequenceExtra(Intent.EXTRA_TITLE))?.toString()?.take(1024)
-            val item = if (text.length <= 16_384) {
+            val item = if (text.length <= ShareToDeskManager.MAX_TEXT) {
                 ShareToDeskManager.parseIncomingShare(text, title, System.currentTimeMillis())
             } else null
             val manager = ShareToDeskManager(applicationContext)
             val saved = item != null && manager.save(item)
-            if (saved) manager.scheduleSync()
-            Toast.makeText(this, if (saved) "Saved to Hunch Desk — queued for delivery"
-                else "Could not save shared text", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, when {
+                saved -> "Saved. It reaches your laptop when the two are connected."
+                text.length > ShareToDeskManager.MAX_TEXT -> "That is too long to send to Hunch Desk"
+                else -> "Could not save shared text"
+            }, Toast.LENGTH_SHORT).show()
         } finally {
             finish()
         }
