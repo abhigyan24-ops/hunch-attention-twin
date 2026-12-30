@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed: phone could not connect
+- The computer could offer the address of a VirtualBox or other virtual adapter, which a phone cannot reach.
+- The phone kept the address from a failed attempt and stopped searching. It now searches again, uses only an address it can connect to, and leaves a typed address alone.
+
 ### Fixed: found in review
 - A hosted relay closed the link when the phone sent something to the desk.
 - A malformed request could stop browser extensions from asking to connect until a restart.

@@ -4,7 +4,10 @@ import com.dhyan.app.personas.json.JsonReader
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
+import java.net.InetSocketAddress
 import java.net.NetworkInterface
+import java.net.Socket
+import java.net.URI
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.Base64
@@ -43,6 +46,23 @@ object LaptopFinder {
         return "ws://$host:$port/ws"
     }
 
+    /**
+     * A computer can answer from an adapter the phone cannot reach, such as one belonging to a virtual machine,
+     * so an address counts only once a connection to it opens.
+     */
+    fun reachable(url: String): Boolean = runCatching {
+        val uri = URI(url)
+        Socket().use { it.connect(InetSocketAddress(uri.host, uri.port), 700) }
+        true
+    }.getOrDefault(false)
+
+    /**
+     * What the address field should hold after a search. Anything the person typed stays. A saved address from
+     * an earlier try is replaced by one that answers now, but a hosted server's address is left alone.
+     */
+    fun fill(current: String, typed: Boolean, found: String?): String =
+        if (typed || found == null || current.startsWith("wss://")) current else RelayEndpoint.forDisplay(found)
+
     /** A laptop that is waiting for a new phone. */
     suspend fun findForPairing(): String? = ask(null) { """{"hunch":1,"find":"pair"}""" }
 
@@ -67,6 +87,7 @@ object LaptopFinder {
                     val packet = DatagramPacket(buffer, buffer.size)
                     socket.receive(packet)
                     found = accept(String(packet.data, 0, packet.length), packet.address.hostAddress.orEmpty(), key, nonce)
+                        ?.takeIf(::reachable)
                 }
                 found
             }

@@ -60,7 +60,7 @@ export function ConnectTab({ data }: { data: UiSnapshot | null }) {
           </>
         )}
         {pairing?.code && addresses.length > 0 && (
-          <p>On your phone, enter <strong className="code">{addresses[0].split(':')[0]}</strong> as the laptop address. {IS_MAC ? 'If macOS asks, allow Hunch to accept incoming connections.' : 'If Windows asks, allow Hunch on private networks. If the phone cannot connect, set this Wi-Fi to Private in Windows network settings.'}</p>
+          <p>On your phone, enter <strong className="code">{addresses.map((a) => a.split(':')[0]).join(' or ')}</strong> as the laptop address. {IS_MAC ? 'If macOS asks, allow Hunch to accept incoming connections.' : 'If Windows asks, allow Hunch on private networks. If the phone cannot connect, set this Wi-Fi to Private in Windows network settings.'}</p>
         )}
         {paired && addresses.length > 0 && data?.sync?.status !== 'connected' && (
           <p className="muted">This computer’s address is {addresses.map((a) => a.split(':')[0]).join(' or ')}. If your phone shows a different one, change it there.</p>

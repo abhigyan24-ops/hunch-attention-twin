@@ -1,6 +1,8 @@
 package com.dhyan.app.sync
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -21,5 +23,22 @@ class LaptopFinderTest {
         assertNull(LaptopFinder.accept(signed, "192.168.1.20", ByteArray(32), nonce))
         assertNull(LaptopFinder.accept("""{"hunch":1,"here":47823}""", "192.168.1.20", key, nonce))
         assertNull(LaptopFinder.accept("junk", "192.168.1.20", null, nonce))
+    }
+
+    @Test fun anAddressCountsOnlyIfAConnectionOpens() {
+        val server = java.net.ServerSocket(0, 1, java.net.InetAddress.getByName("127.0.0.1"))
+        val url = "ws://127.0.0.1:${server.localPort}/ws"
+        assertTrue(LaptopFinder.reachable(url))
+        server.close()
+        assertFalse(LaptopFinder.reachable(url))
+    }
+
+    @Test fun aSearchReplacesAStaleAddressButNeverATypedOne() {
+        val found = "ws://192.168.1.20:47823/ws"
+        assertEquals("192.168.1.20", LaptopFinder.fill("", false, found))
+        assertEquals("192.168.1.20", LaptopFinder.fill("192.168.56.1", false, found))
+        assertEquals("192.168.1.9", LaptopFinder.fill("192.168.1.9", true, found))
+        assertEquals("wss://relay.example/ws", LaptopFinder.fill("wss://relay.example/ws", false, found))
+        assertEquals("192.168.56.1", LaptopFinder.fill("192.168.56.1", false, null))
     }
 }

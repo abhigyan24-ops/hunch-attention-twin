@@ -220,6 +220,8 @@ fun CrossDeviceSyncSection(viewModel: SettingsViewModel) {
         mutableStateOf(if (relay.startsWith("ws://127.") || relay.startsWith("ws://10.0.2.2")) "" else RelayEndpoint.forDisplay(relay))
     }
     var code by remember { mutableStateOf("") }
+    var typed by remember { mutableStateOf(false) }
+    var found by remember { mutableStateOf(false) }
     var unpair by remember { mutableStateOf(false) }
     var details by remember { mutableStateOf(false) }
     if (unpair) AlertDialog(onDismissRequest = { unpair = false }, title = { Text("Unpair laptop?") },
@@ -251,15 +253,27 @@ fun CrossDeviceSyncSection(viewModel: SettingsViewModel) {
             if (showPairingSheet) {
                 // Nobody has to type an address: ask the Wi-Fi until the laptop that is waiting answers.
                 LaunchedEffect(Unit) {
-                    while (url.isBlank()) {
-                        LaptopFinder.findForPairing()?.let { if (url.isBlank()) url = RelayEndpoint.forDisplay(it) }
-                        kotlinx.coroutines.delay(2_000)
+                    found = false
+                    while (!found && !typed) {
+                        val answer = LaptopFinder.findForPairing()
+                        if (answer != null && !typed) {
+                            url = LaptopFinder.fill(url, typed, answer)
+                            found = true
+                        } else {
+                            kotlinx.coroutines.delay(2_000)
+                        }
                     }
                 }
-                Text(if (url.isBlank()) "Looking for your laptop..." else "Found the laptop. Enter the code it shows.")
+                Text(
+                    when {
+                        found && !typed -> "Found the laptop. Enter the code it shows."
+                        url.isBlank() -> "Looking for your laptop..."
+                        else -> "Enter the code the laptop shows."
+                    },
+                )
                 Text("On the laptop, open Connect and choose Pair a phone. Both must be on the same Wi-Fi.",
                     style = MaterialTheme.typography.bodyMedium)
-                OutlinedTextField(url, { url = it }, label = { Text("Laptop address, filled in when found") },
+                OutlinedTextField(url, { url = it; typed = true }, label = { Text("Laptop address, filled in when found") },
                     modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(code, { if (it.length <= 6) code = it.uppercase(Locale.ROOT) },
                     label = { Text("Six-character pairing code") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
