@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added: scan to pair
+- The computer shows a QR code and the phone scans it, with nothing to type.
+- A relay that runs on Cloudflare's free plan (relay-worker/), for pairing on any network once it is deployed.
+
 ### Fixed: phone could not connect
 - The computer could offer the address of a VirtualBox or other virtual adapter, which a phone cannot reach.
 - The phone kept the address from a failed attempt and stopped searching. It now searches again, uses only an address it can connect to, and leaves a typed address alone.

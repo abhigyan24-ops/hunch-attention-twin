@@ -1,5 +1,9 @@
 package com.dhyan.app.ui.settings
 
+import kotlinx.coroutines.launch
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
+import com.dhyan.app.sync.PairingLink
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.material3.MaterialTheme
 import com.dhyan.app.helpers.Helper
 import com.dhyan.app.helpers.SmartHelpers
@@ -264,6 +268,33 @@ fun CrossDeviceSyncSection(viewModel: SettingsViewModel) {
                         }
                     }
                 }
+                val context = LocalContext.current
+                val scope = rememberCoroutineScope()
+                var scanProblem by remember { mutableStateOf<String?>(null) }
+                Button(
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = {
+                        scanProblem = null
+                        GmsBarcodeScanning.getClient(context).startScan()
+                            .addOnSuccessListener { barcode ->
+                                val link = PairingLink.parse(barcode.rawValue.orEmpty(), BuildConfig.DEBUG)
+                                if (link == null) {
+                                    scanProblem = "That is not a Hunch pairing code."
+                                } else {
+                                    scope.launch {
+                                        val target = link.reachableRelay()
+                                        url = RelayEndpoint.forDisplay(target)
+                                        typed = true
+                                        viewModel.startPairing(link.code, target)
+                                    }
+                                }
+                            }
+                            .addOnFailureListener { scanProblem = "The scanner could not open. Type the details below instead." }
+                    },
+                ) { Text("Scan QR code") }
+                scanProblem?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                Text("On the laptop, open Connect and choose Pair a phone.", style = MaterialTheme.typography.bodyMedium)
+                Text("Or type it in", style = MaterialTheme.typography.titleSmall)
                 Text(
                     when {
                         found && !typed -> "Found the laptop. Enter the code it shows."
@@ -271,8 +302,6 @@ fun CrossDeviceSyncSection(viewModel: SettingsViewModel) {
                         else -> "Enter the code the laptop shows."
                     },
                 )
-                Text("On the laptop, open Connect and choose Pair a phone. Both must be on the same Wi-Fi.",
-                    style = MaterialTheme.typography.bodyMedium)
                 OutlinedTextField(url, { url = it; typed = true }, label = { Text("Laptop address, filled in when found") },
                     modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(code, { if (it.length <= 6) code = it.uppercase(Locale.ROOT) },

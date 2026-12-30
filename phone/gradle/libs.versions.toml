@@ -13,6 +13,7 @@ junit = "4.13.2"
 android-test-runner = "1.7.0"
 
 [libraries]
+play-code-scanner = { module = "com.google.android.gms:play-services-code-scanner", version = "16.1.0" }
 compose-bom = { module = "androidx.compose:compose-bom", version.ref = "compose-bom" }
 compose-ui = { module = "androidx.compose.ui:ui" }
 compose-material3 = { module = "androidx.compose.material3:material3" }

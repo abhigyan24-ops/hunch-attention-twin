@@ -44,6 +44,11 @@ jobs:
         run: |
           npm ci
           npm test
+      - name: Cloudflare relay install and tests
+        working-directory: relay-worker
+        run: |
+          npm ci
+          npm test
 
   laptop:
     runs-on: windows-latest

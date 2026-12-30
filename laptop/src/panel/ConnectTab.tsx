@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import type { DhyanUi, UiSnapshot } from '../shared/ui';
 import { IS_MAC } from '../shared/platform';
+import { HOSTED_RELAY, pairingLink } from '../shared/pairingLink';
+import { QrCode } from './QrCode';
 
 type Config = Awaited<ReturnType<DhyanUi['ingestConfiguration']>>;
 
@@ -26,6 +28,7 @@ export function ConnectTab({ data }: { data: UiSnapshot | null }) {
   const pairing = data?.pairing;
   const paired = pairing?.status === 'paired';
   const addresses = data?.sync?.phoneAddresses ?? [];
+  const link = pairing?.code ? pairingLink(pairing.code, data?.sync?.relayUrl ?? '', addresses) : null;
   const begin = (target: string) => {
     void window.dhyan.beginPairing(target).then((ok) => setPairNotice(ok ? '' : target === 'local' ? 'Pairing could not start. Another program may be using the port.' : 'Pairing could not start. Check the relay address.'));
   };
@@ -45,9 +48,10 @@ export function ConnectTab({ data }: { data: UiSnapshot | null }) {
         <p className="muted">{pairing?.label ?? 'Not paired'}{paired && data?.sync && data.sync.label !== pairing?.label ? `. ${data.sync.label}.` : ''}</p>
         {!paired && pairing?.status !== 'pending' && (
           <>
-            <p className="muted">Put your phone on the same Wi-Fi as this computer. Nothing goes through the internet.</p>
+            <p className="muted">{HOSTED_RELAY ? 'Scan once with your phone. After that they reconnect by themselves, on any network. Everything is encrypted between your own devices.' : 'Put your phone on the same Wi-Fi as this computer. Nothing goes through the internet.'}</p>
             <div className="actions">
-              <button className="button primary" onClick={() => begin('local')}>Pair a phone</button>
+              <button className="button primary" onClick={() => begin(HOSTED_RELAY || 'local')}>Pair a phone</button>
+              {HOSTED_RELAY && <button className="button" onClick={() => begin('local')}>Use this Wi-Fi only</button>}
             </div>
             <details>
               <summary>Use a relay server instead</summary>
@@ -59,8 +63,17 @@ export function ConnectTab({ data }: { data: UiSnapshot | null }) {
             </details>
           </>
         )}
+        {link && (
+          <>
+            <p>In Hunch on your phone, open Settings, choose Pair a laptop, then Scan QR code.</p>
+            <QrCode text={link} label="Pairing QR code" />
+          </>
+        )}
         {pairing?.code && addresses.length > 0 && (
-          <p>On your phone, enter <strong className="code">{addresses.map((a) => a.split(':')[0]).join(' or ')}</strong> as the laptop address. {IS_MAC ? 'If macOS asks, allow Hunch to accept incoming connections.' : 'If Windows asks, allow Hunch on private networks. If the phone cannot connect, set this Wi-Fi to Private in Windows network settings.'}</p>
+          <details>
+            <summary>Can’t scan?</summary>
+            <p>On your phone, enter <strong className="code">{addresses.map((a) => a.split(':')[0]).join(' or ')}</strong> as the laptop address. {IS_MAC ? 'If macOS asks, allow Hunch to accept incoming connections.' : 'If Windows asks, allow Hunch on private networks. If the phone cannot connect, set this Wi-Fi to Private in Windows network settings.'}</p>
+          </details>
         )}
         {paired && addresses.length > 0 && data?.sync?.status !== 'connected' && (
           <p className="muted">This computer’s address is {addresses.map((a) => a.split(':')[0]).join(' or ')}. If your phone shows a different one, change it there.</p>
