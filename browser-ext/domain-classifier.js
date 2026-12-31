@@ -31,6 +31,10 @@ const DOMAIN_MAP = {
   'web.telegram.org': 'communication',
   'mail.google.com': 'communication',
   'outlook.com': 'communication',
+  'messenger.com': 'communication',
+  'meet.google.com': 'communication',
+  'zoom.us': 'communication',
+  'signal.org': 'communication',
 
   // social
   'x.com': 'social',
@@ -40,6 +44,8 @@ const DOMAIN_MAP = {
   'facebook.com': 'social',
   'linkedin.com': 'social',
   'threads.net': 'social',
+  'bsky.app': 'social',
+  'mastodon.social': 'social',
 
   // video & short_video
   'youtube.com': 'video',
@@ -60,6 +66,10 @@ const DOMAIN_MAP = {
   // shopping
   'amazon.com': 'shopping',
   'amazon.in': 'shopping',
+  'amazon.co.uk': 'shopping',
+  'amazon.de': 'shopping',
+  'amazon.ca': 'shopping',
+  'amazon.co.jp': 'shopping',
   'flipkart.com': 'shopping',
   'ebay.com': 'shopping',
   'aliexpress.com': 'shopping',
