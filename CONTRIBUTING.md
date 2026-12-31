@@ -1,6 +1,10 @@
 # Contributing to Hunch
 
-Thank you for helping. Hunch sits next to very personal activity, so a few privacy rules apply to every change.
+Thank you for helping, and welcome, including if this is your first pull request anywhere. Hunch sits next to very personal activity, so a few privacy rules apply to every change.
+
+**What to expect.** One person maintains Hunch part time. Expect a reply on issues and pull requests within a few days; if a week passes, add a comment as a reminder.
+
+**You don't have to write code.** Testing on your phone or Mac, checking accessibility, translating, fixing docs and reporting bugs all count, and everyone who helps is listed in [CONTRIBUTORS.md](CONTRIBUTORS.md). The [roadmap](ROADMAP.md) shows where help matters most.
 
 ---
 
@@ -11,6 +15,16 @@ Thank you for helping. Hunch sits next to very personal activity, so a few priva
 3. **Strict Network Isolation:** Data flows only between `localhost`, the user's cryptographically paired personal devices, and an optional end-to-end encrypted relay or user-configured LLM provider.
 4. **Enforced Gate Sanitization:** All outbound events must be filtered through `PrivacyGate.sanitize`. No secondary or unvalidated bypass paths are permitted.
 5. **Contract Enforcement:** Modifications to `PrivacyGate`, schemas in `contracts/`, or documented privacy guarantees require maintainer review and must pass automated CI drift tests.
+
+---
+
+## Your first pull request
+
+1. Fork the repository and clone your fork.
+2. Create a branch from `main`.
+3. Make the change and run the tests for that part (below).
+4. Commit with `git commit -s`. The `-s` adds the sign-off line that CI checks for.
+5. Push to your fork and open a pull request.
 
 ---
 
@@ -76,17 +90,9 @@ adb shell cmd notification post -t Shop test1 "Big sale today"
 
 ## Good First Tasks
 
-| Task | Part | Difficulty |
-|---|---|---|
-| Add apps to the bundled category list in `AppCategorizer.kt` | phone | Easy |
-| Try the app on a real phone and report the brand, Android version and what broke | phone | Easy |
-| Add sites to the study and feed lists, with a test | browser-ext | Easy |
-| Add a translation of the phone strings | phone | Easy |
-| Check the desktop panel with a screen reader and list what is unclear | laptop | Medium |
-| Build and run the desktop app on macOS or Linux and write down what fails | laptop | Medium |
-| Connect one of the tested but unused modules in [KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md), or remove it | phone | Hard |
+Open tasks are listed under [good first issue](https://github.com/abhigyan24-ops/hunch-attention-twin/contribute). Each one says which files to open and how to check your change. Comment on the issue before you start, so two people do not do the same work.
 
-Comment on the matching issue before you start, so two people do not do the same work.
+Small fixes like these do not need a design discussion first. Questions are welcome in [Discussions](https://github.com/abhigyan24-ops/hunch-attention-twin/discussions).
 
 ---
 
