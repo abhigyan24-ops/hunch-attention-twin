@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+---
+
+## [2.1.0] - 2026-12-31
+
 ### Added: scan to pair
 - The computer shows a QR code and the phone scans it, with nothing to type.
 - Pairing now works on any network, through a relay on Cloudflare's free plan (relay-worker/). Use this Wi-Fi only keeps it local.
