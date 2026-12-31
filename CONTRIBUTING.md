@@ -1,6 +1,10 @@
 # Contributing to Hunch
 
-Thank you for helping. Hunch sits next to very personal activity, so a few privacy rules apply to every change.
+Thank you for helping, and welcome, including if this is your first pull request anywhere. Hunch sits next to very personal activity, so a few privacy rules apply to every change.
+
+**What to expect.** One person maintains Hunch part time. Expect a reply on issues and pull requests within a few days; if a week passes, add a comment as a reminder.
+
+**You don't have to write code.** Testing on your phone or Mac, checking accessibility, translating, fixing docs and reporting bugs all count, and everyone who helps is listed in [CONTRIBUTORS.md](CONTRIBUTORS.md). The [roadmap](ROADMAP.md) shows where help matters most.
 
 ---
 

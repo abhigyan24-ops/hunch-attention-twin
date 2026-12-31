@@ -12,6 +12,10 @@
 
 [Website](https://abhigyan24-ops.github.io/hunch-attention-twin/) · [Releases](https://github.com/abhigyan24-ops/hunch-attention-twin/releases) · [User guide](docs/USER_GUIDE.md) · [How it works](docs/ARCHITECTURE.md) · [Contributing](CONTRIBUTING.md) · [Discussions](https://github.com/abhigyan24-ops/hunch-attention-twin/discussions)
 
+## Why not just use Do Not Disturb?
+
+Do Not Disturb and focus modes follow lists you set up: an app is allowed or it isn't. Hunch weighs each alert against what you are doing now, so the same message can wait during deep work and arrive at once during a break.
+
 ## What it does
 
 - **Judges each alert.** Calls, alarms, one-time passwords and your VIP contacts always get through.
@@ -93,6 +97,14 @@ cd phone && ./gradlew testDebugUnitTest        # phone app
 ```
 
 These suites run on every push through [GitHub Actions](.github/workflows/tests.yml).
+
+## Questions
+
+**Does my data leave my devices?** No accounts and no telemetry. Phone and computer sync through a relay that only sees encrypted messages. See [PRIVACY.md](docs/PRIVACY.md).
+
+**Is there an iPhone app?** No. iOS does not let an app read other apps' notifications.
+
+**Has it been proven to work?** Not with real users yet. The maths is tested and uses simulated people. See the [known limitations](docs/KNOWN_LIMITATIONS.md) and the [roadmap](ROADMAP.md).
 
 ## Build and deploy
 
