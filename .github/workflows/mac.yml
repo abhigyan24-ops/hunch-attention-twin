@@ -79,6 +79,10 @@ jobs:
           test -x "$APP/Contents/Resources/engine/dhyan-engine"
           test -f "$APP/Contents/Resources/companions/dhyan.vsix"
           ls -l *.dmg *.zip
+          # The oldest macOS each bundled binary accepts. The highest of them is what a user needs.
+          find "$APP" -type f -print0 | xargs -0 file | grep 'Mach-O' | cut -d: -f1 | sed 's/ (for architecture.*//' | sort -u |
+            while read -r f; do echo "$(vtool -show-build "$f" 2>/dev/null | awk '$1=="minos"||$1=="version"{print $2; exit}') ${f#*Contents/}"; done |
+            sort -V | tail -1 | sed 's/^/::notice::Highest minimum macOS in the bundle: /'
           echo "APP=$PWD/$APP" >> "$GITHUB_ENV"
       - name: Run the app
         run: |
