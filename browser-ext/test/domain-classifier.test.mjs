@@ -106,3 +106,16 @@ test('look-alike domains and words are not confused', () => {
   assert.equal(classifyBrowserTab('https://www.reddit.com/r/gatekeeping/', ''), 'PURE_SOCIAL_DRIFT');
   assert.equal(classifyBrowserTab('https://www.reddit.com/r/GATE/', ''), 'PRODUCTIVE_STUDY');
 });
+
+test('classifyUrl recognises regional shopping, social, and communication sites', () => {
+  assert.equal(classifyUrl('https://www.amazon.co.uk/dp/B000123'), 'shopping');
+  assert.equal(classifyUrl('https://www.amazon.de/gp/cart'), 'shopping');
+  assert.equal(classifyUrl('https://www.amazon.ca/'), 'shopping');
+  assert.equal(classifyUrl('https://www.amazon.co.jp/'), 'shopping');
+  assert.equal(classifyUrl('https://bsky.app/profile/example.bsky.social'), 'social');
+  assert.equal(classifyUrl('https://mastodon.social/explore'), 'social');
+  assert.equal(classifyUrl('https://www.messenger.com/t/12345'), 'communication');
+  assert.equal(classifyUrl('https://meet.google.com/abc-defg-hij'), 'communication');
+  assert.equal(classifyUrl('https://us02web.zoom.us/j/123456789'), 'communication');
+  assert.equal(classifyUrl('https://signal.org/'), 'communication');
+});
