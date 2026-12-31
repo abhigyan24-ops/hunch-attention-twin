@@ -14,6 +14,16 @@ Thank you for helping. Hunch sits next to very personal activity, so a few priva
 
 ---
 
+## Your first pull request
+
+1. Fork the repository and clone your fork.
+2. Create a branch from `main`.
+3. Make the change and run the tests for that part (below).
+4. Commit with `git commit -s`. The `-s` adds the sign-off line that CI checks for.
+5. Push to your fork and open a pull request.
+
+---
+
 ## Project Structure
 
 | Directory | Component | Language / Framework |
@@ -76,17 +86,9 @@ adb shell cmd notification post -t Shop test1 "Big sale today"
 
 ## Good First Tasks
 
-| Task | Part | Difficulty |
-|---|---|---|
-| Add apps to the bundled category list in `AppCategorizer.kt` | phone | Easy |
-| Try the app on a real phone and report the brand, Android version and what broke | phone | Easy |
-| Add sites to the study and feed lists, with a test | browser-ext | Easy |
-| Add a translation of the phone strings | phone | Easy |
-| Check the desktop panel with a screen reader and list what is unclear | laptop | Medium |
-| Build and run the desktop app on macOS or Linux and write down what fails | laptop | Medium |
-| Connect one of the tested but unused modules in [KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md), or remove it | phone | Hard |
+Open tasks are listed under [good first issue](https://github.com/abhigyan24-ops/hunch-attention-twin/contribute). Each one says which files to open and how to check your change. Comment on the issue before you start, so two people do not do the same work.
 
-Comment on the matching issue before you start, so two people do not do the same work.
+Small fixes like these do not need a design discussion first. Questions are welcome in [Discussions](https://github.com/abhigyan24-ops/hunch-attention-twin/discussions).
 
 ---
 
