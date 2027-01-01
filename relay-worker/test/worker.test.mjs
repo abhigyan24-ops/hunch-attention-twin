@@ -4,12 +4,12 @@ import fs from 'node:fs';
 import {once} from 'node:events';
 import {randomUUID} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
-import {Miniflare} from 'miniflare';
+import {Miniflare,convertV4MiniflareOptions} from 'miniflare';
 import {WebSocket} from 'ws';
 
 const script=fileURLToPath(new URL('../src/index.js',import.meta.url));
 async function setup(t){
- const mf=new Miniflare({modules:true,scriptPath:script,compatibilityDate:'2026-07-01',durableObjects:{ROOMS:{className:'Room',useSQLite:true},LIMITS:{className:'Limiter',useSQLite:true}}});
+ const mf=new Miniflare(convertV4MiniflareOptions({modules:true,scriptPath:script,compatibilityDate:'2026-07-01',durableObjects:{ROOMS:{className:'Room',useSQLite:true},LIMITS:{className:'Limiter',useSQLite:true}}}));
  t.after(()=>mf.dispose());
  const base=await mf.ready;
  return {http:base,url:`ws://${base.host}/ws`};

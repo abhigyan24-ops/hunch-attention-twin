@@ -7,8 +7,11 @@
     "deploy": "wrangler deploy",
     "test": "node --test test/*.test.mjs"
   },
+  "overrides": {
+    "ws": "$ws"
+  },
   "devDependencies": {
-    "miniflare": "^4.20260730.0",
+    "miniflare": "^5.20261217.1",
     "wrangler": "^4.177.0",
     "ws": "^8.23.4"
   }
