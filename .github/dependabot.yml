@@ -53,12 +53,6 @@ updates:
       # lifelines requires pandas below 3.
       - dependency-name: pandas
         versions: [">=3"]
-      # econml requires scikit-learn below 1.10.
-      - dependency-name: scikit-learn
-        versions: [">=1.10"]
-      # Newer dowhy releases do not allow the SciPy version the engine uses.
-      - dependency-name: dowhy
-        versions: [">=0.12"]
   - package-ecosystem: gradle
     directory: /phone
     schedule:
