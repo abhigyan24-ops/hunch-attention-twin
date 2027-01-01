@@ -45,6 +45,8 @@
   },
   "overrides": {
     "rollup": "npm:@rollup/wasm-node@4.52.4",
+    "tar": "8.2.1",
+    "semver@~7.7.3": "7.8.6",
     "electron": {
       "@electron-internal/extract-zip": "file:../../vendor/electron-extractor"
     }
