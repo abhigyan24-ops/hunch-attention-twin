@@ -13,6 +13,21 @@ Hunch is a public beta. These are the gaps that matter most.
 
 - Programs that run as the same Windows user can read the local token in `~/.dhyan/endpoint.json` and talk to the engine. If you start the engine by hand, set `TWIN_TOKEN` yourself. Without it the engine makes a random one and no client can connect.
 - The pairing protocol and sync encryption have not had an independent security audit.
+- The desktop app trusts updates from this repository's GitHub releases. The installer is not code-signed, so someone who could publish a release could push code to every installed copy.
+- Any program running as you can read Hunch's local databases. They are not encrypted.
+- The browser and VS Code extensions send their token to whatever is listening on the local port. While Hunch is closed, another program or another user of the same computer could listen there. That one token also opens the whole engine.
+- The engine does not limit the size of a request. A local program with the token could use up memory.
+- Any app on the phone can use Share to add text to the desk queue on your laptop. The queue keeps the latest 200 items.
+- The phone backup is protected by your passphrase with 210,000 rounds of PBKDF2, fewer than OWASP now suggests, and the file does not record the number.
+- Phone screens can be screenshotted and appear in the recent apps list.
+- The QR scanner runs inside Google Play services, which has its own data practices. Hunch removes the scanner library's statistics uploader from the app.
+- A web page can ask VS Code to open a `vscode://` link to the extension. VS Code asks you first, and the extension replaces the values within seconds.
+- The hosted relay limits each address but has no overall cap on connections.
+
+## Dependencies with known advisories
+
+- `pillow` (installed with `lifelines`, through `matplotlib`) has an advisory with no fixed version yet. The engine never calls it and the packaged engine leaves `matplotlib` out.
+- Build-only tools of the desktop app and the VS Code extension still report `minimatch` and similar advisories that need breaking upgrades. They do not ship to users.
 
 ## Alerts on Android
 
