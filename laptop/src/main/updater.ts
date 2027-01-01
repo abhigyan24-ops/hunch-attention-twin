@@ -15,7 +15,6 @@ const { autoUpdater } = electronUpdater;
 autoUpdater.logger = log;
 autoUpdater.autoDownload = true;
 autoUpdater.autoInstallOnAppQuit = true; // silent install next time the app quits
-autoUpdater.allowDowngrade = false;
 
 let timer: NodeJS.Timeout | undefined;
 let readyVersion: string | undefined;
@@ -25,6 +24,7 @@ export function initAutoUpdater(deps: UpdaterDeps): void {
   // macOS only installs updates for apps signed with an Apple Developer certificate, which Hunch does not have yet.
   if (process.platform === 'darwin') return;
   autoUpdater.channel = deps.beta ? 'beta' : 'latest';
+  autoUpdater.allowDowngrade = false; // setting a channel turns downgrades on, so turn them off again
   autoUpdater.allowPrerelease = deps.beta;
 
   autoUpdater.on('checking-for-update', () => log.info('[updater] checking'));
