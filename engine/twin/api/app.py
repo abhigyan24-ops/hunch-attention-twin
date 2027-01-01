@@ -940,6 +940,8 @@ def forget_today(_: bool = Depends(verify_token)) -> Dict[str, Any]:
     with _circadian_lock:
         _circadian_state = None
     deleted = db.clear_since(get_logical_day_start_ts())
+    with _study_mode_lock:
+        _study_mode_state.update(active=False, topic_title=None)  # re-read from what is left
     refresh_learners()
     return {
         "success": True,

@@ -452,6 +452,7 @@ class Database:
             "file_attention_logs": "logged_at_ts",
             "shared_desk_items": "created_at_ts",
             "walk_away_events": "ts",
+            "study_mode_sessions": "started_at_ts",
         }
         with self.get_connection() as conn:
             deleted = sum(
