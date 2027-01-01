@@ -10,6 +10,15 @@ updates:
     groups:
       minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # electron-vite 6 and Vite 8 bring native Node addons, which the app avoids (laptop/README.md).
+      - dependency-name: electron-vite
+        update-types: ["version-update:semver-major"]
+      - dependency-name: vite
+        update-types: ["version-update:semver-major"]
+      # Must match the Node version the app runs on.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: npm
     directory: /vscode-ext
     schedule:
@@ -21,6 +30,9 @@ updates:
     ignore:
       # Must match engines.vscode in package.json, which keeps older VS Code supported.
       - dependency-name: "@types/vscode"
+      # Must match the Node version VS Code runs.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: npm
     directory: /relay
     schedule:
@@ -44,6 +56,9 @@ updates:
       # econml requires scikit-learn below 1.10.
       - dependency-name: scikit-learn
         versions: [">=1.10"]
+      # Newer dowhy releases do not allow the SciPy version the engine uses.
+      - dependency-name: dowhy
+        versions: [">=0.12"]
   - package-ecosystem: gradle
     directory: /phone
     schedule:
