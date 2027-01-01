@@ -32,7 +32,7 @@
     "@electron-internal/extract-zip": "file:vendor/electron-extractor",
     "@fontsource/doto": "^6.0.0",
     "@fontsource/geist-mono": "^6.0.1",
-    "@types/node": "^22.18.12",
+    "@types/node": "^22.20.8",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.2.2",
     "@types/ws": "^8.18.1",
