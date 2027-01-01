@@ -1,4 +1,5 @@
 # One grouped pull request per part each month. Security fixes still arrive at once.
+# Each ignore below says what has to change first; drop it when that happens.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -17,6 +18,9 @@ updates:
     groups:
       minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # Must match engines.vscode in package.json, which keeps older VS Code supported.
+      - dependency-name: "@types/vscode"
   - package-ecosystem: npm
     directory: /relay
     schedule:
@@ -33,6 +37,13 @@ updates:
     groups:
       minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # lifelines requires pandas below 3.
+      - dependency-name: pandas
+        versions: [">=3"]
+      # econml requires scikit-learn below 1.10.
+      - dependency-name: scikit-learn
+        versions: [">=1.10"]
   - package-ecosystem: gradle
     directory: /phone
     schedule:
@@ -49,3 +60,5 @@ updates:
     groups:
       minor-and-patch:
         update-types: [minor, patch]
+      majors:
+        update-types: [major]
