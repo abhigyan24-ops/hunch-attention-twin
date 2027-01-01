@@ -2,7 +2,7 @@
 agp = "9.5.3"
 kotlin = "2.5.0"
 ksp = "2.3.16"
-compose-bom = "2025.10.00"
+compose-bom = "2026.12.00"
 activity = "1.11.0"
 room = "2.8.5"
 work = "2.12.0"
@@ -14,7 +14,7 @@ android-test-runner = "1.7.0"
 
 [libraries]
 play-code-scanner = { module = "com.google.android.gms:play-services-code-scanner", version = "16.1.0" }
-compose-bom = { module = "androidx.compose:compose-bom", version.ref = "compose-bom" }
+compose-bom = "2026.12.00"
 compose-ui = { module = "androidx.compose.ui:ui" }
 compose-material3 = { module = "androidx.compose.material3:material3" }
 activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity" }
