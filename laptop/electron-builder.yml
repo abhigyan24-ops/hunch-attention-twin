@@ -24,6 +24,14 @@ mac:
   extendInfo:
     NSLocalNetworkUsageDescription: Hunch connects to your phone over your Wi-Fi.
 afterPack: build/adhocSign.cjs
+# Hunch.exe must not double as a general Node, or load code that was not packaged with it.
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  onlyLoadAppFromAsar: true
+  enableEmbeddedAsarIntegrityValidation: true
+  resetAdHocDarwinSignature: true
 win:
   target:
     - target: nsis

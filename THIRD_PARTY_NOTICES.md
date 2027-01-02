@@ -56,10 +56,7 @@ Hunch incorporates third-party open-source software under their respective licen
 | `numpy` | `>=1.24.0` | BSD-3-Clause | https://github.com/numpy/numpy |
 | `pandas` | `>=2.1.0` | BSD-3-Clause | https://github.com/pandas-dev/pandas |
 | `scikit-learn` | `>=1.4.0` | BSD-3-Clause | https://github.com/scikit-learn/scikit-learn |
-| `lightgbm` | `>=4.0.0` | MIT | https://github.com/microsoft/LightGBM |
 | `lifelines` | `>=0.28.0` | MIT | https://github.com/CamDavidsonPilon/lifelines |
-| `dowhy` | `>=0.11.0` | MIT | https://github.com/py-why/dowhy |
-| `econml` | `>=0.15.0` | BSD-3-Clause | https://github.com/py-why/EconML |
 | `statsmodels` | `>=0.14.0` | BSD-3-Clause | https://github.com/statsmodels/statsmodels |
 | `pytest` | `>=8.0.0` | MIT | https://github.com/pytest-dev/pytest |
 | `httpx` | `>=0.27.0` | BSD-3-Clause | https://github.com/encode/httpx |

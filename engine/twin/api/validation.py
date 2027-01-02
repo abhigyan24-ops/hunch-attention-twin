@@ -12,6 +12,8 @@ TimestampMs = Annotated[int, Field(ge=0, le=4_102_444_800_000)]
 Millis = Annotated[float, Field(ge=0, le=4_102_444_800_000, allow_inf_nan=False)]
 # What SQLite can store in an INTEGER column.
 SqlInt = Annotated[int, Field(ge=-(2**63), le=2**63 - 1)]
+# Counters and durations get added up, so a single huge one would overflow every later total.
+Counter = Annotated[int, Field(ge=0, le=1_000_000_000)]
 Number = Annotated[float, Field(ge=-1e15, le=1e15, allow_inf_nan=False)]
 # One huge or non-finite value here would stay in the saved model for good.
 Weight = Annotated[float, Field(ge=-1e12, le=1e12, allow_inf_nan=False)]

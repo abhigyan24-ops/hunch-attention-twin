@@ -49,3 +49,16 @@ def test_forget_today_clears_circadian(client):
     # After forget, state is cleared → returns default 23:30 / 7:00
     assert data["bedtimeHour"] == 23
     assert data["bedtimeMinute"] == 30
+
+
+def test_forget_today_deletes_study_sessions(client):
+    client.post("/v1/flow/study-mode", json={"active": True, "durationMinutes": 60, "topicTitle": "Invented lecture"})
+
+    client.post("/v1/privacy/forget-today")
+
+    r = client.get("/v1/flow/study-mode")
+    assert r.json()["studyModeActive"] is False
+    assert r.json()["activeTopic"] is None
+    from twin.api.app import db
+    with db.get_connection() as conn:
+        assert conn.execute("SELECT COUNT(*) FROM study_mode_sessions").fetchone()[0] == 0

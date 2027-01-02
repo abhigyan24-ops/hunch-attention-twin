@@ -29,11 +29,8 @@ hiddenimports = [
     "sklearn",
     "sklearn.ensemble",
     "sklearn.utils._typedefs",
-    "lightgbm",
     "lifelines",
-    "econml",
     "statsmodels",
-    "dowhy",
     "hmmlearn",
     # pkg_resources imports this on Python older than 3.12 with newer setuptools.
     "backports.tarfile",

@@ -48,6 +48,7 @@ from .validation import (
     NotificationItem,
     NotificationValues,
     SampleCount,
+    Counter,
     SqlInt,
     TimestampMs,
     Weights,
@@ -940,6 +941,8 @@ def forget_today(_: bool = Depends(verify_token)) -> Dict[str, Any]:
     with _circadian_lock:
         _circadian_state = None
     deleted = db.clear_since(get_logical_day_start_ts())
+    with _study_mode_lock:
+        _study_mode_state.update(active=False, topic_title=None)  # re-read from what is left
     refresh_learners()
     return {
         "success": True,
@@ -969,10 +972,10 @@ class ActivityBucketRequest(BaseModel):
     bucket_start_ts: TimestampMs
     hour_of_day: Optional[SqlInt] = None
     day_of_week: Optional[SqlInt] = None
-    coding_active_seconds: SqlInt = 0
-    app_switch_count: SqlInt = 0
-    phone_unlock_count: SqlInt = 0
-    notifications_held_count: SqlInt = 0
+    coding_active_seconds: Counter = 0
+    app_switch_count: Counter = 0
+    phone_unlock_count: Counter = 0
+    notifications_held_count: Counter = 0
     was_distracted: bool = False
 
 
@@ -980,7 +983,7 @@ class FocusStreakRequest(BaseModel):
     streak_id: str
     started_at_ts: TimestampMs
     ended_at_ts: TimestampMs
-    duration_minutes: SqlInt
+    duration_minutes: Counter
     hour_of_day: Optional[SqlInt] = None
     broke_by_source: str = "natural_break"
 
@@ -1066,8 +1069,8 @@ class FileAttentionLogRequest(BaseModel):
     file_path: str
     workspace_name: Optional[str] = ""
     is_fatigued_edit: bool = False
-    interruption_count: SqlInt = 0
-    thrash_events_count: SqlInt = 0
+    interruption_count: Counter = 0
+    thrash_events_count: Counter = 0
     context_note: Optional[str] = ""
 
 
