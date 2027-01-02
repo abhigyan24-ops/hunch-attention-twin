@@ -1,8 +1,8 @@
 // Starts the packaged Mac app the way a person would and checks the parts that only exist on macOS.
 // Usage: node tools/e2e/mac_smoke.mjs <path to Hunch.app> <folder with playwright installed>
 import { createRequire } from 'node:module';
-import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { execFileSync, spawn } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, readdirSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -15,7 +15,23 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const shot = (name, buffer) => console.log(`SHOT ${name} ${buffer.toString('base64')}`);
 const engines = () => { try { return execFileSync('pgrep', ['-f', 'Resources/engine/dhyan-engine']).toString().trim(); } catch { return ''; } };
 
-const app = await electron.launch({ executablePath: path.join(path.resolve(bundle), 'Contents/MacOS/Hunch'), timeout: 60000 });
+const program = (app) => path.join(app, 'Contents/MacOS/Hunch');
+
+// The app exactly as shipped has to start and bring up its engine.
+const shipped = spawn(program(path.resolve(bundle)), [], { stdio: 'inherit' });
+for (let i = 0; i < 90 && !engines(); i++) await sleep(1000);
+check(shipped.exitCode === null && engines() !== '', 'the app as shipped starts its engine');
+shipped.kill();
+for (let i = 0; i < 30 && (engines() || (shipped.exitCode === null && shipped.signalCode === null)); i++) await sleep(1000);
+
+// Playwright drives an app through Node's inspector, which the shipped app refuses. The checks below run
+// on a temporary copy with only that switch turned back on.
+const { flipFuses, FuseVersion, FuseV1Options } = createRequire(new URL('../../laptop/package.json', import.meta.url))('@electron/fuses');
+const copy = path.join(mkdtempSync(path.join(os.tmpdir(), 'hunch-smoke-')), 'Hunch.app');
+execFileSync('ditto', [path.resolve(bundle), copy]);
+await flipFuses(copy, { version: FuseVersion.V1, resetAdHocDarwinSignature: true, [FuseV1Options.EnableNodeCliInspectArguments]: true });
+
+const app = await electron.launch({ executablePath: program(copy), timeout: 60000 });
 app.process().stdout.on('data', (d) => process.stdout.write(`[app] ${d}`));
 app.process().stderr.on('data', (d) => process.stdout.write(`[app:err] ${d}`));
 try {
